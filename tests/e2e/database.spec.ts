@@ -258,3 +258,23 @@ test('a view filters, sorts and searches its rows and writes them in the directi
   await values().toEqual(['Banane']);
   await page.screenshot({ path: test.info().outputPath('database-filters.png') });
 });
+
+test('a full-page database is a linked child page whose view shows its own rows', async ({ page }) => {
+  const host = await createDocument(page, 'Accueil des bases');
+  await slash(page, '/base de données pleine', 'Base de données pleine page');
+  const title = page.getByLabel('Titre de la page', { exact: true });
+  await expect(title).toHaveValue('');
+  await title.fill('Lectures');
+  const view = page.locator('.fm-database-view');
+  await expect(view.getByLabel('Nom de la base de données')).toHaveCount(0);
+  await view.getByRole('button', { name: '+ Nouvelle page' }).click();
+  await view.locator('.database-title-input:focus').fill('Dune'); await page.keyboard.press('Enter');
+  await expect(view.getByLabel('Nom de la ligne')).toHaveValue('Dune');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const pages = await stored(page);
+  const database = pages.find(p => p.title === 'Lectures')!;
+  expect(database.parent).toBe(host.id);
+  expect(database.content.trim()).toBe('::database-view');
+  expect(pages.find(p => p.title === 'Dune')!.parent).toBe(database.id);
+  expect(pages.find(p => p.id === host.id)!.content).toContain(`::link-to-page{page=${database.id}}`);
+});

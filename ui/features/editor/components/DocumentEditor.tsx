@@ -30,6 +30,7 @@ const blockActions: Record<string, { icon: () => JSX.Element; action: (chain: Ch
   page: { icon: () => <FileText size={18}/>, action: c => c },
   database: { icon: () => <DatabaseIcon size={18}/>, action: c => c },
   databaseBoard: { icon: () => <SquareKanban size={18}/>, action: c => c },
+  databaseFull: { icon: () => <DatabaseIcon size={18}/>, action: c => c },
   databaseList: { icon: () => <List size={18}/>, action: c => c },
   databaseGallery: { icon: () => <LayoutGrid size={18}/>, action: c => c },
   link: { icon: () => <ArrowUpRight size={18}/>, action: c => c },
@@ -210,6 +211,11 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
     continueBelowBlock();
     if (item.id === 'page') props.onCreatePage();
     // Notion's inline database: a child page holds the schema and rows; this page shows a view of it.
+    // Notion's full-page database: a child page that is the database (its view without `src`), linked from here and opened.
+    if (item.id === 'databaseFull') {
+      const pos = editor.state.selection.from;
+      void props.onCreateSubpage('', { database: FotionMark.newDatabase(), content: '::database-view' }).then(page => { if (page) { insertBlockHere(pos, { type: 'link-to-page', attrs: { attributes: { page: page.id } } }); props.onOpenPage(page.id); } });
+    }
     const layout = ({ database: 'table', databaseBoard: 'board', databaseList: 'list', databaseGallery: 'gallery' } as Record<string, string>)[item.id];
     if (layout) {
       const pos = editor.state.selection.from;

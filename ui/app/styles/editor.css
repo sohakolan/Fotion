@@ -2161,12 +2161,12 @@ h3) {
 .database-tools { margin-left: auto; display: flex; align-items: center; gap: 2px; }
 .database-tool { height: 28px; padding: 0 8px; border-radius: var(--radius); color: var(--muted); font-size: 14px; }
 .database-tool:hover { background: var(--hover); }
-.database-tool.active { color: #2383e2; }
+.database-tool.active { color: var(--blue); }
 .database-search { width: 160px; height: 28px; padding: 0 8px; border: 0; outline: none; background: transparent; color: var(--text); font: inherit; font-size: 14px; }
 .database-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .database-chip { height: 24px; padding: 0 10px; border-radius: 12px; border: 1px solid var(--line-strong); color: var(--muted); font-size: 14px; }
 .database-chip:hover { background: var(--hover); }
-.database-chip.active, .database-sort-chip { color: #2383e2; border-color: currentColor; background: color-mix(in srgb, currentColor 6%, transparent); }
+.database-chip.active, .database-sort-chip { color: var(--blue); border-color: currentColor; background: color-mix(in srgb, currentColor 6%, transparent); }
 .database-chip-add { border-color: transparent; }
 .database-rule { display: flex; align-items: center; gap: 6px; padding: 4px; }
 .database-rule-name { flex: 1; color: var(--muted); font-size: 12px; }
@@ -2216,5 +2216,5 @@ h3) {
 .date-picker-day { height: 28px; border-radius: var(--radius); color: var(--text); font-size: 13px; }
 .date-picker-day:hover { background: var(--hover); }
 .date-picker-day.outside { color: var(--muted); }
-.date-picker-day.today { color: #fff; background: #eb5757; border-radius: 50%; }
-.date-picker-day[aria-pressed="true"] { color: #fff; background: #2383e2; }
+.date-picker-day.today { color: #fff; background: var(--icon-red); border-radius: 50%; }
+.date-picker-day[aria-pressed="true"] { color: #fff; background: var(--blue); }
