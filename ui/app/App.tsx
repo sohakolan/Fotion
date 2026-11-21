@@ -141,7 +141,9 @@ export default function App() {
     }
     return result;
   });
-  function toast(text: string) { setNotice(text); clearTimeout(noticeTimer); noticeTimer = setTimeout(() => setNotice(''), 3200); }
+  /** A short notice; with an action (« Restaurer »…) it stays a little longer so the button can be reached. */
+  const [noticeAction, setNoticeAction] = createSignal<{ label: string; run: () => void }>();
+  function toast(text: string, action?: { label: string; run: () => void }) { setNotice(text); setNoticeAction(action); clearTimeout(noticeTimer); noticeTimer = setTimeout(() => { setNotice(''); setNoticeAction(undefined); }, action ? 6000 : 3200); }
   function remember() {
     try { localStorage.setItem(recoveryKey, JSON.stringify(pages().filter(p => dirty.has(p.id)))); }
     catch { setError('La copie de secours du navigateur est indisponible. Gardez cet onglet ouvert jusqu’à l’enregistrement.'); }
@@ -174,7 +176,9 @@ export default function App() {
   }
   async function navigate(id: string, record = true) {
     const target = pages().find(page => page.id === id);
-    if (!target || target.trashed) { toast(target?.trashed ? 'Cette page est dans la corbeille.' : 'Cette page est introuvable dans le coffre.'); return; }
+    // A link to a page in the trash offers to bring it back (Notion), then opens it.
+    if (target?.trashed) { toast('Cette page est dans la corbeille.', { label: 'Restaurer', run: () => { update({ trashed: false }, id); void navigate(id, record); } }); return; }
+    if (!target) { toast('Cette page est introuvable dans le coffre.'); return; }
     // Opening a page always leaves Home, even the page that was open behind it.
     setHome(false);
     if (id === activeId()) { setModal(null); return; }
@@ -538,6 +542,6 @@ export default function App() {
       </div></Show>
       <Show when={modal() === 'help'}><div class="modal-content"><span class="modal-symbol">👋</span><h2>Faites place à vos idées.</h2><p>Les gestes essentiels pour vous sentir chez vous.</p><div class="shortcut-groups"><For each={shortcutGroups}>{group => <section><h3>{group.title}</h3><For each={group.items}>{([label, keys]) => <div class="shortcut-row"><span>{label}</span><kbd>{keys}</kbd></div>}</For></section>}</For></div></div></Show>
     </section></div></Show>
-    <Show when={notice()}><div class="toast" role="status"><Check size={16}/>{notice()}</div></Show>
+    <Show when={notice()}><div class="toast" role="status"><Check size={16}/>{notice()}<Show when={noticeAction()}>{action => <button class="toast-action" onClick={() => { const { run } = action(); setNotice(''); setNoticeAction(undefined); run(); }}>{action().label}</button>}</Show></div></Show>
   </div>;
 }

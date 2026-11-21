@@ -1387,3 +1387,18 @@ test('Escape on the block menu gives the caret back to the text', async ({ page 
   await expect(page.locator('.save-status')).toHaveText('Enregistré');
   expect(created.id).toBeTruthy();
 });
+
+test('a link to a page in the trash offers to restore it, then opens it', async ({ page }) => {
+  const trashed = (await (await page.request.post('/api/pages', { data: { title: 'Page jetée', icon: '', parent: null, favorite: false, cover: '', content: 'Contenu sauvé', trashed: true } })).json()) as { id: string };
+  await createDocument(page, `::link-to-page{page=${trashed.id}}`, 'Page qui pointe');
+  const link = page.locator('.prose a').first();
+  await expect(link).toHaveClass(/mention-unavailable/);
+  await link.click();
+  const toast = page.getByRole('status').filter({ hasText: 'Cette page est dans la corbeille.' });
+  await expect(toast).toBeVisible();
+  await toast.getByRole('button', { name: 'Restaurer' }).click();
+  await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue('Page jetée');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const stored = (await (await page.request.get('/api/pages')).json() as { id: string; trashed: boolean }[]).find(p => p.id === trashed.id)!;
+  expect(stored.trashed).toBe(false);
+});

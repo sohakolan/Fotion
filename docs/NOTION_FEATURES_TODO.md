@@ -33,7 +33,7 @@ Références : [S01](NOTION_REFERENCE.md#s01), [S02](NOTION_REFERENCE.md#s02), [
 - [x] **FN-019** Verrouiller et déverrouiller une page contre les modifications accidentelles.
 - [ ] **FN-020** [PARTIEL] Déplacer un bloc vers une page existante ou une nouvelle page.
 - [ ] **FN-021** Transformer un bloc en page et réintégrer une page sous forme de blocs.
-- [ ] **FN-022** [PARTIEL] Gérer les liens vers une page supprimée, inaccessible ou déplacée.
+- [ ] **FN-022** [PARTIEL] Gérer les liens vers une page supprimée, inaccessible ou déplacée : un lien vers une page de la corbeille est grisé, et un clic propose « Restaurer » dans la notification, qui sort la page de la corbeille et l’ouvre ([scénario navigateur](../tests/e2e/editor.spec.ts)) ; une page introuvable est signalée ; les liens suivent un renommage (identifiant stable). Reste la suppression définitive avec liens orphelins.
 - [ ] **FN-023** [PARTIEL] Supprimer/restaurer un sous-arbre avec un comportement explicite pour ses descendants.
 - [ ] **FN-024** Choisir un emplacement lors de la création, duplication, importation ou restauration.
 
