@@ -145,13 +145,20 @@ export function optionPicker(anchor: HTMLElement, target: Target) {
   });
 }
 
-/** A rollup as text for one row; empty when it is not set up or has nothing to show. */
+/**
+ * A rollup as text for one row; empty when it is not set up or has nothing to show. A setup whose relation, base or
+ * property is gone, or that points at another rollup (not computed, to rule out cycles), says so instead of staying blank.
+ */
 export function rollupText(host: DatabaseHost, row: Page, property: Property): string {
   const pages = host.pages(), database = databaseOf(row, pages), setup = property.rollup;
   const relation = schemaOf(database).find(p => p.id === setup?.relation && p.type === 'relation');
   const other = pages.find(p => p.id === relation?.target);
   const target = setup?.property === 'title' ? { id: 'title', name: 'Nom', type: 'text' as const, options: [] } : schemaOf(other).find(p => p.id === setup?.property);
-  if (!setup || !relation || !other || !target) return '';
+  if (!setup) return '';
+  if (!relation) return '⚠ Relation introuvable';
+  if (!other) return '⚠ Base liée introuvable';
+  if (!target) return '⚠ Propriété introuvable';
+  if (target.type === 'rollup') return '⚠ Cumul d’un cumul non pris en charge';
   const value = FotionMark.rollupValue(property, relation, target, row, pages.filter(p => p.parent === other.id && !p.trashed && !p.template));
   if (value === undefined) return '';
   if (Array.isArray(value)) return value.join(', ');

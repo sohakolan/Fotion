@@ -1211,3 +1211,19 @@ test('a list view hides or shows page icons, written only when hidden', async ({
   await expect(page.locator('.save-status')).toHaveText('Enregistré');
   expect((await stored(page)).find(p => p.title === 'Liste des lectures')!.content).toBe(`::database-view{src=${database.id} layout=list}`);
 });
+
+test('a rollup whose relation or property is gone says so instead of staying blank', async ({ page }) => {
+  const tasks = await post(page, { title: 'Tâches cassées', database: { properties: [{ id: 'heures', name: 'Heures', type: 'number' }, { id: 'cumul', name: 'Cumul', type: 'rollup', rollup: { relation: 'x', property: 'y', calc: 'sum' } }] } });
+  const projects = await post(page, { title: 'Chantiers cassés', database: { properties: [
+    { id: 'taches', name: 'Tâches', type: 'relation', target: tasks.id },
+    { id: 'sans', name: 'Sans relation', type: 'rollup', rollup: { relation: 'supprimee', property: 'heures', calc: 'sum' } },
+    { id: 'perdue', name: 'Sans propriété', type: 'rollup', rollup: { relation: 'taches', property: 'effacee', calc: 'sum' } },
+    { id: 'double', name: 'Double', type: 'rollup', rollup: { relation: 'taches', property: 'cumul', calc: 'original' } },
+  ] } });
+  await post(page, { title: 'Refonte', parent: projects.id });
+  await createDocument(page, `::database-view{src=${projects.id}}`, 'Planning cassé');
+  const view = page.locator('.fm-database-view');
+  await expect(view.getByLabel('Sans relation de Refonte')).toHaveText('⚠ Relation introuvable');
+  await expect(view.getByLabel('Sans propriété de Refonte')).toHaveText('⚠ Propriété introuvable');
+  await expect(view.getByLabel('Double de Refonte')).toHaveText('⚠ Cumul d’un cumul non pris en charge');
+});

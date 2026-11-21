@@ -308,7 +308,7 @@ Format FotionMark : FM-066 (relations, rollups) et [formules](FOTIONMARK_TODO.md
 - [ ] **FN-227** Limiter la cardinalité et supprimer un lien sans supprimer les pages.
 - [ ] **FN-228** Choisir les propriétés montrées dans le sélecteur de relation.
 - [ ] **FN-229** Rollups : compte, somme, moyenne, minimum, maximum et dates selon type.
-- [ ] **FN-230** Rendre explicites les relations cassées et les cycles de calcul.
+- [x] **FN-230** Rendre explicites les relations cassées et les cycles de calcul : une page liée disparue s’affiche « Page introuvable » ; un cumul dont la relation, la base liée ou la propriété n’existe plus l’indique dans sa cellule (« ⚠ Relation introuvable »…) ; un cumul d’un autre cumul n’est pas calculé (aucun cycle possible) et le dit ([scénario navigateur](../tests/e2e/database.spec.ts)).
 - [ ] **FN-231** Éditeur de formule avec complétion, documentation et erreurs localisées.
 - [ ] **FN-232** Types nombre, texte, booléen, date, liste, personne et page selon le langage cible.
 - [ ] **FN-233** Opérateurs, conditions, fonctions de texte, nombres et dates.
