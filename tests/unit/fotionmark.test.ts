@@ -313,6 +313,9 @@ test('a relation property names its target database and holds page ids', () => {
   assert.deepEqual(writeCell(linked, ['a.md', 'a.md', 'pas une page']), ['a.md']);
   assert.equal(writeCell(linked, []), undefined);
   assert.equal(convertValue('a.md', 'relation'), undefined);
+  const rows = [{ title: 'Site', values: { client: ['a.md'] } }, { title: 'App', values: { client: ['b.md', 'a.md'] } }, { title: 'Seul' }];
+  assert.deepEqual(queryRows(rows, [linked], { filter: [{ property: 'client', op: 'contains', value: 'b.md' }] }).map(r => r.title), ['App']);
+  assert.deepEqual(queryRows(rows, [linked], { filter: [{ property: 'client', op: 'not contains', value: 'b.md' }] }).map(r => r.title), ['Site', 'Seul']);
 });
 
 test('a two-way relation mirrors every link on the other side, leaving unreadable values alone', () => {

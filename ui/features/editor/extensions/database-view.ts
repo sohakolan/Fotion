@@ -271,6 +271,8 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           if (filters().length > 1) box.append(select('Lien entre les filtres', [['and', 'Et : toutes les conditions'], ['or', 'Ou : au moins une']], join(), how => setFilters(filters(), how as 'and' | 'or')));
           let value: HTMLElement;
           if (property.type === 'checkbox') value = select('Valeur du filtre', [['true', 'Coché'], ['false', 'Non coché']], rule.value ?? 'true', v => change({ value: v }));
+          // A relation is filtered by one of the pages of its database, chosen by title, stored by id.
+          else if (property.type === 'relation') value = select('Valeur du filtre', [['', 'Choisir une page'], ...host.pages().filter(p => p.parent === property.target && !p.trashed && !p.template).map(p => [p.id, p.title || 'Sans titre'] as const)], rule.value ?? '', v => change({ value: v }));
           else if (property.type === 'select' || property.type === 'status' || property.type === 'multi-select') value = select('Valeur du filtre', [['', 'Choisir une option'], ...property.options.map(o => [o.name, o.name] as const)], rule.value ?? '', v => change({ value: v }));
           else {
             const input = el('input', 'database-menu-input'); input.setAttribute('aria-label', 'Valeur du filtre'); input.placeholder = 'Saisir une valeur…';
@@ -330,7 +332,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           if (index && join() === 'or') chips.append(el('span', 'database-chip-join', 'ou'));
           const property = propertyOf(database, rule.property);
           const chip = el('button', `database-chip database-filter-chip${rule.value || rule.op.startsWith('is ') ? ' active' : ''}`); chip.type = 'button';
-          const shownValue = property?.type === 'checkbox' ? (rule.value === 'true' ? 'coché' : 'non coché') : relativeDateLabels.find(([id]) => id === rule.value)?.[1].toLocaleLowerCase() ?? rule.value;
+          const shownValue = property?.type === 'relation' ? host.pages().find(p => p.id === rule.value)?.title || 'Sans titre' : property?.type === 'checkbox' ? (rule.value === 'true' ? 'coché' : 'non coché') : relativeDateLabels.find(([id]) => id === rule.value)?.[1].toLocaleLowerCase() ?? rule.value;
           const condition = rule.op.startsWith('is ') ? `: ${operatorLabels[rule.op].toLocaleLowerCase()}` : rule.value ? `: ${shownValue}` : '';
           chip.textContent = `${property?.name ?? rule.property}${condition}`;
           chip.addEventListener('click', () => filterMenu(chip, database, index)); chips.append(chip);

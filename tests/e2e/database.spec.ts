@@ -775,6 +775,19 @@ test('a relation links rows of another database, chosen in its property menu', a
   await view.getByRole('button', { name: 'Modifier Client de Site' }).click();
   await menu.getByRole('menuitemcheckbox', { name: /Acme/ }).click();
   await page.keyboard.press('Escape');
+
+  // A relation filter picks a page of the related database by its title.
+  await view.getByRole('button', { name: 'Filtrer' }).click();
+  await page.locator('.filter-menu').getByRole('button', { name: 'Client' }).click();
+  const rule = page.locator('.filter-rule-menu');
+  await rule.getByRole('button', { name: 'Valeur du filtre' }).click();
+  await rule.getByRole('option', { name: 'Globex' }).click();
+  await expect(view.getByLabel('Nom de la ligne')).toHaveCount(0);
+  await rule.getByRole('button', { name: 'Valeur du filtre' }).click();
+  await rule.getByRole('option', { name: 'Acme' }).click();
+  await expect(view.getByLabel('Nom de la ligne')).toHaveValue('Site');
+  await page.keyboard.press('Escape');
+  await expect(view.locator('.database-filter-chip')).toHaveText('Client: Acme');
   await view.locator('.database-relation').click();
   await expect(page.getByRole('complementary', { name: 'Aperçu de la page' })).toBeVisible();
 });
