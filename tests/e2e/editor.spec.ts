@@ -1850,3 +1850,27 @@ test('a page dragged onto the trash or the favourites goes there, with an explic
   await expect(page.getByRole('region', { name: 'Favoris' }).locator('.page-row', { hasText: `À aimer ${tag}` })).toBeVisible();
   await expect.poll(async () => (await stored(starred.id)).favorite).toBe(true);
 });
+
+test('dragging a page over a folded page unfolds it after a moment, to drop among its sub-pages', async ({ page }) => {
+  const tag = Date.now().toString(36);
+  const post = async (data: Record<string, unknown>) => (await (await page.request.post('/api/pages', { data: { icon: '', parent: null, favorite: false, cover: '', content: '', trashed: false, ...data } })).json()) as { id: string };
+  const moving = await post({ title: `Voyageuse ${tag}`, order: -3 });
+  const folder = await post({ title: `Dossier plié ${tag}`, order: -2 });
+  const inner = await post({ title: `Intérieur ${tag}`, parent: folder.id });
+  await page.goto('/');
+  const tree = page.getByRole('region', { name: 'Privé' });
+  await expect(tree.locator('.page-row', { hasText: `Intérieur ${tag}` })).toHaveCount(0);
+  const from = (await tree.locator('.page-row', { hasText: `Voyageuse ${tag}` }).boundingBox())!;
+  const over = (await tree.locator('.page-row', { hasText: `Dossier plié ${tag}` }).boundingBox())!;
+  await page.mouse.move(from.x + 40, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(over.x + 40, over.y + over.height / 2, { steps: 6 });
+  // Held over the middle of the folded row: it unfolds.
+  for (let i = 0; i < 6; i++) { await page.waitForTimeout(200); await page.mouse.move(over.x + 41 + (i % 2), over.y + over.height / 2); }
+  const innerRow = tree.locator('.page-row', { hasText: `Intérieur ${tag}` });
+  await expect(innerRow).toBeVisible();
+  const target = (await innerRow.boundingBox())!;
+  await page.mouse.move(target.x + 40, target.y + target.height / 2, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(async () => ((await (await page.request.get('/api/pages')).json()) as { id: string; parent: string | null }[]).find(p => p.id === moving.id)!.parent).toBe(inner.id);
+});

@@ -579,6 +579,13 @@ export default function App() {
     try { localStorage.setItem('fotion-favorite-order', JSON.stringify(ids)); } catch { /* The order then lasts until reload. */ }
   }
   const [utilityDrop, setUtilityDrop] = createSignal<'' | 'favorites' | 'trash'>('');
+  // A folded page hovered while dragging unfolds after a moment, to drop among its sub-pages (Notion).
+  let unfold: { id: string; timer: ReturnType<typeof setTimeout> } | undefined;
+  const holdToUnfold = (id: string | undefined) => {
+    if (unfold?.id === id) return;
+    if (unfold) clearTimeout(unfold.timer);
+    unfold = id && !expanded().has(id) && pages().some(p => p.parent === id && !p.trashed) ? { id, timer: setTimeout(() => { setExpanded(s => new Set([...s, id])); unfold = undefined; }, 700) } : undefined;
+  };
   function PageRow(props: { page: Page; depth?: number; favorite?: boolean; ancestors?: string[] }) {
     const depth = () => props.depth || 0;
     const ancestors = () => props.ancestors || [];
@@ -586,9 +593,9 @@ export default function App() {
       <div class="page-row" data-page-id={props.page.id} classList={{ selected: activeId() === props.page.id, 'page-drag-source': dragPage() === props.page.id, 'drop-before': pageDrop()?.id === props.page.id && pageDrop()?.placement === 'before', 'drop-after': pageDrop()?.id === props.page.id && pageDrop()?.placement === 'after', 'drop-inside': pageDrop()?.id === props.page.id && pageDrop()?.placement === 'inside', ...(props.favorite ? { 'drop-before': favoriteDrag()?.over === props.page.id && !favoriteDrag()?.after, 'drop-after': favoriteDrag()?.over === props.page.id && !!favoriteDrag()?.after, 'page-drag-source': favoriteDrag()?.id === props.page.id } : {}) }} style={{ 'padding-left': `${8 + depth() * 16}px` }}
         draggable={true}
         onDragStart={e => { if (props.favorite) { setFavoriteDrag({ id: props.page.id }); e.dataTransfer!.effectAllowed = 'move'; e.dataTransfer!.setData('text/x-fotion-favorite', props.page.id); return; } setDragPage(props.page.id); e.dataTransfer!.effectAllowed = 'move'; e.dataTransfer!.setData('text/x-fotion-page', props.page.id); }}
-        onDragOver={e => { if (props.favorite && favoriteDrag()) { e.preventDefault(); const rect = e.currentTarget.getBoundingClientRect(); setFavoriteDrag({ ...favoriteDrag()!, over: props.page.id, after: e.clientY > rect.top + rect.height / 2 }); return; } if (!dragPage() || props.favorite) return; const rect = e.currentTarget.getBoundingClientRect(); const offset = e.clientY - rect.top; const placement = offset < 8 ? 'before' : offset > rect.height - 8 ? 'after' : 'inside'; if (!planPageMove(pages(), dragPage(), props.page.id, placement).length) { setPageDrop(undefined); return; } e.preventDefault(); e.dataTransfer!.dropEffect = 'move'; setPageDrop({ id: props.page.id, placement }); }}
+        onDragOver={e => { if (props.favorite && favoriteDrag()) { e.preventDefault(); const rect = e.currentTarget.getBoundingClientRect(); setFavoriteDrag({ ...favoriteDrag()!, over: props.page.id, after: e.clientY > rect.top + rect.height / 2 }); return; } if (!dragPage() || props.favorite) return; const rect = e.currentTarget.getBoundingClientRect(); const offset = e.clientY - rect.top; const placement = offset < 8 ? 'before' : offset > rect.height - 8 ? 'after' : 'inside'; if (!planPageMove(pages(), dragPage(), props.page.id, placement).length) { setPageDrop(undefined); return; } e.preventDefault(); e.dataTransfer!.dropEffect = 'move'; setPageDrop({ id: props.page.id, placement }); holdToUnfold(placement === 'inside' ? props.page.id : undefined); }}
         onDrop={e => { e.preventDefault(); e.stopPropagation(); if (props.favorite) { dropFavorite(); return; } const drop = pageDrop(); if (dragPage() && drop?.id === props.page.id) void movePage(dragPage(), drop.id, drop.placement); }}
-        onDragEnd={() => { setDragPage(''); setPageDrop(undefined); setFavoriteDrag(undefined); }}
+        onDragEnd={() => { setDragPage(''); setPageDrop(undefined); setFavoriteDrag(undefined); holdToUnfold(undefined); }}
         onContextMenu={e => { e.preventDefault(); openPageContext(props.page.id, e.currentTarget); }}>
         <Show when={!props.favorite}><button class="tree-toggle" aria-expanded={expanded().has(props.page.id)} aria-label={`${expanded().has(props.page.id) ? 'Replier' : 'Déplier'} ${props.page.title}`} onClick={() => toggleExpanded(props.page.id)}><ChevronRight size={12} classList={{ rotated: expanded().has(props.page.id) }}/></button></Show>
         <button class="page-link" onClick={() => void navigate(props.page.id)}><span class="page-emoji">{props.page.icon || <FileText size={16}/>}</span><span class="truncate">{props.page.title || 'Sans titre'}</span></button>
