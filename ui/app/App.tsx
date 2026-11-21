@@ -38,6 +38,17 @@ export default function App() {
   const stored = <T,>(key: string, fallback: T): T => { try { const value = localStorage.getItem(key); return value === null ? fallback : JSON.parse(value) as T; } catch { return fallback; } };
   const [expanded, setExpanded] = createSignal(new Set<string>(stored<string[]>('fotion-expanded', ['projets.md'])));
   createEffect(() => { const ids = [...expanded()]; try { localStorage.setItem('fotion-expanded', JSON.stringify(ids)); } catch { /* not kept this time */ } });
+  // Each page reopens where it was being read (the last 100 pages read are remembered).
+  let mainScroll: HTMLDivElement | undefined;
+  const reading = stored<Record<string, number>>('fotion-reading', {});
+  // While a page is being opened, its scroll comes from the layout, not the reader: it is not recorded.
+  let restoring = false;
+  const keepReading = (id: string, top: number) => {
+    if (!id || restoring) return;
+    delete reading[id]; reading[id] = Math.round(top);
+    for (const old of Object.keys(reading).slice(0, -100)) delete reading[old];
+    try { localStorage.setItem('fotion-reading', JSON.stringify(reading)); } catch { /* not kept this time */ }
+  };
   const [modal, setModal] = createSignal<'search' | 'settings' | 'trash' | 'files' | 'help' | 'move' | 'versions' | null>(null);
   const [menu, setMenu] = createSignal<'more' | 'customize' | 'icon' | 'cover' | null>(null);
   const [pageContext, setPageContext] = createSignal<{ id: string; x: number; y: number }>();
@@ -58,6 +69,11 @@ export default function App() {
   const [restoringHistory, setRestoringHistory] = createSignal(false);
   const [editorEpoch, setEditorEpoch] = createSignal(0);
   const editorKey = createMemo(() => ({ id: activeId(), epoch: editorEpoch() }));
+  createEffect(() => {
+    const { id } = editorKey(); restoring = true;
+    // Two frames: the editor of the page is mounted and laid out before its position is set back.
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (mainScroll) mainScroll.scrollTop = reading[id] ?? 0; restoring = false; }));
+  });
   const [busy, setBusy] = createSignal(false);
   const dirty = new Set<string>();
   let timer: ReturnType<typeof setTimeout>;
@@ -149,7 +165,6 @@ export default function App() {
       const next = [...history().slice(0, historyIndex() + 1), id];
       setHistory(next); setHistoryIndex(next.length - 1);
     }
-    document.querySelector('.main-scroll')?.scrollTo(0, 0);
     if (window.innerWidth < 760) setSidebar(false);
   }
   async function back(direction: number) {
@@ -395,7 +410,7 @@ export default function App() {
         </div>
       </header>
       <Show when={error()}><div class="error-banner" role="alert"><span>{error()}</span><button onClick={exportPage}>Exporter ma copie</button><button onClick={() => void flush()}>Réessayer</button></div></Show>
-      <div class="main-scroll" onScroll={() => { if (menu() === 'icon' || menu() === 'cover') setMenu(null); }}>
+      <div class="main-scroll" ref={mainScroll} onScroll={event => { if (menu() === 'icon' || menu() === 'cover') setMenu(null); keepReading(activeId(), event.currentTarget.scrollTop); }}>
         <Show when={!loading()} fallback={<div class="loading">Ouverture de votre espace…</div>}>
           <Show when={active()} fallback={<div class="empty-workspace"><span>📝</span><h1>Une page blanche, mille possibilités.</h1><p>Créez votre première page pour commencer.</p><button class="primary-button" onClick={() => void create()}>Créer une page</button></div>}>
             <Show when={active()?.cover}><div class={`page-cover cover-${active()?.cover}`}><Show when={active()?.cover === 'landscape'}><img src="/landscape.svg" alt="Paysage illustré de montagnes et de forêts"/></Show><button class="cover-change" onClick={e => openAppearance('cover', e.currentTarget)}>Changer la couverture</button></div></Show>

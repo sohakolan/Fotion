@@ -1084,6 +1084,8 @@ test('a hidden sidebar floats in while the pointer is on the left edge, and can 
 });
 
 test('the unfolded pages of the tree come back after a reload', async ({ page }) => {
+  // The test vault holds many pages: the Private section shows them all, so the new one has its row in the tree.
+  await page.addInitScript(() => localStorage.setItem('fotion-sidebar-sections', JSON.stringify({ private: { collapsed: false, show: 10000, sort: 'manual' } })));
   const parent = await createDocument(page, 'Parent', 'Dossier persistant');
   await page.request.post('/api/pages', { data: { title: 'Enfant persistant', icon: '', parent: parent.id, favorite: false, cover: '', content: '', trashed: false } });
   await page.reload();
@@ -1102,4 +1104,20 @@ test('the unfolded pages of the tree come back after a reload', async ({ page })
   await row.hover();
   await expect(toggle('Déplier')).toBeVisible();
   await expect(sidebar.getByText('Enfant persistant')).toHaveCount(0);
+});
+
+test('a page reopens where it was being read, also after a reload', async ({ page }) => {
+  const other = (await (await page.request.post('/api/pages', { data: { title: 'Page courte', icon: '', parent: null, favorite: false, cover: '', content: 'Court', trashed: false } })).json()) as { id: string };
+  const long = await createDocument(page, Array.from({ length: 120 }, (_, i) => `Paragraphe ${i + 1}`).join('\n\n'), 'Page longue');
+  const scroller = page.locator('.main-scroll');
+  await scroller.evaluate(element => { element.scrollTop = 1500; });
+  await page.waitForTimeout(100);
+  await page.goto(`/#${encodeURIComponent(other.id)}`);
+  await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue('Page courte');
+  await expect.poll(() => scroller.evaluate(element => element.scrollTop)).toBe(0);
+  await page.goto(`/#${encodeURIComponent(long.id)}`);
+  await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue('Page longue');
+  await expect.poll(() => scroller.evaluate(element => element.scrollTop)).toBe(1500);
+  await page.reload();
+  await expect.poll(() => scroller.evaluate(element => element.scrollTop)).toBe(1500);
 });
