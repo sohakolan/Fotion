@@ -2190,3 +2190,12 @@ test('changes made to the files by another app show up when the window comes bac
   await focus();
   await expect(page.locator('.prose')).toHaveText('Texte changé ailleurs et ici');
 });
+
+test('a file edited on disk while Fotion stays in front shows its new text', async ({ page }) => {
+  const created = await createDocument(page, 'Texte d’origine', 'Surveillée');
+  await page.waitForTimeout(2000); // past the window where the server's own writes are ignored
+  const { readdirSync, existsSync, readFileSync, writeFileSync } = await import('node:fs'), { tmpdir } = await import('node:os'), { join } = await import('node:path');
+  const file = readdirSync(tmpdir()).filter(name => name.startsWith('fotion-browser-test-')).map(name => join(tmpdir(), name, created.id)).find(path => existsSync(path))!;
+  writeFileSync(file, readFileSync(file, 'utf8').replace('Texte d’origine', 'Texte écrit par Obsidian'));
+  await expect(page.locator('.prose')).toHaveText('Texte écrit par Obsidian');
+});

@@ -1,10 +1,24 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { watch, type FSWatcher } from 'node:fs';
 import { Vault, VaultError } from '../storage/vault.ts';
 import { AssetStore, maxAssetBytes } from '../storage/assets.ts';
 import { linkPreview } from './link-preview.ts';
 
 export function vaultMiddleware(vault: Vault) {
   const assets = new AssetStore(vault.root);
+  // Pages changed on disk by another app (Obsidian) are announced to the open pages (FN-309), a server-sent event
+  // per burst of changes; the folder is watched only while a page listens.
+  const listeners = new Set<ServerResponse>();
+  let watcher: FSWatcher | undefined, burst: ReturnType<typeof setTimeout> | undefined, ownWrite = 0;
+  // Fotion's own saves are not news: changes right after one are left out (another app's then wait for the next focus).
+  const announce = () => { if (Date.now() - ownWrite < 1500) return; clearTimeout(burst); burst = setTimeout(() => { for (const listener of listeners) listener.write('data: pages\n\n'); }, 250); };
+  const listen = (req: IncomingMessage, res: ServerResponse) => {
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
+    res.write(': fotion\n\n');
+    listeners.add(res);
+    watcher ??= watch(vault.root, { recursive: true }, (_, file) => { if (file && /\.md$/i.test(file) && !file.startsWith('.history')) announce(); });
+    req.on('close', () => { listeners.delete(res); if (!listeners.size) { watcher?.close(); watcher = undefined; } });
+  };
   return async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
     const url = new URL(req.url || '/', 'http://localhost');
     // Pages reference imported files relatively (`attachments/…`), so they are also served from the site root.
@@ -20,6 +34,7 @@ export function vaultMiddleware(vault: Vault) {
         const id = decodeURIComponent(versions[1]);
         res.end(JSON.stringify(versions[2] ? vault.snapshot(id, versions[2]) : vault.history(id))); return;
       }
+      if (req.method === 'GET' && url.pathname === '/api/events') { listen(req, res); return; }
       if (req.method === 'GET' && url.pathname === '/api/link-preview') { res.end(JSON.stringify(await linkPreview(url.searchParams.get('url') || ''))); return; }
       const asset = url.pathname.match(/^\/api\/attachments\/([^/]+)$/);
       if (req.method === 'GET' && asset) {
@@ -59,6 +74,7 @@ export function vaultMiddleware(vault: Vault) {
       else if (req.method === 'DELETE' && url.pathname.startsWith('/api/pages/')) result = vault.remove(decodeURIComponent(url.pathname.slice('/api/pages/'.length)), data.version);
       else if (req.method === 'PUT' && url.pathname.startsWith('/api/pages/')) result = vault.write(decodeURIComponent(url.pathname.slice('/api/pages/'.length)), data, data.version);
       else throw new VaultError(404, 'Route introuvable.');
+      ownWrite = Date.now();
       res.end(JSON.stringify(result));
     } catch (error) {
       res.statusCode = error instanceof VaultError ? error.status : 500;

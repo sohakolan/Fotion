@@ -595,6 +595,10 @@ export default function App() {
     const followUrl = () => { const id = pageFromUrl(); if (id && id !== activeId()) void navigate(id); };
     const unload = (e: BeforeUnloadEvent) => { if (dirty.size || running) { e.preventDefault(); e.returnValue = ''; } };
     const follow = () => { if (document.visibilityState === 'visible') void followDisk(); };
+    // The server announces files changed on disk while Fotion stays in front (own saves are seen as unchanged).
+    const events = typeof EventSource === 'undefined' ? undefined : new EventSource('/api/events');
+    events?.addEventListener('message', () => void followDisk());
+    onCleanup(() => events?.close());
     window.addEventListener('focus', follow); document.addEventListener('visibilitychange', follow);
     onCleanup(() => { window.removeEventListener('focus', follow); document.removeEventListener('visibilitychange', follow); });
     window.addEventListener('keydown', keydown); window.addEventListener('beforeunload', unload); window.addEventListener('hashchange', followUrl);
