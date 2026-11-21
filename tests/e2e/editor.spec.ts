@@ -1623,3 +1623,29 @@ test('a Word file imports with its headings, bold, italic and lists', async ({ p
   const content = ((await (await page.request.get('/api/pages')).json()) as { title: string; content: string }[]).find(p => p.title === 'Rapport Word')!.content;
   expect(content).toBe('# Chapitre Word\n\nDu **gras**, de l’*italique* & &lt;rien>.\n\n- premier\n- second\n\nFin.');
 });
+
+test('a block turns into a page: its text becomes the title, a toggle body the page, a link takes its place', async ({ page }) => {
+  const doc = await createDocument(page, 'Idée à creuser\n\n<details>\n<summary>Plan détaillé</summary>\n\nÉtape **une**\n\n</details>\n\nFin', 'Page source');
+  const turn = async (block: import('@playwright/test').Locator) => {
+    await block.hover();
+    await page.getByRole('button', { name: 'Déplacer ou modifier le bloc', exact: true }).click();
+    const menu = page.getByRole('menu', { name: 'Options du bloc' });
+    await menu.getByRole('menuitem', { name: 'Transformer en' }).click();
+    await menu.getByRole('menuitem', { name: 'Page', exact: true }).click();
+  };
+  await turn(page.locator('.prose > p').first());
+  await expect(page.locator('.prose > p').first()).toHaveText('Fin');
+  await turn(page.locator('.prose > details, .prose > [data-type=toggle]').first());
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const pages = await (await page.request.get('/api/pages')).json() as { id: string; title: string; parent: string | null; content: string }[];
+  const idea = pages.find(p => p.title === 'Idée à creuser')!, plan = pages.find(p => p.title === 'Plan détaillé')!;
+  expect(idea.parent).toBe(doc.id);
+  expect(idea.content).toBe('');
+  expect(plan.parent).toBe(doc.id);
+  expect(plan.content.trim()).toBe('Étape **une**');
+  const source = pages.find(p => p.id === doc.id)!.content;
+  expect(source).toContain(`::link-to-page{page=${idea.id}}`);
+  expect(source).toContain(`::link-to-page{page=${plan.id}}`);
+  expect(source).not.toContain('Plan détaillé');
+  expect(source.trim().endsWith('Fin')).toBe(true);
+});

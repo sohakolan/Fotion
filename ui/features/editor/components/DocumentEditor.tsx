@@ -357,13 +357,30 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
   }
   function canTransform(label: string) {
     const pos = blockMenu()?.pos; if (pos === undefined) return false;
+    // A page replaces one top-level block (a list item would leave its list): one at a time.
+    if (label === 'Page') return !blockMenu()?.blocks && editor.state.doc.resolve(pos).depth === 0;
     const target = conversionTarget(label);
     // Toggles keep a block's body: they convert one block at a time.
     if (blockMenu()?.blocks) return !target && !blockMenu()!.blocks!.some(at => editor.state.doc.nodeAt(at)?.type.name === 'toggle');
     return target ? !!convertToggle(editor.state, pos, target) : editor.state.doc.nodeAt(pos)?.type.name !== 'toggle';
   }
+  /**
+   * « Transformer en page » (Notion's Turn into → Page): a sub-page takes the block's text as title — a toggle's
+   * summary, its body becoming the page — and a link to it takes the block's place. Other blocks move in whole.
+   */
+  async function turnIntoPage(pos: number) {
+    const node = editor.state.doc.nodeAt(pos); if (!node) return;
+    closeBlockMenu();
+    const serialize = (nodes: typeof node[]) => editor.markdown?.serialize({ type: 'doc', content: nodes.map(n => n.toJSON()) }).trim() ?? '';
+    const body: typeof node[] = []; node.forEach((child, _, index) => { if (index) body.push(child); });
+    const [title, content] = node.type.name === 'toggle' ? [node.firstChild?.textContent ?? '', serialize(body)] : node.isTextblock ? [node.textContent, ''] : ['', serialize([node])];
+    const page = await props.onCreateSubpage(title, content ? { content } : {});
+    if (!page || editor.state.doc.nodeAt(pos) !== node) return;
+    editor.chain().focus().insertContentAt({ from: pos, to: pos + node.nodeSize }, { type: 'link-to-page', attrs: { attributes: { page: page.id } } }).run();
+  }
   function transformBlock(label: string, action: (chain: ChainedCommands) => ChainedCommands) {
     const pos = blockMenu()?.pos; if (pos === undefined) return;
+    if (label === 'Page') { void turnIntoPage(pos); return; }
     const target = conversionTarget(label);
     if (target) {
       const tr = convertToggle(editor.state, pos, target);
@@ -648,7 +665,7 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
       <Show when={!transform()} fallback={<>
         <MenuItem icon={<ChevronRight size={14} class="back-chevron"/>} onClick={() => { setTransform(false); setBlockQuery(''); }}>Transformer en</MenuItem>
         <MenuDivider/>
-        <div class="transform-options"><For each={filteredBlocks().filter(b => !['Séparateur', 'Tableau', 'Table des matières', 'Page', 'Image'].includes(b.label) && !b.id.startsWith('columns'))}>{item => <MenuItem icon={item.icon()} disabled={!canTransform(item.label)} title={!canTransform(item.label) ? (blockMenu()?.blocks ? 'Cette conversion se fait un bloc à la fois.' : 'Conversion indisponible pour préserver la structure du bloc.') : undefined} onClick={() => transformBlock(item.label, item.action)}>{item.label}</MenuItem>}</For></div>
+        <div class="transform-options"><For each={filteredBlocks().filter(b => !['Séparateur', 'Tableau', 'Table des matières', 'Image'].includes(b.label) && !b.id.startsWith('columns'))}>{item => <MenuItem icon={item.icon()} disabled={!canTransform(item.label)} title={!canTransform(item.label) ? (blockMenu()?.blocks ? 'Cette conversion se fait un bloc à la fois.' : 'Conversion indisponible pour préserver la structure du bloc.') : undefined} onClick={() => transformBlock(item.label, item.action)}>{item.label}</MenuItem>}</For></div>
       </>}>
         <MenuItem icon={<Trash2 size={16}/>} onClick={() => { const node = editor.state.doc.nodeAt(position().pos); if (node) editor.chain().focus().deleteRange({ from: position().pos, to: position().pos + node.nodeSize }).run(); closeBlockMenu(); }}>Supprimer</MenuItem>
         {/* The handle holds the whole row of columns: one item per column, named by its first words. */}
