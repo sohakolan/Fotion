@@ -1052,7 +1052,20 @@ test('a form view collects an answer as a new page of the database', async ({ pa
   await createDocument(page, `::database-view{src=${database.id} layout=form}`, 'Formulaire d’inscription');
   const form = page.locator('.database-form');
   await expect(form.locator('.database-form-label')).toHaveText(['Nom', 'Âge', 'Atelier', 'Repas', 'Jour']);
+  // Nom and Atelier made mandatory: an empty one stops the sending.
+  for (const name of ['Nom', 'Atelier']) {
+    await page.locator('.fm-database-view').getByRole('button', { name: 'Options de la vue' }).click();
+    await page.locator('.view-menu').getByRole('menuitemcheckbox', { name: `Obligatoire : ${name}` }).click();
+    await page.keyboard.press('Escape');
+  }
+  await expect(form.locator('.database-form-label')).toHaveText(['Nom *', 'Âge', 'Atelier *', 'Repas', 'Jour']);
+  await form.getByRole('button', { name: 'Envoyer' }).click();
+  await expect(form.getByRole('status')).toHaveText('Réponse requise pour « Nom ».');
+  await form.getByLabel('Nom').fill('X');
+  await form.getByRole('button', { name: 'Envoyer' }).click();
+  await expect(form.getByRole('status')).toHaveText('Réponse requise pour « Atelier ».');
   await form.getByLabel('Âge').fill('douze');
+  await form.getByLabel('Atelier').selectOption('Poterie');
   await form.getByRole('button', { name: 'Envoyer' }).click();
   await expect(form.getByRole('status')).toHaveText('Réponse invalide pour « Âge ».');
   await form.getByLabel('Nom').fill('Camille');
@@ -1071,4 +1084,5 @@ test('a form view collects an answer as a new page of the database', async ({ pa
   await expect(page.locator('.save-status')).toHaveText('Enregistré');
   const answer = (await stored(page)).find(p => p.parent === database.id)!;
   expect(answer).toMatchObject({ title: 'Camille', values: { age: 12, atelier: 'Dessin', repas: true, jour: '2026-12-05', ref: 1 } });
+  expect((await stored(page)).find(p => p.title === 'Formulaire d’inscription')!.content).toContain('required=title,atelier');
 });

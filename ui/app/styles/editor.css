@@ -2372,3 +2372,4 @@ textarea.database-wrap { display: block; resize: none; height: auto; min-height:
 .database-form-choices label { display: inline-flex; align-items: center; gap: 6px; }
 .database-form .database-tool { align-self: flex-start; }
 .database-form-status { margin: 0; font-size: 13px; color: var(--muted); }
+.database-form-required { color: var(--danger); }

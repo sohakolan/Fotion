@@ -181,6 +181,16 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
               box.append(button);
             }
           }
+          if (settings().layout === 'form') {
+            box.append(el('div', 'popover-heading', 'Questions obligatoires'));
+            const required = requiredIds();
+            for (const property of [titleProperty, ...questions(database)]) {
+              const on = required.includes(property.id), button = el('button', 'kit-menu-item'); button.type = 'button'; button.setAttribute('role', 'menuitemcheckbox'); button.setAttribute('aria-checked', String(on));
+              button.append(property.name, el('span', 'database-menu-check', on ? '✓' : '')); button.setAttribute('aria-label', `Obligatoire : ${property.name}`);
+              button.addEventListener('click', () => { setAttributes({ required: (on ? required.filter(id => id !== property.id) : [...required, property.id]).join(',') || undefined }); viewMenu(anchor, database); });
+              box.append(button);
+            }
+          }
           if (settings().layout === 'chart') {
             box.append(el('div', 'popover-heading', 'Type de graphique'));
             for (const [type, text] of [['bar', 'Barres'], ['line', 'Lignes'], ['donut', 'Anneau']] as const) {
@@ -780,30 +790,38 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
        * Notion's form: one question per visible property (computed ones aside), « Envoyer » makes a page of the answers.
        * Each answer is checked by its type before anything is written; an unreadable one stops the sending.
        */
+      const requiredIds = () => ((settings().required as string | undefined) ?? '').split(',').map(id => id.trim()).filter(Boolean);
+      /** The properties a form asks about: visible ones a person can answer (not computed, related or files). */
+      const questions = (database: Page) => visible(database).filter(p => !['edited', 'unique-id', 'rollup', 'relation', 'files'].includes(p.type));
       function form(database: Page, properties: Property[]) {
         const wrap = el('form', 'database-form'); wrap.noValidate = true;
-        const field = (label: string, input: HTMLElement) => { const row = el('label', 'database-form-field'); row.append(el('span', 'database-form-label', label), input); wrap.append(row); };
+        const field = (label: string, input: HTMLElement, id = '') => {
+          const row = el('label', 'database-form-field'), name = el('span', 'database-form-label', label);
+          if (requiredIds().includes(id)) { name.append(el('span', 'database-form-required', ' *')); input.setAttribute('aria-required', 'true'); }
+          row.append(name, input); wrap.append(row);
+        };
         // Every answer is kept in the draft as it is given, and given back when the form is drawn again.
         const keep = <T extends HTMLInputElement | HTMLSelectElement>(input: T, key: string, read: (input: T) => string | boolean | string[]) => { const save = () => { formDraft[key] = read(input); }; input.addEventListener('input', save); input.addEventListener('change', save); return input; };
-        const title = keep(el('input', 'database-menu-input'), 'title', input => input.value); title.name = 'title'; title.value = String(formDraft.title ?? ''); field('Nom', title);
+        const title = keep(el('input', 'database-menu-input'), 'title', input => input.value); title.name = 'title'; title.value = String(formDraft.title ?? ''); field('Nom', title, 'title');
         const answers: [Property, () => string | boolean | string[]][] = [];
-        for (const property of properties.filter(p => !['edited', 'unique-id', 'rollup', 'relation', 'files'].includes(p.type))) {
+        const required = requiredIds();
+        for (const property of properties.filter(p => questions(database).some(q => q.id === p.id))) {
           const draft = formDraft[property.id];
-          if (property.type === 'checkbox') { const box = keep(el('input'), property.id, input => input.checked); box.type = 'checkbox'; box.checked = draft === true; field(property.name, box); answers.push([property, () => box.checked]); continue; }
+          if (property.type === 'checkbox') { const box = keep(el('input'), property.id, input => input.checked); box.type = 'checkbox'; box.checked = draft === true; field(property.name, box, property.id); answers.push([property, () => box.checked]); continue; }
           if (property.type === 'multi-select') {
             const group = el('div', 'database-form-choices'), boxes: HTMLInputElement[] = [];
             for (const o of property.options) { const choice = el('label'), box = keep(el('input'), property.id, () => boxes.filter(b => b.checked).map(b => b.value)); box.type = 'checkbox'; box.value = o.name; box.checked = Array.isArray(draft) && draft.includes(o.name); choice.append(box, o.name); group.append(choice); boxes.push(box); }
-            field(property.name, group); answers.push([property, () => boxes.filter(b => b.checked).map(b => b.value)]); continue;
+            field(property.name, group, property.id); answers.push([property, () => boxes.filter(b => b.checked).map(b => b.value)]); continue;
           }
           if (property.type === 'select' || property.type === 'status') {
             const choice = keep(el('select', 'database-menu-input'), property.id, input => input.value); choice.append(new Option('—', ''), ...property.options.map(o => new Option(o.name, o.name))); choice.value = typeof draft === 'string' ? draft : '';
-            field(property.name, choice); answers.push([property, () => choice.value]); continue;
+            field(property.name, choice, property.id); answers.push([property, () => choice.value]); continue;
           }
           const input = keep(el('input', 'database-menu-input'), property.id, field => field.value);
           input.value = typeof draft === 'string' ? draft : '';
           input.type = ({ number: 'text', date: 'date', url: 'url', email: 'email', phone: 'tel' } as Record<string, string>)[property.type] ?? 'text';
           if (property.type === 'number') input.inputMode = 'decimal';
-          field(property.name, input); answers.push([property, () => input.value]);
+          field(property.name, input, property.id); answers.push([property, () => input.value]);
         }
         const status = el('p', 'database-form-status', formNotice); status.setAttribute('role', 'status');
         const send = el('button', 'database-tool active', 'Envoyer'); send.type = 'submit';
@@ -811,9 +829,13 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         wrap.addEventListener('submit', event => {
           event.preventDefault();
           const values: Record<string, unknown> = {};
+          if (required.includes('title') && !title.value.trim()) { formNotice = status.textContent = 'Réponse requise pour « Nom ».'; return; }
           for (const [property, read] of answers) {
             const answer = read();
-            if (answer === '' || answer === false || (Array.isArray(answer) && !answer.length)) continue;
+            if (answer === '' || answer === false || (Array.isArray(answer) && !answer.length)) {
+              if (required.includes(property.id)) { formNotice = status.textContent = `Réponse requise pour « ${property.name} ».`; return; }
+              continue;
+            }
             const stored = FotionMark.writeCell(property, answer);
             if (stored === undefined) { formNotice = status.textContent = `Réponse invalide pour « ${property.name} ».`; return; }
             values[property.id] = stored;
