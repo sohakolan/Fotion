@@ -22,7 +22,7 @@ Références : [S01](NOTION_REFERENCE.md#s01), [S02](NOTION_REFERENCE.md#s02), [
 - [ ] **FN-008** [PARTIEL] Déplacer une page à la racine depuis une sous-page.
 - [x] **FN-009** Dupliquer une page ; compléter la duplication récursive de ses descendants et médias : la copie emporte ses sous-pages à tous les niveaux (lignes de base comprises), chacune sous la copie de son parent ; les pages de la corbeille ne sont pas copiées ; les médias restent partagés (mêmes fichiers `attachments/`) ([scénario navigateur](../tests/e2e/editor.spec.ts)). Dans les copies, les liens vers les pages copiées (mentions, blocs de lien, vues de base, ordre des lignes, relations) mènent aux copies ; les liens vers des pages hors du sous-arbre restent tels quels.
 - [ ] **FN-010** [PARTIEL] Mettre une page en favori et la retirer des favoris.
-- [ ] **FN-011** Réordonner les favoris indépendamment de l’arborescence.
+- [x] **FN-011** Réordonner les favoris indépendamment de l’arborescence : glisser un favori au-dessus ou au-dessous d’un autre ; l’ordre est propre au navigateur (comme les favoris par utilisateur de Notion), n’écrit rien dans les fichiers et ne déplace pas la page dans l’arborescence ; un nouveau favori arrive en fin de liste ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [x] **FN-012** Ouvrir une page à partir d’une URL stable, y compris après rechargement direct.
 - [ ] **FN-013** [PARTIEL] Copier le lien d’une page ; conserver le contexte de navigation.
 - [ ] **FN-014** Ouvrir plusieurs pages en onglets et ouvrir un lien dans un nouvel onglet.

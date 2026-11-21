@@ -1707,3 +1707,19 @@ test('a block turns into a page: its text becomes the title, a toggle body the p
     .toBe(`::link-to-page{page=${idea.id}}\n\n<details>\n<summary>Plan détaillé</summary>\n\nÉtape **une**\n\n</details>\n\nFin`);
   expect(((await (await page.request.get('/api/pages')).json()) as { id: string; trashed: boolean }[]).find(p => p.id === plan.id)!.trashed).toBe(true);
 });
+
+test('favourites reorder by drag without moving the pages in the tree, and keep their order after reload', async ({ page }) => {
+  const tag = Date.now().toString(36);
+  for (const name of ['Alpha', 'Bêta']) await page.request.post('/api/pages', { data: { title: `${name} ${tag}`, icon: '', parent: null, favorite: true, cover: '', content: '', trashed: false } });
+  await page.goto('/');
+  const favorites = page.getByRole('region', { name: 'Favoris' }).locator('.page-row', { hasText: tag });
+  await expect(favorites).toHaveText([new RegExp(`Alpha ${tag}`), new RegExp(`Bêta ${tag}`)]);
+  const before = await (await page.request.get('/api/pages')).json() as { title: string; order?: number; parent: string | null }[];
+  await favorites.nth(1).dragTo(favorites.first(), { targetPosition: { x: 20, y: 2 } });
+  await expect(favorites).toHaveText([new RegExp(`Bêta ${tag}`), new RegExp(`Alpha ${tag}`)]);
+  // The files are untouched: the tree order stays as it was.
+  const after = await (await page.request.get('/api/pages')).json() as { title: string; order?: number; parent: string | null }[];
+  expect(after.filter(p => p.title.includes(tag)).map(p => [p.title, p.order, p.parent])).toEqual(before.filter(p => p.title.includes(tag)).map(p => [p.title, p.order, p.parent]));
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Favoris' }).locator('.page-row', { hasText: tag })).toHaveText([new RegExp(`Bêta ${tag}`), new RegExp(`Alpha ${tag}`)]);
+});

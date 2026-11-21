@@ -534,16 +534,31 @@ export default function App() {
     const rect = element.getBoundingClientRect();
     setPageContext({ id, x: Math.min(rect.right + 6, window.innerWidth - 260), y: Math.max(8, Math.min(rect.top, window.innerHeight - 275)) });
   }
+  // Favourites have their own order, kept per browser like Notion's per-user favourites (never written to the files).
+  const [favoriteOrder, setFavoriteOrder] = createSignal<string[]>(stored('fotion-favorite-order', []));
+  const [favoriteDrag, setFavoriteDrag] = createSignal<{ id: string; over?: string; after?: boolean }>();
+  const favorites = () => {
+    const rank = (page: Page) => { const at = favoriteOrder().indexOf(page.id); return at < 0 ? Infinity : at; };
+    return visible().filter(p => p.favorite).sort((a, b) => rank(a) - rank(b));
+  };
+  function dropFavorite() {
+    const drag = favoriteDrag(); setFavoriteDrag(undefined);
+    if (!drag?.over || drag.over === drag.id) return;
+    const ids = favorites().map(p => p.id).filter(id => id !== drag.id);
+    ids.splice(ids.indexOf(drag.over) + (drag.after ? 1 : 0), 0, drag.id);
+    setFavoriteOrder(ids);
+    try { localStorage.setItem('fotion-favorite-order', JSON.stringify(ids)); } catch { /* The order then lasts until reload. */ }
+  }
   function PageRow(props: { page: Page; depth?: number; favorite?: boolean; ancestors?: string[] }) {
     const depth = () => props.depth || 0;
     const ancestors = () => props.ancestors || [];
     return <>
-      <div class="page-row" data-page-id={props.page.id} classList={{ selected: activeId() === props.page.id, 'page-drag-source': dragPage() === props.page.id, 'drop-before': pageDrop()?.id === props.page.id && pageDrop()?.placement === 'before', 'drop-after': pageDrop()?.id === props.page.id && pageDrop()?.placement === 'after', 'drop-inside': pageDrop()?.id === props.page.id && pageDrop()?.placement === 'inside' }} style={{ 'padding-left': `${8 + depth() * 16}px` }}
-        draggable={!props.favorite}
-        onDragStart={e => { if (props.favorite) { e.preventDefault(); return; } setDragPage(props.page.id); e.dataTransfer!.effectAllowed = 'move'; e.dataTransfer!.setData('text/x-fotion-page', props.page.id); }}
-        onDragOver={e => { if (!dragPage() || props.favorite) return; const rect = e.currentTarget.getBoundingClientRect(); const offset = e.clientY - rect.top; const placement = offset < 8 ? 'before' : offset > rect.height - 8 ? 'after' : 'inside'; if (!planPageMove(pages(), dragPage(), props.page.id, placement).length) { setPageDrop(undefined); return; } e.preventDefault(); e.dataTransfer!.dropEffect = 'move'; setPageDrop({ id: props.page.id, placement }); }}
-        onDrop={e => { e.preventDefault(); e.stopPropagation(); const drop = pageDrop(); if (dragPage() && drop?.id === props.page.id) void movePage(dragPage(), drop.id, drop.placement); }}
-        onDragEnd={() => { setDragPage(''); setPageDrop(undefined); }}
+      <div class="page-row" data-page-id={props.page.id} classList={{ selected: activeId() === props.page.id, 'page-drag-source': dragPage() === props.page.id, 'drop-before': pageDrop()?.id === props.page.id && pageDrop()?.placement === 'before', 'drop-after': pageDrop()?.id === props.page.id && pageDrop()?.placement === 'after', 'drop-inside': pageDrop()?.id === props.page.id && pageDrop()?.placement === 'inside', ...(props.favorite ? { 'drop-before': favoriteDrag()?.over === props.page.id && !favoriteDrag()?.after, 'drop-after': favoriteDrag()?.over === props.page.id && !!favoriteDrag()?.after, 'page-drag-source': favoriteDrag()?.id === props.page.id } : {}) }} style={{ 'padding-left': `${8 + depth() * 16}px` }}
+        draggable={true}
+        onDragStart={e => { if (props.favorite) { setFavoriteDrag({ id: props.page.id }); e.dataTransfer!.effectAllowed = 'move'; e.dataTransfer!.setData('text/x-fotion-favorite', props.page.id); return; } setDragPage(props.page.id); e.dataTransfer!.effectAllowed = 'move'; e.dataTransfer!.setData('text/x-fotion-page', props.page.id); }}
+        onDragOver={e => { if (props.favorite && favoriteDrag()) { e.preventDefault(); const rect = e.currentTarget.getBoundingClientRect(); setFavoriteDrag({ ...favoriteDrag()!, over: props.page.id, after: e.clientY > rect.top + rect.height / 2 }); return; } if (!dragPage() || props.favorite) return; const rect = e.currentTarget.getBoundingClientRect(); const offset = e.clientY - rect.top; const placement = offset < 8 ? 'before' : offset > rect.height - 8 ? 'after' : 'inside'; if (!planPageMove(pages(), dragPage(), props.page.id, placement).length) { setPageDrop(undefined); return; } e.preventDefault(); e.dataTransfer!.dropEffect = 'move'; setPageDrop({ id: props.page.id, placement }); }}
+        onDrop={e => { e.preventDefault(); e.stopPropagation(); if (props.favorite) { dropFavorite(); return; } const drop = pageDrop(); if (dragPage() && drop?.id === props.page.id) void movePage(dragPage(), drop.id, drop.placement); }}
+        onDragEnd={() => { setDragPage(''); setPageDrop(undefined); setFavoriteDrag(undefined); }}
         onContextMenu={e => { e.preventDefault(); openPageContext(props.page.id, e.currentTarget); }}>
         <Show when={!props.favorite}><button class="tree-toggle" aria-expanded={expanded().has(props.page.id)} aria-label={`${expanded().has(props.page.id) ? 'Replier' : 'Déplier'} ${props.page.title}`} onClick={() => toggleExpanded(props.page.id)}><ChevronRight size={12} classList={{ rotated: expanded().has(props.page.id) }}/></button></Show>
         <button class="page-link" onClick={() => void navigate(props.page.id)}><span class="page-emoji">{props.page.icon || <FileText size={16}/>}</span><span class="truncate">{props.page.title || 'Sans titre'}</span></button>
@@ -574,7 +589,7 @@ export default function App() {
         </nav>
         <div class="sidebar-scroll" ref={element => requestAnimationFrame(() => { element.scrollTop = stored('fotion-sidebar-scroll', 0); })} onScroll={event => { try { localStorage.setItem('fotion-sidebar-scroll', String(event.currentTarget.scrollTop)); } catch { /* not kept this time */ } }}>
           <For each={sectionOrder()}>{(key, index) => <Show when={key === 'private'} fallback={<Show when={visible().some(p => p.favorite)}>
-            <SidebarSection title="Favoris" pages={visible().filter(p => p.favorite)} prefs={sectionPrefs().favorites} onPrefs={prefs => saveSectionPrefs('favorites', prefs)} row={page => <PageRow page={page} favorite/>} onOpen={id => void navigate(id)} canMoveUp={index() > 0} canMoveDown={index() < sectionOrder().length - 1} onMove={direction => moveSection(key, direction)}/>
+            <SidebarSection title="Favoris" pages={favorites()} prefs={sectionPrefs().favorites} onPrefs={prefs => saveSectionPrefs('favorites', prefs)} row={page => <PageRow page={page} favorite/>} onOpen={id => void navigate(id)} canMoveUp={index() > 0} canMoveDown={index() < sectionOrder().length - 1} onMove={direction => moveSection(key, direction)}/>
           </Show>}>
             <SidebarSection title="Privé" pages={roots()} prefs={sectionPrefs().private} onPrefs={prefs => saveSectionPrefs('private', prefs)} row={page => <PageRow page={page}/>} onOpen={id => void navigate(id)} onCreate={() => void create()} canMoveUp={index() > 0} canMoveDown={index() < sectionOrder().length - 1} onMove={direction => moveSection(key, direction)}
               headerProps={{ classList: { 'drop-inside': pageDrop()?.placement === 'root' }, onDragOver: e => { if (!dragPage()) return; e.preventDefault(); setPageDrop({ id: null, placement: 'root' }); }, onDrop: e => { e.preventDefault(); if (dragPage()) void movePage(dragPage(), null, 'root'); } }}
