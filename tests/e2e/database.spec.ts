@@ -719,4 +719,9 @@ test('a gallery card can preview the first image of a files property', async ({ 
   // The files property is offered as a preview (a button, unlike its visibility checkbox).
   await page.locator('.view-menu').getByRole('button', { name: 'Pièces jointes' }).click();
   await expect(view.locator('.database-gallery-preview img')).toHaveAttribute('src', 'https://exemple.fr/plage.png');
+  // In a table cell, the image shows as a thumbnail named for screen readers; the PDF keeps its name.
+  await view.getByRole('button', { name: 'Options de la vue' }).click();
+  await page.locator('.view-menu').getByRole('button', { name: 'Tableau' }).click();
+  await expect(view.getByRole('link', { name: 'plage.png' }).locator('img')).toHaveAttribute('src', 'https://exemple.fr/plage.png');
+  await expect(view.getByRole('link', { name: 'abc-notes.pdf' })).toHaveText('abc-notes.pdf');
 });

@@ -2315,3 +2315,5 @@ textarea.database-wrap { display: block; resize: none; height: auto; min-height:
 .database-files:hover .database-files-edit, .database-files-edit:focus-visible { opacity: 1; }
 .database-files-edit:hover { background: var(--hover); }
 .database-readonly .database-files-edit { display: none; }
+.database-file-image { text-decoration: none; }
+.database-file-thumb { display: block; height: 24px; max-width: 48px; object-fit: cover; border-radius: 3px; box-shadow: 0 0 0 1px var(--line); }

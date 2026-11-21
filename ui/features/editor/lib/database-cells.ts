@@ -246,7 +246,10 @@ export function valueEditor(host: DatabaseHost, database: Page, row: Page, prope
     const wrap = el('div', 'database-value database-files'); wrap.setAttribute('aria-label', label);
     for (const source of Array.isArray(value) ? value as string[] : []) {
       const { href, name } = FotionMark.fileLink(source), link = el('a', 'database-file', name);
-      link.href = href; link.target = '_blank'; link.rel = 'noopener noreferrer'; wrap.append(link);
+      link.href = href; link.target = '_blank'; link.rel = 'noopener noreferrer';
+      // An image shows as a thumbnail, its name kept for screen readers and the tooltip.
+      if (FotionMark.isImageFile(source)) { const img = el('img', 'database-file-thumb'); img.src = href; img.alt = name; img.referrerPolicy = 'no-referrer'; link.replaceChildren(img); link.title = name; link.classList.add('database-file-image'); }
+      wrap.append(link);
     }
     const edit = el('button', 'database-files-edit', '+'); edit.type = 'button'; edit.setAttribute('aria-label', `Modifier ${label}`);
     edit.addEventListener('click', () => filesMenu(edit, { host, database: database.id, row: row.id, property: property.id }));
