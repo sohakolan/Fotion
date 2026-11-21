@@ -79,3 +79,14 @@ Forme `:nom[libellé]{attributs}` (remark-directive) pour les mentions et couleu
 - C. Garder le choix au lancement seulement.
 
 **Recommandation : A.** Plusieurs coffres sans élargir ce que la page web peut demander au serveur ; B seulement avec une confirmation explicite à chaque nouveau dossier.
+
+## D10 — Petites extensions du schéma des bases et des vues
+
+Chacune ajoute une clé ou une valeur aux fichiers ; rien de plus n’est écrit sans ton accord. Une ligne par point, recommandation entre parenthèses.
+
+- **Vue — `icons=false`** (déjà implémenté, à confirmer) : masque l’icône des pages dans Kanban, liste, galerie, calendrier, flux ; absent = affichée. *(Garder.)*
+- **Calculs de dates `earliest`, `latest`, `range`** (déjà implémentés, à confirmer) : nouvelles valeurs de `calc` et du calcul d’un cumul. *(Garder.)*
+- **Relation — `limit: 1`** (FN-227) : une seule page liée, comme « Limite : 1 page » de Notion. *(Ajouter.)*
+- **Nombre — `currency`** (FN-183) : code ISO (`EUR`, `USD`, `GBP`, `CHF`, `JPY`…) au lieu des seuls formats `euro`/`dollar` ; et **`precision`** (0 à 6 décimales). *(Ajouter ; `euro`/`dollar` restent lus.)*
+- **Nombre affiché en barre ou anneau — `color`** et **`showNumber: false`** (FN-184). *(Ajouter.)*
+- **Fichiers inutilisés** (FN-313) : les supprimer depuis « Mes fichiers » — après confirmation, vers une corbeille de fichiers `attachments/.trash/` ou définitivement ? *(Corbeille.)*
