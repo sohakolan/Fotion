@@ -193,3 +193,17 @@ test('column calculations parse, round-trip and compute on the shown rows like N
   assert.equal(calculate(rows, tags, 'values'), 3);
   assert.equal(calculate(rows, tags, 'unique'), 2);
 });
+
+test('number formats are read from the schema and only change how a number is shown', async () => {
+  const { formatNumber } = await import('../../engine/fotionmark');
+  const [euro, plain, bogus] = readDatabase({ properties: [{ id: 'prix', type: 'number', format: 'euro' }, { id: 'n', type: 'number', format: 'number' }, { id: 'x', type: 'number', format: 'yen' }] })!.properties;
+  assert.equal(euro.format, 'euro');
+  assert.equal(plain.format, undefined);
+  assert.equal(bogus.format, undefined);
+  const nbsp = (text: string) => text.replace(/[  ]/g, ' ');
+  assert.equal(formatNumber(1050.5), '1050.5');
+  assert.equal(nbsp(formatNumber(1050.5, 'comma')), '1 050,5');
+  assert.equal(nbsp(formatNumber(0.5, 'percent')), '50 %');
+  assert.equal(nbsp(formatNumber(800, 'euro')), '800,00 €');
+  assert.equal(nbsp(formatNumber(800, 'dollar')), '800,00 $US');
+});

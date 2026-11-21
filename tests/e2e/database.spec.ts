@@ -348,4 +348,16 @@ test('a table footer calculates a column on the shown rows; the row menu duplica
   await expect(view.getByRole('button', { name: 'Calculer la colonne « Nom »' })).toHaveText('Total2');
   await expect(page.locator('.save-status')).toHaveText('Enregistré');
   expect((await stored(page)).find(p => p.title === 'Loyer (copie)')).toMatchObject({ trashed: true, values: { nombre: 800 } });
+
+  // A number format changes the display only: the cell, the footer; the file keeps the plain number.
+  await view.getByRole('button', { name: /Nombre$/ }).click();
+  await page.locator('.property-menu').getByRole('button', { name: 'Euro' }).click();
+  await expect(view.getByLabel('Nombre de Loyer')).toHaveValue(/^800,00\s€$/);
+  await expect(view.getByRole('button', { name: 'Calculer la colonne « Nombre »' })).toHaveText(/^Somme1\s050,50\s€$/);
+  await view.getByLabel('Nombre de Loyer').focus();
+  await expect(view.getByLabel('Nombre de Loyer')).toHaveValue('800');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const budget = (await stored(page)).find(p => p.database && p.parent === host.id)!;
+  expect(budget.database!.properties.find(p => p.id === 'nombre')).toMatchObject({ format: 'euro' });
+  expect((await stored(page)).find(p => p.title === 'Loyer')!.values).toEqual({ nombre: 800 });
 });

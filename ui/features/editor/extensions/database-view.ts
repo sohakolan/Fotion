@@ -129,7 +129,8 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         button.setAttribute('aria-label', `Calculer la colonne « ${property.name} »`);
         if (kind) {
           const result = FotionMark.calculate(rows, property, kind);
-          const text = result === undefined ? '—' : `${result.toLocaleString('fr-FR', { maximumFractionDigits: kind.startsWith('percent') ? 1 : 2 })}${kind.startsWith('percent') ? ' %' : ''}`;
+          const inUnit = ['sum', 'average', 'min', 'max'].includes(kind) && property.format && property.format !== 'number';
+          const text = result === undefined ? '—' : inUnit ? FotionMark.formatNumber(result, property.format) : `${result.toLocaleString('fr-FR', { maximumFractionDigits: kind.startsWith('percent') ? 1 : 2 })}${kind.startsWith('percent') ? ' %' : ''}`;
           button.append(el('span', 'database-calc-label', calcLabels[kind][1]), el('span', 'database-calc-value', text));
         } else button.append(el('span', 'database-calc-label', 'Calculer ⌄'));
         button.classList.toggle('empty', !kind);
@@ -380,7 +381,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
             const value = FotionMark.readCell(property, row.values?.[property.id]);
             if (value === null || value === undefined || (Array.isArray(value) && !value.length)) continue;
             if (property.type === 'select' || property.type === 'multi-select' || property.type === 'status') FotionMark.optionNames(value).forEach(n => values.append(pill(property, n)));
-            else values.append(el('span', 'database-item-value', property.type === 'checkbox' ? `☑ ${property.name}` : String(value)));
+            else values.append(el('span', 'database-item-value', property.type === 'checkbox' ? `☑ ${property.name}` : typeof value === 'number' ? FotionMark.formatNumber(value, property.format) : String(value)));
           }
           if (kind === 'gallery') item.append(el('div', 'database-gallery-preview'));
           item.append(title, values); wrap.append(item);

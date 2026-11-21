@@ -14,6 +14,7 @@ export interface DatabaseHost {
 
 export const typeLabels: Record<PropertyType, string> = { text: 'Texte', number: 'Nombre', select: 'Sélection', 'multi-select': 'Sélection multiple', status: 'Statut', date: 'Date', checkbox: 'Case à cocher', url: 'URL', email: 'E-mail', phone: 'Téléphone' };
 export const typeIcons: Record<PropertyType, string> = { text: '≡', number: '#', select: '⌄', 'multi-select': '☰', status: '◔', date: '▦', checkbox: '☑', url: '🔗', email: '@', phone: '☏' };
+const numberFormatLabels = [['number', 'Nombre'], ['comma', 'Nombre avec séparateurs'], ['percent', 'Pourcentage'], ['euro', 'Euro'], ['dollar', 'Dollar']] as const;
 const statusGroups = [['todo', 'À faire'], ['doing', 'En cours'], ['done', 'Terminé']] as const;
 const choice = (type: PropertyType) => type === 'select' || type === 'multi-select' || type === 'status';
 
@@ -199,7 +200,14 @@ export function valueEditor(host: DatabaseHost, database: Page, row: Page, prope
   if (options.placeholder) input.placeholder = options.placeholder;
   const shown = value === null ? '' : String(value);
   input.value = shown;
-  if (property.type === 'number') input.inputMode = 'decimal';
+  if (property.type === 'number') {
+    input.inputMode = 'decimal';
+    // Shown in its format; the plain number comes back while it is edited.
+    const formatted = typeof value === 'number' ? FotionMark.formatNumber(value, property.format) : shown;
+    input.value = formatted;
+    input.addEventListener('focus', () => { input.value = shown; });
+    input.addEventListener('blur', () => { if (input.value === shown) input.value = formatted; });
+  }
   if (property.type === 'email') input.type = 'email';
   if (property.type === 'url') input.type = 'url';
   input.addEventListener('change', () => store(host, database, row, property, FotionMark.writeCell(property, input.value)));
@@ -238,6 +246,14 @@ export function propertyMenu(anchor: HTMLElement, host: DatabaseHost, databaseId
       if (type === property.type) label.append(el('span', 'database-menu-check', '✓'));
       const button = item(label, () => { if (type !== property.type) changeType(host, database, property, type); closePopover(); });
       button.setAttribute('aria-label', typeLabels[type]); box.append(button);
+    }
+    if (property.type === 'number') {
+      box.append(el('div', 'popover-heading', 'Format du nombre'));
+      for (const [format, text] of numberFormatLabels) {
+        const label = el('span', 'database-menu-label', text);
+        if (format === (property.format ?? 'number')) label.append(el('span', 'database-menu-check', '✓'));
+        box.append(item(label, () => { host.update(database.id, { database: FotionMark.updateProperty(database.database, property.id, { format }) }); closePopover(); }));
+      }
     }
     box.append(el('div', 'popover-divider'));
     box.append(item('Supprimer la propriété', () => { const { database: db } = fresh({ host, database: databaseId, property: propertyId }); if (db) host.update(db.id, { database: FotionMark.removeProperty(db.database, propertyId) }); closePopover(); }, 'database-menu-danger'));

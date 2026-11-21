@@ -10,7 +10,10 @@ import { readValue } from '../schema/attributes.ts';
 export const propertyTypes = ['text', 'number', 'select', 'multi-select', 'status', 'date', 'checkbox', 'url', 'email', 'phone'] as const;
 export type PropertyType = typeof propertyTypes[number];
 export interface PropertyOption { name: string; color: string; group?: 'todo' | 'doing' | 'done' }
-export interface Property { id: string; name: string; type: PropertyType; options: PropertyOption[] }
+/** Notion's number formats: plain, with thousands separators, percent (0.5 → 50 %), euro, dollar. */
+export const numberFormats = ['number', 'comma', 'percent', 'euro', 'dollar'] as const;
+export type NumberFormat = typeof numberFormats[number];
+export interface Property { id: string; name: string; type: PropertyType; options: PropertyOption[]; format?: NumberFormat }
 /** Empty is null; a value of the wrong type reads as undefined and stays untouched in the file. */
 export type CellValue = string | number | boolean | string[] | null;
 
@@ -41,7 +44,8 @@ export function readDatabase(raw: unknown): DatabaseReading | undefined {
     seen.add(entry.id);
     const options = Array.isArray(entry.options) ? entry.options.filter(record).filter(o => typeof o.name === 'string' && o.name).map(o => ({ name: o.name as string, color: optionColors.includes(o.color as string) ? o.color as string : 'default', ...(['todo', 'doing', 'done'].includes(o.group as string) ? { group: o.group as PropertyOption['group'] } : {}) })) : [];
     const type = entry.type as PropertyType;
-    properties.push({ id: entry.id, name: typeof entry.name === 'string' && entry.name ? entry.name : entry.id, type, options: type === 'status' && !options.length ? defaultStatusOptions : options });
+    const format = type === 'number' && (numberFormats as readonly string[]).includes(entry.format as string) && entry.format !== 'number' ? { format: entry.format as NumberFormat } : {};
+    properties.push({ id: entry.id, name: typeof entry.name === 'string' && entry.name ? entry.name : entry.id, type, options: type === 'status' && !options.length ? defaultStatusOptions : options, ...format });
   });
   return { properties, problems };
 }
@@ -58,6 +62,17 @@ export function readCell(property: Property, value: unknown): CellValue | undefi
     }
     case 'date': return typeof value === 'string' && readValue({ type: 'date' }, value) !== undefined ? value : undefined;
     default: return typeof value === 'string' ? value : typeof value === 'number' ? String(value) : undefined;
+  }
+}
+
+/** A number as its property shows it; the stored value stays a plain YAML number. */
+export function formatNumber(value: number, format: NumberFormat = 'number'): string {
+  switch (format) {
+    case 'number': return String(value);
+    case 'comma': return value.toLocaleString('fr-FR', { maximumFractionDigits: 10 });
+    case 'percent': return value.toLocaleString('fr-FR', { style: 'percent', maximumFractionDigits: 10 });
+    case 'euro': return value.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+    case 'dollar': return value.toLocaleString('fr-FR', { style: 'currency', currency: 'USD' });
   }
 }
 

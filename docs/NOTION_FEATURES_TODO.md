@@ -247,7 +247,7 @@ Références : [S14](NOTION_REFERENCE.md#s14), [S19](NOTION_REFERENCE.md#s19).
 Format FotionMark : [écriture YAML de chaque type](FOTIONMARK_TODO.md#types-de-propriétés-écriture-yaml), FM-059 à FM-068.
 
 - [ ] **FN-182** [PARTIEL] Titre et texte riche.
-- [ ] **FN-183** Nombre et formats numériques, devise, pourcentage.
+- [ ] **FN-183** [PARTIEL] Nombre et formats numériques, devise, pourcentage.
 - [ ] **FN-184** Affichage numérique en nombre, barre ou anneau selon la référence.
 - [ ] **FN-185** [PARTIEL] Sélection simple avec options ordonnées et colorées.
 - [ ] **FN-186** [PARTIEL] Sélection multiple avec création et fusion d’options.
@@ -726,3 +726,5 @@ Vue calendrier (21 novembre 2026) : `/vue calendrier` crée une base avec une pr
 Calculs de pied de tableau (21 novembre 2026) : sous le tableau, « Calculer ⌄ » apparaît au survol de chaque colonne (Nom compris) ; Tout compter, valeurs, valeurs uniques, vides, non-vides et leurs pourcentages ; Somme, Moyenne, Min, Max pour un nombre ; Cochées, Non cochées, pourcentage pour une case. Le résultat porte sur les lignes affichées (filtres et recherche appliqués) ; le choix est écrit dans `calc` de la directive, jamais le résultat. Restent médiane, plage, les calculs de dates et ceux des autres dispositions (FN-224 partiel). Preuves : test unitaire FotionMark, capture `database-calc.png`.
 
 Menu de ligne (21 novembre 2026) : au survol d’une ligne du tableau, « ⋯ » à côté de « Ouvrir » propose Ouvrir, Dupliquer (titre suivi de « (copie) », icône, valeurs et contenu) et Supprimer (la ligne part dans la corbeille, restaurable). Masqué sur une page verrouillée. Restent l’archivage, les actions en lot et le menu dans les autres dispositions (FN-174 partiel). Preuve : [scénario navigateur](../tests/e2e/database.spec.ts).
+
+Format des nombres (21 novembre 2026) : menu de propriété → « Format du nombre » : Nombre, Nombre avec séparateurs, Pourcentage (0,5 → 50 %), Euro, Dollar. Le format s’applique aux cellules (la valeur brute revient pendant la saisie), à la liste, à la galerie et aux Somme/Moyenne/Min/Max du pied de tableau ; le fichier de la ligne garde un nombre YAML simple, le schéma porte `format`. Restent les autres devises, la précision et l’affichage en barre ou anneau (FN-184). Preuves : test unitaire FotionMark, [scénario navigateur](../tests/e2e/database.spec.ts).

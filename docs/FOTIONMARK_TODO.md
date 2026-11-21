@@ -192,3 +192,5 @@ FM-070 (suite, 7 novembre 2026) : attribut `properties` — propriétés visible
 FM-070 (suite) : dispositions `list` et `gallery` ajoutées à l’énumération (valeurs additives, aucune migration).
 
 FM-070, FM-073 (suite) : disposition `calendar` et attribut `dateProperty` (identifiant de la propriété Date qui place les pages) ajoutés, additifs.
+
+FM-059 (suite) : propriété `number` avec `format` facultatif dans le schéma (`number` par défaut, `comma`, `percent`, `euro`, `dollar`) ; valeur inconnue ignorée à la lecture et conservée dans le fichier.
