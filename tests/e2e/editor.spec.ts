@@ -2212,3 +2212,22 @@ test('a page renamed on disk by another app stays open under its new name, its s
   await expect(page.locator('.prose')).toHaveText(`Contenu unique ${tag}`);
   await expect.poll(async () => ((await (await page.request.get('/api/pages')).json()) as { id: string; parent: string | null }[]).find(p => p.id === child.id)?.parent).toBe(`Renommée ${tag}.md`);
 });
+
+test('two tabs editing the same page: the later save does not overwrite the first, it says so', async ({ page, context }) => {
+  const created = await createDocument(page, 'Base commune', 'Deux onglets');
+  const other = await context.newPage();
+  await other.goto('/');
+  await expect(other.getByLabel('Titre de la page', { exact: true })).toHaveValue('Deux onglets');
+  // Both tabs start typing before either has saved.
+  await page.locator('.prose p').click(); await page.waitForTimeout(100); await page.keyboard.press('End');
+  await other.locator('.prose p').click(); await other.waitForTimeout(100); await other.keyboard.press('End');
+  await page.keyboard.type(' premier');
+  await other.keyboard.type(' second');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  await expect(other.getByRole('alert')).toBeVisible();
+  const saved = ((await (await page.request.get('/api/pages')).json()) as { id: string; content: string }[]).find(p => p.id === created.id)!.content;
+  expect(saved).toBe('Base commune premier');
+  // The second tab keeps its text and offers to export it.
+  await expect(other.locator('.prose')).toHaveText('Base commune second');
+  await expect(other.getByRole('button', { name: 'Exporter ma copie' })).toBeVisible();
+});

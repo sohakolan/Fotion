@@ -422,7 +422,7 @@ Format FotionMark : [interpréteur et aller-retour](FOTIONMARK_TODO.md#03-interp
 - [ ] **FN-314** Choisir le coffre depuis l’interface ; couvrir absence, lecture seule et permissions.
 - [ ] **FN-315** Prendre en charge les sous-dossiers physiques et liens internes du coffre.
 - [ ] **FN-316** Faire migrer les métadonnées de façon réversible et versionnée.
-- [ ] **FN-317** Empêcher deux instances locales d’écraser simultanément une page.
+- [x] **FN-317** Empêcher deux instances locales d’écraser simultanément une page : chaque enregistrement porte la version lue ; si le fichier a changé entre-temps (autre onglet, autre application), le serveur refuse (409) — le premier enregistrement est gardé, l’autre onglet garde son texte, le signale et propose « Exporter ma copie » ; un onglet sans modification en cours suit le disque ([scénario navigateur](../tests/e2e/editor.spec.ts) à deux onglets).
 - [ ] **FN-318** Gérer disque plein, écriture interrompue et sauvegarde partielle de plusieurs fichiers.
 - [ ] **FN-319** Synchroniser les états entre onglets sans perte de modifications.
 - [ ] **FN-320** Définir une rétention maîtrisée pour .history et une restauration vérifiable.
