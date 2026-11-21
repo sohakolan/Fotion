@@ -2419,3 +2419,7 @@ textarea.database-wrap { display: block; resize: none; height: auto; min-height:
 
 /* What a property type change will do, before it is done. */
 .database-menu-note { max-width: 260px; margin: 4px 10px 8px; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+
+/* Each text block reads in the direction of its own text (Arabic, Hebrew right to left), aligned to its start,
+   without writing anything into the file (FN-036). */
+.prose :is(p, h1, h2, h3, li, blockquote, summary, td, th) { unicode-bidi: plaintext; text-align: start; }

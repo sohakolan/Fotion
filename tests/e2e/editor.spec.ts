@@ -2100,8 +2100,11 @@ test('a mixed selection shows bold as not pressed; bold applies to all, then rem
 
 test('IME composition, composed emoji and right-to-left text are typed and kept as they should', async ({ page }) => {
   const created = await createDocument(page, 'مرحبا بالعالم\n\nDébut');
-  await expect(page.locator('.prose p').first()).toHaveCSS('direction', 'rtl');
-  await expect(page.locator('.prose p').nth(1)).toHaveCSS('direction', 'ltr');
+  // The Arabic line ends on the right edge of the text column, the French one starts on the left.
+  const edge = async (index: number) => page.locator('.prose p').nth(index).evaluate(p => { const range = document.createRange(); range.selectNodeContents(p); const text = range.getBoundingClientRect(), box = p.getBoundingClientRect(); return { left: text.left - box.left, right: box.right - text.right }; });
+  expect((await edge(0)).right).toBeLessThan(6);
+  expect((await edge(0)).left).toBeGreaterThan(100);
+  expect((await edge(1)).left).toBeLessThan(6);
   await page.locator('.prose p').nth(1).click(); await page.waitForTimeout(100); await page.keyboard.press('End');
   // A Japanese input method: only the committed text is inserted, not the steps of the composition.
   const cdp = await page.context().newCDPSession(page);
@@ -2330,4 +2333,18 @@ test('Enter at the end of a toggle title: a first block inside when open, a new 
   await page.keyboard.press('Enter'); await page.keyboard.type('Suivant');
   await expect(page.locator('.prose details > summary')).toHaveText(['Plier', 'Suivant']);
   await expect(page.locator('.save-status')).toHaveText('Enregistré');
+});
+
+test('a table pasted from Google Docs becomes a table with its bold and italic, and nothing foreign is written', async ({ page }) => {
+  const created = await createDocument(page, 'Début');
+  await page.locator('.prose p').click(); await page.waitForTimeout(100); await page.keyboard.press('End'); await page.keyboard.press('Enter');
+  const gdocs = '<meta charset="utf-8"><b style="font-weight:normal;" id="docs-internal-guid-1"><div dir="ltr" align="left"><table style="border:none;border-collapse:collapse;"><colgroup><col width="100"><col width="100"></colgroup><tbody><tr><td style="border:solid #000 1pt;"><p dir="ltr"><span style="font-weight:700;">Nom</span></p></td><td><p dir="ltr"><span>Prix</span></p></td></tr><tr><td><p dir="ltr"><span>Pain</span></p></td><td><p dir="ltr"><span style="font-style:italic;">2</span></p></td></tr></tbody></table></div></b>';
+  await page.evaluate(html => { const data = new DataTransfer(); data.setData('text/html', html); data.setData('text/plain', 'Nom\tPrix\nPain\t2'); document.querySelector('.ProseMirror')!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })); }, gdocs);
+  await expect(page.locator('.prose table td')).toHaveText(['Nom', 'Prix', 'Pain', '2']);
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const saved = ((await (await page.request.get('/api/pages')).json()) as { id: string; content: string }[]).find(p => p.id === created.id)!.content;
+  expect(saved).toContain('<strong>Nom</strong>');
+  expect(saved).toContain('<em>2</em>');
+  // Reading direction is styling only: never written (it once leaked as dir="auto" into saved tables).
+  expect(saved).not.toMatch(/\sdir=|style="font-|docs-internal/);
 });
