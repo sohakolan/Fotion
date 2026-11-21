@@ -1020,3 +1020,15 @@ test('Enter in a task and in a callout', async ({ page }) => {
   expect(content).toContain('- [ ] tâche\n- [ ] autre tâche');
   expect(content).toMatch(/> encadré\n>\s*\n> dans l’encadré/);
 });
+
+test('editing one block of a hand-written file leaves the other blocks byte for byte', async ({ page }) => {
+  const original = 'Titre\n=====\n\n* étoile\n* puce\n\n__gras__ et _it_\n\n***\n\n1) un\n2) deux\n\nFin.';
+  const created = await createDocument(page, original);
+  await page.locator('.prose > p', { hasText: 'Fin.' }).click();
+  await page.waitForTimeout(100);
+  await page.keyboard.press('End'); await page.waitForTimeout(50);
+  await page.keyboard.type(' Ajout');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const content = (await (await page.request.get('/api/pages')).json() as { id: string; content: string }[]).find(p => p.id === created.id)!.content;
+  expect(content.trimEnd()).toBe(original.replace('Fin.', 'Fin. Ajout'));
+});

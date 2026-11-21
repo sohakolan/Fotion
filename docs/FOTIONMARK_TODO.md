@@ -42,7 +42,7 @@ Aujourd’hui, mentions, dates et couleurs utilisent des formats hérités (sect
 - [ ] **FM-022** Test par propriété : documents générés au hasard, aller-retour identique après normalisation.
 - [ ] **FM-023** Aller-retour de **page entière** via l’éditeur (Tiptap) pour chaque fixture, pas seulement bloc par bloc (FN-310).
 - [ ] **FM-024** Positions source (ligne, colonne) sur chaque nœud pour localiser les diagnostics.
-- [ ] **FM-025** Réécriture minimale : une page ouverte puis enregistrée sans modification garde ses octets (FN-310).
+- [ ] **FM-025** [PARTIEL] Réécriture minimale : une page ouverte puis enregistrée sans modification garde ses octets (FN-310).
 
 ## 04. Schéma, validation et versions — P0
 
@@ -208,5 +208,6 @@ Formes courantes (Obsidian, GitHub) passées par l’éditeur puis réécrites ;
 - [x] Encadrés Obsidian autres que `[!NOTE]` (`[!WARNING]`, `[!TIP]`…) : marqueur échappé ; et le **titre** d’un encadré (`> [!NOTE] Titre`) était **perdu** → corrigé : type, signe de repli (`+`/`-`) et titre conservés (titre affiché en tête, non modifiable pour l’instant) ; une ligne vide d’encadré s’écrit `>` sans espace finale.
 - [x] `H~2~O` devient `H~~2~~O` : en GFM, le tilde simple est déjà du barré ; même sens, seule l’écriture change (normalisation).
 - [x] `&nbsp;` devenait `&amp;nbsp;`, et **tout** `&`, `<`, `>` du texte était réécrit `&amp;`, `&lt;`, `&gt;` (« R&D » → `R&amp;D`) → corrigé : échappement minimal (`engine/document/markdown-text.ts`) — `&` seulement devant une entité, `<` devant une balise ou un commentaire, `>` en début de ligne ; les entités nommées (`&nbsp;`, `&copy;`…) sont conservées telles quelles et affichées par leur caractère.
-- [ ] Normalisations de style, sans perte (relevant de FM-025, réécriture minimale) : `*`/`+` → `-`, `1)` → `1.`, titres soulignés → `#`, `***`/`___` → `---`, `__gras__` → `**gras**`, `_it_` → `*it*`, `<url>` → `[url](url)`, `~~~` → ```` ``` ````, code indenté → bloc clôturé, alignement des tableaux, listes « lâches » resserrées, `1. 1.` renumérotées, `a\` → `a  `.
+- [x] Normalisations de style, sans perte : désormais limitées aux blocs modifiés (FM-025, ci-dessous). Liste des normalisations appliquées à un bloc réécrit : `*`/`+` → `-`, `1)` → `1.`, titres soulignés → `#`, `***`/`___` → `---`, `__gras__` → `**gras**`, `_it_` → `*it*`, `<url>` → `[url](url)`, `~~~` → ```` ``` ````, code indenté → bloc clôturé, alignement des tableaux, listes « lâches » resserrées, `1. 1.` renumérotées, `a\` → `a  `.
 
+FM-025 (21 novembre 2026) : réécriture bloc par bloc (`engine/document/source-preserve.ts`). À l’ouverture, chaque bloc de premier niveau est apparié au texte qui l’a produit — seulement si relire ce texte seul redonne exactement le même bloc ; à l’enregistrement, un bloc inchangé (même nœud ProseMirror) réécrit son texte d’origine et le séparateur d’origine reste entre deux blocs restés voisins ; les blocs modifiés, déplacés hors de leur voisinage ou non appariés sont écrits par l’éditeur. Une page ouverte puis enregistrée sans modification garde ses octets ; une modification ne normalise que son bloc. Reste : à l’intérieur d’un bloc modifié (une liste, un tableau), tout le bloc est réécrit. Preuves : `tests/unit/source-preserve.test.ts`, [scénario navigateur](../tests/e2e/editor.spec.ts).

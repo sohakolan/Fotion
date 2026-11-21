@@ -14,7 +14,7 @@ import BlockControls from './BlockControls';
 import SelectionRectangle from './SelectionRectangle';
 import MediaDialog, { upload, mediaKindOf, type MediaKind, type MediaResult } from './MediaDialog';
 import { Menu, MenuItem, MenuDivider, MenuSearch, EmojiPicker, Switch, modKey } from '../../../kit';
-import { blockAt, moveBlockTransaction, isListItem, caretPosition, BlockSelection, blockRange, removeColumn, looksLikeMarkdown, type Block } from '../../../../engine';
+import { blockAt, moveBlockTransaction, isListItem, caretPosition, BlockSelection, blockRange, removeColumn, looksLikeMarkdown, readSources, writeWithSources, type SourceMap, type Block } from '../../../../engine';
 import { Bold, Italic, Underline, Strikethrough, Code, Link, ChevronDown, ChevronRight, Trash2, Copy, Type, Search, Check, Plus, ImagePlus, X, Repeat2, PaintRoller, AtSign, Smile, CalendarDays, AlarmClock, CornerUpRight, ArrowUpRight, Video, Music, FileType, Paperclip, Bookmark, Globe, ChevronsRight, MousePointerClick, Sigma, Radical, Heading1, Heading2, Heading3, List, ListOrdered, SquareCheckBig, ListCollapse, FileText, MessageSquareText, Quote, Table, Minus, Image as ImageIcon, CodeXml, TableOfContents, Columns2, Columns3, Columns4 , Database as DatabaseIcon, SquareKanban, LayoutGrid, Calendar, ChartColumn } from 'lucide-solid';
 
 
@@ -418,6 +418,7 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
       const saved = JSON.parse(localStorage.getItem('fotion-last-color') || 'null');
       if (saved && ['color', 'background'].includes(saved.kind) && colorId(saved.value) === saved.value) lastColor = saved;
     } catch { /* Ignore invalid preferences without affecting the document. */ }
+    let sources: SourceMap = new Map();
     editor = new Editor({
       element,
       extensions: [...editorExtensions(id => props.pages.find(page => page.id === id), trail, { pageId: () => props.pageId, pages: () => props.pages, update: props.onUpdatePage, createRow: (database, values, extra) => props.onCreateSubpage('', { parent: database, ...(values ? { values } : {}), ...extra }), open: id => (props.onPeekPage ?? props.onOpenPage)(id) }), Placeholder.configure({ placeholder: 'Appuyez sur « / » pour les commandes…' })],
@@ -525,11 +526,13 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
           return false;
         },
       },
-      onUpdate: () => { props.onChange(editor.getMarkdown()); updateMenus(); },
+      // Untouched blocks keep the bytes they were read with (FM-025); edited ones are written by the editor.
+      onUpdate: () => { props.onChange(writeWithSources(editor, sources)); updateMenus(); },
       onSelectionUpdate: updateMenus,
       onFocus: updateMenus,
       onBlur: () => { setTimeout(() => { if (!editor.isFocused && !document.activeElement?.closest('.bubble-menu, .link-popover, .color-menu, .mention-menu')) setSelection(undefined); }, 180); },
     });
+    sources = readSources(editor, props.content);
     setReady(true);
     props.onReady(editor);
     const close = (event: MouseEvent) => { if (!(event.target as HTMLElement).closest('.editor, .mention-menu')) setMention(undefined); if (!(event.target as HTMLElement).closest('.block-menu, .block-controls, .block-submenu')) closeBlockMenu(); };
