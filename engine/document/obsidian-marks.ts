@@ -1,0 +1,47 @@
+import { Node } from '@tiptap/core';
+
+/**
+ * Obsidian and GitHub syntax Fotion does not edit yet, kept exactly as written instead of being escaped or lost:
+ * footnote references `[^1]`, wiki links `[[Page]]` / `[[Page|texte]]` (inline), footnote definitions `[^1]: …` (block).
+ */
+const inline = /^(?:\[\^[^\]\s]+\]|\[\[[^\]\n]+\]\])/;
+
+export const RawInline = Node.create({
+  name: 'rawInline', group: 'inline', inline: true, atom: true, selectable: true,
+  addAttributes: () => ({ raw: { default: '', rendered: false, parseHTML: element => element.getAttribute('data-fotion-inline') || '' } }),
+  parseHTML: () => [{ tag: 'span[data-fotion-inline]' }],
+  renderHTML: ({ node }) => {
+    const raw: string = node.attrs.raw;
+    // A footnote shows as its number in superscript; a wiki link as its text (alias after `|`).
+    return raw.startsWith('[^')
+      ? ['sup', { 'data-fotion-inline': raw, class: 'fotion-footnote-ref', title: `Note ${raw.slice(2, -1)}` }, raw.slice(2, -1)]
+      : ['span', { 'data-fotion-inline': raw, class: 'fotion-wiki-link', title: raw }, raw.slice(2, -2).split('|').pop()!];
+  },
+  markdownTokenizer: {
+    name: 'rawInline', level: 'inline',
+    start: source => source.search(/\[\^|\[\[/),
+    tokenize(source) { const match = source.match(inline); return match ? { type: 'rawInline', raw: match[0] } : undefined; },
+  },
+  parseMarkdown: (token, helpers) => helpers.createNode('rawInline', { raw: token.raw }),
+  renderMarkdown: node => node.attrs?.raw || '',
+});
+
+export const FootnoteDefinition = Node.create({
+  name: 'footnoteDefinition', group: 'block', atom: true, selectable: true,
+  addAttributes: () => ({ raw: { default: '', rendered: false, parseHTML: element => element.getAttribute('data-fotion-footnote') || '' } }),
+  parseHTML: () => [{ tag: 'div[data-fotion-footnote]' }],
+  renderHTML: ({ node }) => ['div', { 'data-fotion-footnote': node.attrs.raw, class: 'fotion-footnote', contenteditable: 'false' }, node.attrs.raw],
+  markdownTokenizer: {
+    name: 'footnoteDefinition', level: 'block',
+    start: source => source.search(/^\[\^[^\]\s]+\]:/m),
+    tokenize(source) {
+      if (!/^\[\^[^\]\s]+\]:/.test(source)) return;
+      // Definitions that follow each other, with their indented continuation lines, form one block.
+      const lines = source.split('\n'), kept = [lines[0]];
+      for (const line of lines.slice(1)) { if (/^( {2,}|\t)\S/.test(line) || /^\[\^[^\]\s]+\]:/.test(line)) kept.push(line); else break; }
+      return { type: 'footnoteDefinition', raw: kept.join('\n') };
+    },
+  },
+  parseMarkdown: (token, helpers) => helpers.createNode('footnoteDefinition', { raw: token.raw }),
+  renderMarkdown: node => node.attrs?.raw || '',
+});

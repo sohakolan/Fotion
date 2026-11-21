@@ -293,3 +293,10 @@ test('HTML comments and block HTML are kept byte for byte, never dropped', () =>
     assert.equal(editor.getMarkdown().trim(), input, input);
   }
 });
+
+test('footnotes and wiki links are kept exactly as written', () => {
+  for (const input of ['Une phrase[^1] et une autre[^note].\n\n[^1]: Première note.\n[^note]: Seconde,\n    sur deux lignes.', 'Voir [[Projets]] et [[Projets/Site|le site]].', '- [[Page]] dans une liste']) {
+    const editor = new Editor({ extensions: editorExtensions(), content: input, contentType: 'markdown' });
+    assert.equal(editor.getMarkdown().trim(), input, input);
+  }
+});

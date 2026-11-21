@@ -203,8 +203,8 @@ Formes courantes (Obsidian, GitHub) passées par l’éditeur puis réécrites ;
 
 - [x] Commentaires HTML (`<!-- … -->`) et HTML de bloc (`<div>`, `<br>` seul…) : **supprimés** → corrigé, bloc « HTML conservé tel quel » réécrit à l’octet près (`engine/document/raw-html.ts`, test `markdown.test.ts`).
 - [x] `<details open>` : réécrit en texte échappé → corrigé, attributs conservés.
-- [ ] Notes de bas de page `[^1]` + `[^1]: texte` : la définition est lue comme un lien (`Note[^1](texte)`) — **perte**.
-- [ ] Liens wiki `[[Page]]` : réécrits échappés `\[\[Page\]\]` — casse les liens Obsidian.
+- [x] Notes de bas de page `[^1]` + `[^1]: texte` : la définition était lue comme un lien — **perte** → corrigé : appel en exposant et définitions (consécutives, lignes de suite indentées) conservés tels quels, non modifiables pour l’instant (`engine/document/obsidian-marks.ts`).
+- [x] Liens wiki `[[Page]]` : réécrits échappés — cassait les liens Obsidian → corrigé : affichés par leur texte (alias après `|`), réécrits tels quels ; pas encore cliquables ni comptés dans les rétroliens.
 - [ ] Encadrés Obsidian autres que `[!NOTE]` (`[!WARNING]`, `[!TIP]`…) : marqueur échappé.
 - [ ] `H~2~O` (indice) devient `H~~2~~O` (barré) — sens changé.
 - [ ] `&nbsp;` devient `&amp;nbsp;`.

@@ -2389,3 +2389,8 @@ textarea.database-wrap { display: block; resize: none; height: auto; min-height:
 .database-form .database-tool { align-self: flex-start; }
 .database-form-status { margin: 0; font-size: 13px; color: var(--muted); }
 .database-form-required { color: var(--danger); }
+
+/* Obsidian syntax kept as written: footnote references, wiki links, footnote definitions. */
+.prose .fotion-footnote-ref { font-size: .75em; color: var(--blue); padding: 0 1px; }
+.prose .fotion-wiki-link { color: var(--text); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 2px; }
+.prose .fotion-footnote { margin: 2px 0; font-size: 13px; color: var(--muted); white-space: pre-wrap; }
