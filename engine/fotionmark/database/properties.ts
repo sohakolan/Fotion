@@ -7,7 +7,7 @@ import { readValue } from '../schema/attributes.ts';
  * Everything here works on plain YAML values and keeps what it does not understand.
  */
 
-export const propertyTypes = ['text', 'number', 'select', 'multi-select', 'status', 'date', 'checkbox', 'url', 'email', 'phone', 'edited', 'unique-id', 'files'] as const;
+export const propertyTypes = ['text', 'number', 'select', 'multi-select', 'status', 'date', 'checkbox', 'url', 'email', 'phone', 'edited', 'unique-id', 'files', 'relation'] as const;
 export type PropertyType = typeof propertyTypes[number];
 export interface PropertyOption { name: string; color: string; group?: 'todo' | 'doing' | 'done' }
 /** Notion's number formats: plain, with thousands separators, percent (0.5 → 50 %), euro, dollar. */
@@ -16,7 +16,7 @@ export type NumberFormat = typeof numberFormats[number];
 /** Notion's « Afficher comme » for a number: the value, or a bar or ring filled to value / divideBy. */
 export const numberDisplays = ['number', 'bar', 'ring'] as const;
 export type NumberDisplay = typeof numberDisplays[number];
-export interface Property { id: string; name: string; type: PropertyType; options: PropertyOption[]; format?: NumberFormat; display?: NumberDisplay; divideBy?: number; prefix?: string; next?: number }
+export interface Property { id: string; name: string; type: PropertyType; options: PropertyOption[]; format?: NumberFormat; display?: NumberDisplay; divideBy?: number; prefix?: string; next?: number; target?: string }
 /** Empty is null; a value of the wrong type reads as undefined and stays untouched in the file. */
 export type CellValue = string | number | boolean | string[] | null;
 
@@ -58,7 +58,8 @@ export function readDatabase(raw: unknown): DatabaseReading | undefined {
       ...(typeof entry.prefix === 'string' && uniquePrefix.test(entry.prefix) ? { prefix: entry.prefix } : {}),
       ...(Number.isInteger(entry.next) && (entry.next as number) > 0 ? { next: entry.next as number } : {}),
     };
-    properties.push({ id: entry.id, name: typeof entry.name === 'string' && entry.name ? entry.name : entry.id, type, options: type === 'status' && !options.length ? defaultStatusOptions : options, ...format, ...counter });
+    const target = type === 'relation' && typeof entry.target === 'string' && readValue({ type: 'page' }, entry.target) !== undefined ? { target: entry.target } : {};
+    properties.push({ id: entry.id, name: typeof entry.name === 'string' && entry.name ? entry.name : entry.id, type, options: type === 'status' && !options.length ? defaultStatusOptions : options, ...format, ...counter, ...target });
   });
   return { properties, problems };
 }
@@ -76,6 +77,8 @@ export function readCell(property: Property, value: unknown): CellValue | undefi
     case 'date': return typeof value === 'string' && readValue({ type: 'date' }, value) !== undefined ? value : undefined;
     case 'unique-id': return Number.isInteger(value) && (value as number) > 0 ? value as number : undefined;
     // `attachments/…` in the vault or an http(s) address, one or several; anything else is kept and shown as invalid.
+    // Page ids (`….md`) of the related rows, one or several.
+    case 'relation': { const list = Array.isArray(value) ? value : [value]; return list.every(item => typeof item === 'string' && readValue({ type: 'page' }, item) !== undefined) ? list as string[] : undefined; }
     case 'files': { const list = Array.isArray(value) ? value : [value]; return list.every(item => typeof item === 'string' && readValue({ type: 'source' }, item) !== undefined) ? list as string[] : undefined; }
     default: return typeof value === 'string' ? value : typeof value === 'number' ? String(value) : undefined;
   }
@@ -148,8 +151,9 @@ export function writeCell(property: Property, input: string | boolean | string[]
     const list = (Array.isArray(input) ? input : String(input).split(',')).map(item => item.trim()).filter(Boolean);
     return list.length ? [...new Set(list)] : undefined;
   }
-  if (property.type === 'files') {
-    const list = (Array.isArray(input) ? input : [String(input)]).map(item => item.trim()).filter(item => readValue({ type: 'source' }, item) !== undefined);
+  if (property.type === 'files' || property.type === 'relation') {
+    const kind = property.type === 'files' ? 'source' : 'page';
+    const list = (Array.isArray(input) ? input : [String(input)]).map(item => item.trim()).filter(item => readValue({ type: kind }, item) !== undefined);
     return list.length ? [...new Set(list)] : undefined;
   }
   const text = String(input).trim();
@@ -172,7 +176,7 @@ export function convertValue(value: unknown, to: PropertyType): unknown {
     case 'number': { const number = typeof value === 'number' ? value : Number(text.replace(',', '.')); return Number.isFinite(number) && text.trim() !== '' ? number : undefined; }
     case 'date': return writeCell({ id: '', name: '', type: 'date', options: [] }, text);
     // Computed from the file or assigned by the database: stored values are left as they are.
-    case 'edited': case 'unique-id': case 'files': return undefined;
+    case 'edited': case 'unique-id': case 'files': case 'relation': return undefined;
     default: return Array.isArray(value) && to !== 'text' ? value.map(String)[0] : text;
   }
 }

@@ -24,7 +24,7 @@ export function operatorsFor(type: Property['type'] | 'title'): Operator[] {
     case 'number': case 'date': case 'edited': case 'unique-id': return ['=', '!=', '<', '>', '<=', '>=', 'is empty', 'is not empty'];
     case 'select': case 'status': return ['=', '!=', 'is empty', 'is not empty'];
     case 'multi-select': return ['contains', 'not contains', 'is empty', 'is not empty'];
-    case 'files': return ['is empty', 'is not empty'];
+    case 'files': case 'relation': return ['is empty', 'is not empty'];
     case 'checkbox': return ['='];
     default: return ['=', '!=', 'contains', 'not contains', 'is empty', 'is not empty'];
   }

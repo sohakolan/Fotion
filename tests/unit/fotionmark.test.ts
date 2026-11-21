@@ -302,3 +302,15 @@ test('a files property holds vault attachments or web addresses, never other sch
   assert.equal(convertValue('x', 'files'), undefined);
   assert.ok(isImageFile('attachments/abc-photo.JPG') && isImageFile('https://x.fr/a.webp?w=2') && !isImageFile('attachments/devis.pdf'));
 });
+
+test('a relation property names its target database and holds page ids', () => {
+  const [linked, loose] = readDatabase({ properties: [{ id: 'client', name: 'Client', type: 'relation', target: 'abc.md' }, { id: 'x', name: 'X', type: 'relation', target: '../hors.md' }] })!.properties;
+  assert.equal(linked.target, 'abc.md');
+  assert.equal(loose.target, undefined);
+  assert.deepEqual(readCell(linked, ['a.md', 'b.md']), ['a.md', 'b.md']);
+  assert.deepEqual(readCell(linked, 'a.md'), ['a.md']);
+  assert.equal(readCell(linked, ['Acme']), undefined);
+  assert.deepEqual(writeCell(linked, ['a.md', 'a.md', 'pas une page']), ['a.md']);
+  assert.equal(writeCell(linked, []), undefined);
+  assert.equal(convertValue('a.md', 'relation'), undefined);
+});

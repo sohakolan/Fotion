@@ -1,4 +1,4 @@
-import { FotionMark, type Page, type PageEdit } from '../../../../engine';
+import { FotionMark, normalizeSearch, type Page, type PageEdit } from '../../../../engine';
 import { upload } from './upload';
 
 type Property = FotionMark.Property;
@@ -13,8 +13,8 @@ export interface DatabaseHost {
   open: (id: string) => void;
 }
 
-export const typeLabels: Record<PropertyType, string> = { text: 'Texte', number: 'Nombre', select: 'Sélection', 'multi-select': 'Sélection multiple', status: 'Statut', date: 'Date', checkbox: 'Case à cocher', url: 'URL', email: 'E-mail', phone: 'Téléphone', edited: 'Dernière modification', 'unique-id': 'ID', files: 'Fichiers et médias' };
-export const typeIcons: Record<PropertyType, string> = { text: '≡', number: '#', select: '⌄', 'multi-select': '☰', status: '◔', date: '▦', checkbox: '☑', url: '🔗', email: '@', phone: '☏', edited: '◷', 'unique-id': '№', files: '📎' };
+export const typeLabels: Record<PropertyType, string> = { text: 'Texte', number: 'Nombre', select: 'Sélection', 'multi-select': 'Sélection multiple', status: 'Statut', date: 'Date', checkbox: 'Case à cocher', url: 'URL', email: 'E-mail', phone: 'Téléphone', edited: 'Dernière modification', 'unique-id': 'ID', files: 'Fichiers et médias', relation: 'Relation' };
+export const typeIcons: Record<PropertyType, string> = { text: '≡', number: '#', select: '⌄', 'multi-select': '☰', status: '◔', date: '▦', checkbox: '☑', url: '🔗', email: '@', phone: '☏', edited: '◷', 'unique-id': '№', files: '📎', relation: '↗' };
 const numberFormatLabels = [['number', 'Nombre'], ['comma', 'Nombre avec séparateurs'], ['percent', 'Pourcentage'], ['euro', 'Euro'], ['dollar', 'Dollar']] as const;
 const statusGroups = [['todo', 'À faire'], ['doing', 'En cours'], ['done', 'Terminé']] as const;
 const choice = (type: PropertyType) => type === 'select' || type === 'multi-select' || type === 'status';
@@ -119,6 +119,32 @@ export function optionPicker(anchor: HTMLElement, target: Target) {
       if (event.key === 'Backspace' && !input.value) { const current = chosen(); if (current.length && fresh(target).property?.type === 'multi-select') { set(current.slice(0, -1)); draw(); } }
     });
     field.append(input); box.append(field, list); draw();
+  });
+}
+
+/** Notion's relation menu: search the rows of the target database, ✓ on the linked ones; a click links or unlinks. */
+function relationMenu(anchor: HTMLElement, target: Target) {
+  openPopover(anchor, 'relation-menu', box => {
+    const search = el('input', 'database-menu-input'); search.placeholder = 'Rechercher une page…'; search.setAttribute('aria-label', 'Rechercher une page liée');
+    const list = el('div', 'database-relation-list');
+    const current = () => { const { row, property } = fresh(target); const value = property && FotionMark.readCell(property, row?.values?.[property.id]); return Array.isArray(value) ? value as string[] : []; };
+    const draw = () => {
+      const { property } = fresh(target), linked = current(), query = normalizeSearch(search.value.trim());
+      const rows = target.host.pages().filter(page => page.parent === property?.target && !page.trashed && normalizeSearch(page.title).includes(query));
+      list.replaceChildren(...rows.map(page => {
+        const on = linked.includes(page.id), button = el('button', 'kit-menu-item'); button.type = 'button'; button.setAttribute('role', 'menuitemcheckbox'); button.setAttribute('aria-checked', String(on));
+        button.append(`${page.icon || '📄'} ${page.title || 'Sans titre'}`, el('span', 'database-menu-check', on ? '✓' : ''));
+        button.addEventListener('click', () => {
+          const { database, row, property: p } = fresh(target);
+          if (database && row && p) store(target.host, database, row, p, FotionMark.writeCell(p, on ? current().filter(id => id !== page.id) : [...current(), page.id]));
+          draw();
+        });
+        return button;
+      }));
+      if (!rows.length) list.append(el('div', 'database-empty', 'Aucune page'));
+    };
+    search.addEventListener('input', draw);
+    box.append(search, list); draw();
   });
 }
 
@@ -242,6 +268,22 @@ export function valueEditor(host: DatabaseHost, database: Page, row: Page, prope
     tags.addEventListener('click', () => optionPicker(tags, { host, database: database.id, row: row.id, property: property.id }));
     return tags;
   }
+  if (property.type === 'relation') {
+    const wrap = el('div', 'database-value database-files'); wrap.setAttribute('aria-label', label);
+    if (!property.target) wrap.append(el('span', 'database-empty', 'Choisissez la base liée dans le menu de la propriété'));
+    for (const id of Array.isArray(value) ? value as string[] : []) {
+      const page = host.pages().find(p => p.id === id && !p.trashed);
+      const link = el('button', 'database-file database-relation', page ? `${page.icon || '📄'} ${page.title || 'Sans titre'}` : 'Page introuvable'); link.type = 'button';
+      if (page) link.addEventListener('click', () => host.open(page.id)); else link.disabled = true;
+      wrap.append(link);
+    }
+    if (property.target) {
+      const edit = el('button', 'database-files-edit', '+'); edit.type = 'button'; edit.setAttribute('aria-label', `Modifier ${label}`);
+      edit.addEventListener('click', () => relationMenu(edit, { host, database: database.id, row: row.id, property: property.id }));
+      wrap.append(edit);
+    }
+    return wrap;
+  }
   if (property.type === 'files') {
     const wrap = el('div', 'database-value database-files'); wrap.setAttribute('aria-label', label);
     for (const source of Array.isArray(value) ? value as string[] : []) {
@@ -340,6 +382,16 @@ export function propertyMenu(anchor: HTMLElement, host: DatabaseHost, databaseId
       if (type === property.type) label.append(el('span', 'database-menu-check', '✓'));
       const button = item(label, () => { if (type !== property.type) changeType(host, database, property, type); closePopover(); });
       button.setAttribute('aria-label', typeLabels[type]); box.append(button);
+    }
+    if (property.type === 'relation') {
+      // The related database: any database page but this one's rows.
+      box.append(el('div', 'popover-heading', 'Base liée'));
+      for (const page of host.pages().filter(p => !p.trashed && FotionMark.readDatabase(p.database))) {
+        const label = el('span', 'database-menu-label', `${page.icon || '🗃️'} ${page.title || 'Sans titre'}`);
+        if (page.id === property.target) label.append(el('span', 'database-menu-check', '✓'));
+        const choose = item(label, () => { host.update(database.id, { database: FotionMark.updateProperty(database.database, property.id, { target: page.id }) }); closePopover(); });
+        choose.setAttribute('aria-label', `Lier à ${page.title || 'Sans titre'}`); box.append(choose);
+      }
     }
     if (property.type === 'unique-id') {
       const prefix = el('input', 'database-menu-input'); prefix.placeholder = 'Préfixe (ex. TÂCHE sans accent)'; prefix.value = property.prefix ?? ''; prefix.setAttribute('aria-label', 'Préfixe de l’ID');

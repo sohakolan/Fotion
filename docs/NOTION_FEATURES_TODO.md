@@ -257,7 +257,7 @@ Format FotionMark : [écriture YAML de chaque type](FOTIONMARK_TODO.md#types-de-
 - [ ] **FN-190** [PARTIEL] URL, e-mail et téléphone avec action adaptée.
 - [ ] **FN-191** [PARTIEL] Fichiers et médias multiples.
 - [ ] **FN-192** Personne et groupe — nécessite le périmètre collaboration.
-- [ ] **FN-193** Relation vers une ou plusieurs pages.
+- [ ] **FN-193** [PARTIEL] Relation vers une ou plusieurs pages.
 - [ ] **FN-194** Agrégation de propriétés liées (rollup).
 - [ ] **FN-195** Formule typée.
 - [ ] **FN-196** [PARTIEL] Date de création et de dernière modification automatiques.
@@ -754,3 +754,5 @@ Limite de chargement (21 novembre 2026) : tableau, liste et galerie affichent le
 Retour à la ligne (21 novembre 2026) : Options de la vue → « Retour à la ligne » (tableau) : les titres et les propriétés Texte passent sur plusieurs lignes et la ligne du tableau grandit ; Entrée valide toujours sans insérer de saut de ligne ; écrit `wrap=true`. Reste le retour à la ligne par colonne (FN-204 partiel). Preuve : [scénario navigateur](../tests/e2e/database.spec.ts).
 
 Fichiers et médias (21 novembre 2026) : type de propriété 📎 : chaque fichier s’affiche par son nom (nom d’origine pour un fichier importé) et s’ouvre dans un nouvel onglet ; « + » ouvre le menu : retirer un fichier (×), « Importer un fichier » (copié dans `attachments/` du coffre) ou coller un lien http(s). La ligne garde une liste YAML ; tout autre schéma (`javascript:`, `file:`, chemin relatif) est refusé à l’écriture et signalé à la lecture. Filtre : vide / non vide. Une image s’affiche en vignette dans la cellule (nom en texte alternatif et en infobulle) et peut servir d’aperçu de galerie. Restent l’agrandissement d’une image et le réordonnancement des fichiers (FN-191 partiel). Preuves : test unitaire FotionMark, [scénario navigateur](../tests/e2e/database.spec.ts).
+
+Relation (21 novembre 2026) : type de propriété ↗ ; le menu de la propriété choisit la « Base liée » (`target` dans le schéma). La cellule affiche les pages liées (un clic ouvre l’aperçu, une page supprimée s’affiche « Page introuvable ») ; « + » ouvre la recherche dans les lignes de la base liée, un clic lie ou délie (✓). La ligne garde la liste des identifiants de pages. Restent la relation réciproque, les agrégations (FN-194) et le filtre par page liée (FN-193 partiel). Preuves : test unitaire FotionMark, [scénario navigateur](../tests/e2e/database.spec.ts).

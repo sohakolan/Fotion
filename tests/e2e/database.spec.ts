@@ -725,3 +725,35 @@ test('a gallery card can preview the first image of a files property', async ({ 
   await expect(view.getByRole('link', { name: 'plage.png' }).locator('img')).toHaveAttribute('src', 'https://exemple.fr/plage.png');
   await expect(view.getByRole('link', { name: 'abc-notes.pdf' })).toHaveText('abc-notes.pdf');
 });
+
+test('a relation links rows of another database, chosen in its property menu', async ({ page }) => {
+  const clients = await post(page, { title: 'Clients', database: { properties: [] } });
+  const acme = await post(page, { title: 'Acme', parent: clients.id });
+  const globex = await post(page, { title: 'Globex', parent: clients.id });
+  const projects = await post(page, { title: 'Projets', database: { properties: [{ id: 'client', name: 'Client', type: 'relation' }] } });
+  await post(page, { title: 'Site', parent: projects.id });
+  await createDocument(page, `::database-view{src=${projects.id}}`, 'Suivi');
+  const view = page.locator('.fm-database-view');
+  await expect(view.getByLabel('Client de Site', { exact: true })).toContainText('Choisissez la base liée');
+
+  await view.getByRole('button', { name: /Client$/ }).click();
+  await page.locator('.property-menu').getByRole('button', { name: 'Lier à Clients' }).click();
+  await view.getByLabel('Client de Site', { exact: true }).hover();
+  await view.getByRole('button', { name: 'Modifier Client de Site' }).click();
+  const menu = page.locator('.relation-menu');
+  await expect(menu.getByRole('menuitemcheckbox')).toHaveCount(2);
+  await menu.getByLabel('Rechercher une page liée').fill('glo');
+  await expect(menu.getByRole('menuitemcheckbox')).toHaveCount(1);
+  await menu.getByRole('menuitemcheckbox', { name: /Globex/ }).click();
+  await expect(menu.getByRole('menuitemcheckbox', { name: /Globex/ })).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.press('Escape');
+  await expect(view.locator('.database-relation')).toHaveText([/Globex/]);
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const pages = await stored(page);
+  expect(pages.find(p => p.parent === projects.id)!.values).toEqual({ client: [globex.id] });
+  expect(pages.find(p => p.id === projects.id)!.database!.properties[0]).toMatchObject({ target: clients.id });
+  expect(acme.id).not.toBe(globex.id);
+
+  await view.locator('.database-relation').click();
+  await expect(page.getByRole('complementary', { name: 'Aperçu de la page' })).toBeVisible();
+});

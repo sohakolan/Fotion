@@ -527,6 +527,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           const value = FotionMark.rowCell(row, property);
           if (value === null || value === undefined || (Array.isArray(value) && !value.length)) continue;
           if (property.type === 'edited') { values.append(el('span', 'database-item-value', formatDateTime(String(value)))); continue; }
+          if (property.type === 'relation') { (value as string[]).forEach(id => { const page = host.pages().find(p => p.id === id && !p.trashed); if (page) values.append(el('span', 'database-item-value', `↗ ${page.title || 'Sans titre'}`)); }); continue; }
           if (property.type === 'files') { (value as string[]).forEach(source => values.append(el('span', 'database-item-value', `📎 ${FotionMark.fileLink(source).name}`))); continue; }
           if (property.type === 'unique-id') { values.append(el('span', 'database-item-value', FotionMark.formatUniqueId(property, Number(value)))); continue; }
           if (property.type === 'select' || property.type === 'multi-select' || property.type === 'status') FotionMark.optionNames(value).forEach(n => values.append(pill(property, n)));
