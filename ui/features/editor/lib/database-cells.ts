@@ -122,6 +122,19 @@ export function optionPicker(anchor: HTMLElement, target: Target) {
   });
 }
 
+/** Writes the other side of a two-way relation from this side's links (a no-op for a one-way relation). */
+function mirror(host: DatabaseHost, databaseId: string, propertyId: string) {
+  const pages = host.pages(), source = pages.find(p => p.id === databaseId), property = schemaOf(source).find(p => p.id === propertyId);
+  const other = pages.find(p => p.id === property?.target), reciprocal = schemaOf(other).find(p => p.id === property?.reciprocal);
+  if (!property || !other || !reciprocal) return;
+  const changes = FotionMark.mirrorRelation(property, pages.filter(p => p.parent === databaseId), pages.filter(p => p.parent === other.id), reciprocal);
+  for (const [id, list] of changes) {
+    const row = pages.find(p => p.id === id); if (!row) continue;
+    const values = { ...row.values }; if (list.length) values[reciprocal.id] = list; else delete values[reciprocal.id];
+    host.update(id, { values });
+  }
+}
+
 /** Notion's relation menu: search the rows of the target database, ✓ on the linked ones; a click links or unlinks. */
 function relationMenu(anchor: HTMLElement, target: Target) {
   openPopover(anchor, 'relation-menu', box => {
@@ -136,7 +149,7 @@ function relationMenu(anchor: HTMLElement, target: Target) {
         button.append(`${page.icon || '📄'} ${page.title || 'Sans titre'}`, el('span', 'database-menu-check', on ? '✓' : ''));
         button.addEventListener('click', () => {
           const { database, row, property: p } = fresh(target);
-          if (database && row && p) store(target.host, database, row, p, FotionMark.writeCell(p, on ? current().filter(id => id !== page.id) : [...current(), page.id]));
+          if (database && row && p) { store(target.host, database, row, p, FotionMark.writeCell(p, on ? current().filter(id => id !== page.id) : [...current(), page.id])); mirror(target.host, database.id, p.id); }
           draw();
         });
         return button;
@@ -389,8 +402,27 @@ export function propertyMenu(anchor: HTMLElement, host: DatabaseHost, databaseId
       for (const page of host.pages().filter(p => !p.trashed && FotionMark.readDatabase(p.database))) {
         const label = el('span', 'database-menu-label', `${page.icon || '🗃️'} ${page.title || 'Sans titre'}`);
         if (page.id === property.target) label.append(el('span', 'database-menu-check', '✓'));
-        const choose = item(label, () => { host.update(database.id, { database: FotionMark.updateProperty(database.database, property.id, { target: page.id }) }); closePopover(); });
+        const choose = item(label, () => { host.update(database.id, { database: FotionMark.updateProperty(database.database, property.id, { target: page.id, reciprocal: '' }) }); closePopover(); });
         choose.setAttribute('aria-label', `Lier à ${page.title || 'Sans titre'}`); box.append(choose);
+      }
+      // « Afficher dans … »: a relation property in the other database, kept in step with this one.
+      const other = host.pages().find(p => p.id === property.target);
+      if (other && other.id !== database.id) {
+        const on = schemaOf(other).some(p => p.id === property.reciprocal);
+        const toggle = item(el('span', 'database-menu-label', `Afficher dans ${other.title || 'Sans titre'}`), () => {
+          if (on) {
+            host.update(other.id, { database: FotionMark.removeProperty(other.database, property.reciprocal!) });
+            host.update(database.id, { database: FotionMark.updateProperty(database.database, property.id, { reciprocal: '' }) });
+          } else {
+            const name = database.title || 'Relation', id = FotionMark.newPropertyId(name, schemaOf(other).map(p => p.id));
+            host.update(other.id, { database: FotionMark.addProperty(other.database, { id, name, type: 'relation', target: database.id, reciprocal: property.id }) });
+            host.update(database.id, { database: FotionMark.updateProperty(database.database, property.id, { reciprocal: id }) });
+            mirror(host, database.id, property.id);
+          }
+          closePopover();
+        });
+        toggle.setAttribute('role', 'menuitemcheckbox'); toggle.setAttribute('aria-checked', String(on)); toggle.querySelector('span')!.append(el('span', 'database-menu-check', on ? '✓' : ''));
+        box.append(toggle);
       }
     }
     if (property.type === 'unique-id') {

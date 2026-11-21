@@ -754,6 +754,27 @@ test('a relation links rows of another database, chosen in its property menu', a
   expect(pages.find(p => p.id === projects.id)!.database!.properties[0]).toMatchObject({ target: clients.id });
   expect(acme.id).not.toBe(globex.id);
 
+  // « Afficher dans Clients » adds the reverse property and mirrors the existing link; unlinking clears both sides.
+  await view.getByRole('button', { name: /Client$/ }).click();
+  await page.locator('.property-menu').getByRole('menuitemcheckbox', { name: /Afficher dans Clients/ }).click();
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  let saved = await stored(page);
+  const reverse = saved.find(p => p.id === clients.id)!.database!.properties.find(p => p.type === 'relation')!;
+  expect(reverse).toMatchObject({ name: 'Projets', target: projects.id, reciprocal: 'client' });
+  const site = saved.find(p => p.parent === projects.id)!;
+  expect(saved.find(p => p.id === globex.id)!.values).toEqual({ [reverse.id]: [site.id] });
+  await view.getByLabel('Client de Site', { exact: true }).hover();
+  await view.getByRole('button', { name: 'Modifier Client de Site' }).click();
+  await menu.getByRole('menuitemcheckbox', { name: /Globex/ }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  saved = await stored(page);
+  expect(saved.find(p => p.id === globex.id)!.values ?? {}).toEqual({});
+
+  await view.getByLabel('Client de Site', { exact: true }).hover();
+  await view.getByRole('button', { name: 'Modifier Client de Site' }).click();
+  await menu.getByRole('menuitemcheckbox', { name: /Acme/ }).click();
+  await page.keyboard.press('Escape');
   await view.locator('.database-relation').click();
   await expect(page.getByRole('complementary', { name: 'Aperçu de la page' })).toBeVisible();
 });

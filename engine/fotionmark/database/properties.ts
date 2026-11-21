@@ -16,7 +16,7 @@ export type NumberFormat = typeof numberFormats[number];
 /** Notion's « Afficher comme » for a number: the value, or a bar or ring filled to value / divideBy. */
 export const numberDisplays = ['number', 'bar', 'ring'] as const;
 export type NumberDisplay = typeof numberDisplays[number];
-export interface Property { id: string; name: string; type: PropertyType; options: PropertyOption[]; format?: NumberFormat; display?: NumberDisplay; divideBy?: number; prefix?: string; next?: number; target?: string }
+export interface Property { id: string; name: string; type: PropertyType; options: PropertyOption[]; format?: NumberFormat; display?: NumberDisplay; divideBy?: number; prefix?: string; next?: number; target?: string; reciprocal?: string }
 /** Empty is null; a value of the wrong type reads as undefined and stays untouched in the file. */
 export type CellValue = string | number | boolean | string[] | null;
 
@@ -58,7 +58,8 @@ export function readDatabase(raw: unknown): DatabaseReading | undefined {
       ...(typeof entry.prefix === 'string' && uniquePrefix.test(entry.prefix) ? { prefix: entry.prefix } : {}),
       ...(Number.isInteger(entry.next) && (entry.next as number) > 0 ? { next: entry.next as number } : {}),
     };
-    const target = type === 'relation' && typeof entry.target === 'string' && readValue({ type: 'page' }, entry.target) !== undefined ? { target: entry.target } : {};
+    const target = type === 'relation' && typeof entry.target === 'string' && readValue({ type: 'page' }, entry.target) !== undefined
+      ? { target: entry.target, ...(typeof entry.reciprocal === 'string' && propertyId.test(entry.reciprocal) ? { reciprocal: entry.reciprocal } : {}) } : {};
     properties.push({ id: entry.id, name: typeof entry.name === 'string' && entry.name ? entry.name : entry.id, type, options: type === 'status' && !options.length ? defaultStatusOptions : options, ...format, ...counter, ...target });
   });
   return { properties, problems };
@@ -109,6 +110,25 @@ export function contactHref(type: PropertyType, value: string): string | undefin
 
 /** Share of a bar or ring a number fills, 0 to 1 (Notion divides by 100 unless told otherwise). */
 export const numberShare = (value: number, property: Property) => Math.min(1, Math.max(0, value / (property.divideBy ?? 100)));
+
+/**
+ * Values to write on the other side of a two-way relation: for each related row whose list changes, its new list.
+ * `rows` are the rows of the source database (current values); `others` the rows of the target database.
+ * Every source row is read, so a link made outside Fotion is mirrored too.
+ */
+export function mirrorRelation(property: Property, rows: readonly { id: string; values?: Record<string, unknown> }[], others: readonly { id: string; values?: Record<string, unknown> }[], reciprocal: Property) {
+  const wanted = new Map<string, string[]>(others.map(other => [other.id, []]));
+  for (const row of rows) for (const id of (readCell(property, row.values?.[property.id]) as string[] | null | undefined) ?? []) wanted.get(id)?.push(row.id);
+  const changes = new Map<string, string[]>();
+  for (const other of others) {
+    const now = readCell(reciprocal, other.values?.[reciprocal.id]);
+    // A value Fotion cannot read is left alone, never overwritten.
+    if (now === undefined) continue;
+    const before = (now as string[] | null) ?? [], after = wanted.get(other.id)!;
+    if (before.length !== after.length || before.some(id => !after.includes(id))) changes.set(other.id, after);
+  }
+  return changes;
+}
 
 /** A file value's link and name: vault attachments are served from the site root. */
 export function fileLink(source: string) {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseDirective, parseAttributes, serializeAttributes, serializeContainer, serializeLeaf, directiveStart, parse, stringify, validate, readAttributes, writeAttributes, defineBlock, createRegistry, readDatabase, readCell, writeCell, newPropertyId, updateProperty, addProperty, newDatabase, reservedKeys, convertValue, optionNames, removeProperty, contactHref, assignUniqueIds, formatUniqueId, numberShare, fileLink, isImageFile, parseFilter, filterJoin, writeFilter, resolveDay, parseSort, writeSort, queryRows, rowCell, parseCalc, writeCalc, calculate, calculationsFor, serializeLeaf as leaf, type Property } from '../../engine/fotionmark';
+import { parseDirective, parseAttributes, serializeAttributes, serializeContainer, serializeLeaf, directiveStart, parse, stringify, validate, readAttributes, writeAttributes, defineBlock, createRegistry, readDatabase, readCell, writeCell, newPropertyId, updateProperty, addProperty, newDatabase, reservedKeys, convertValue, optionNames, removeProperty, contactHref, assignUniqueIds, formatUniqueId, numberShare, fileLink, isImageFile, mirrorRelation, parseFilter, filterJoin, writeFilter, resolveDay, parseSort, writeSort, queryRows, rowCell, parseCalc, writeCalc, calculate, calculationsFor, serializeLeaf as leaf, type Property } from '../../engine/fotionmark';
 
 test('attributes accept bare, quoted and escaped values and round-trip', () => {
   const attributes = parseAttributes('{width=50% title="Deux mots" note=\'a "b"\' flag}');
@@ -313,4 +313,13 @@ test('a relation property names its target database and holds page ids', () => {
   assert.deepEqual(writeCell(linked, ['a.md', 'a.md', 'pas une page']), ['a.md']);
   assert.equal(writeCell(linked, []), undefined);
   assert.equal(convertValue('a.md', 'relation'), undefined);
+});
+
+test('a two-way relation mirrors every link on the other side, leaving unreadable values alone', () => {
+  const client: Property = { id: 'client', name: 'Client', type: 'relation', options: [], target: 'clients.md', reciprocal: 'projets' };
+  const projets: Property = { id: 'projets', name: 'Projets', type: 'relation', options: [], target: 'projets.md', reciprocal: 'client' };
+  const rows = [{ id: 'site.md', values: { client: ['acme.md'] } }, { id: 'app.md', values: { client: ['acme.md', 'globex.md'] } }];
+  const others = [{ id: 'acme.md', values: { projets: ['vieux.md'] } }, { id: 'globex.md', values: { projets: ['app.md'] } }, { id: 'initech.md', values: { projets: 'texte libre' } }];
+  assert.deepEqual(Object.fromEntries(mirrorRelation(client, rows, others, projets)), { 'acme.md': ['site.md', 'app.md'] });
+  assert.equal(readDatabase({ properties: [{ id: 'c', type: 'relation', target: 'x.md', reciprocal: 'projets' }] })!.properties[0].reciprocal, 'projets');
 });
