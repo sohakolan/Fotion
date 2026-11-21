@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { Editor } from '@tiptap/core';
-import { documentExtensions, convertToggle, countWords, countCharacters, previewText, looksLikeMarkdown, coverImage, slashCommands, searchSlashCommands, slashQuery, withRecentSlashCommands, PageIndex, recencyGroup, BlockSelection, blockRange, moveSelectionTo, parseDatePhrase, dateSuggestions, formatDate, type SlashCommand } from '../../engine';
+import { documentExtensions, convertToggle, countWords, countCharacters, previewText, looksLikeMarkdown, coverImage, resolveImportLink, slashCommands, searchSlashCommands, slashQuery, withRecentSlashCommands, PageIndex, recencyGroup, BlockSelection, blockRange, moveSelectionTo, parseDatePhrase, dateSuggestions, formatDate, type SlashCommand } from '../../engine';
 const { JSDOM } = createRequire(import.meta.url)('jsdom');
 const dom = new JSDOM('<!doctype html><body></body>');
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, DOMParser: dom.window.DOMParser, Node: dom.window.Node, HTMLElement: dom.window.HTMLElement, getComputedStyle: dom.window.getComputedStyle });
@@ -346,4 +346,11 @@ test('a block selection dropped before or after another block keeps its order an
   editor.view.dispatch(moveSelectionTo(editor.state, at('A'), false)!);
   assert.deepEqual(texts(), ['B', 'C', 'A', 'D', 'E']);
   assert.equal(moveSelectionTo(editor.state, at('B'), true), null, 'not onto itself');
+});
+
+test('resolveImportLink resolves links of an imported folder and refuses to leave it', () => {
+  assert.equal(resolveImportLink('Notes/Jour.md', '../img/a%20b.png'), 'img/a b.png');
+  assert.equal(resolveImportLink('Notes/Jour.md', 'Autre.md#titre'), 'Notes/Autre.md');
+  assert.equal(resolveImportLink('Racine.md', './Notes/Jour.md'), 'Notes/Jour.md');
+  for (const link of ['https://x.fr/a.png', '#section', '/abs.md', '../../hors.md', 'mailto:a@b.fr']) assert.equal(resolveImportLink('Notes/Jour.md', link), undefined, link);
 });

@@ -2,7 +2,7 @@ import { createSignal, createMemo, createEffect, onMount, onCleanup, untrack, Fo
 import { Search, House, ChevronDown, ChevronRight, ChevronsLeft, PanelLeft, Plus, Settings, Trash2, Star, MoreHorizontal, LockKeyhole, Check, ArrowUpRight, X, Download, Copy, Undo2, FolderOpen, Upload, Smile, ImagePlus, RefreshCw, ArrowLeft, ArrowRight, CircleHelp, CheckCheck, SquarePen, Pencil, FileText, CornerUpRight, GripVertical, Link, Clock, ArrowDownLeft, SlidersHorizontal, ChevronsRight, Maximize2 } from 'lucide-solid';
 import type { Editor } from '@tiptap/core';
 import { PageTitle } from '../features/pages';
-import { PageIndex, normalizeSearch, coverImage, pageHref, FotionMark } from '../../engine';
+import { PageIndex, normalizeSearch, coverImage, pageHref, resolveImportLink, FotionMark } from '../../engine';
 import { VersionHistory } from '../features/pages';
 import { DocumentEditor, PageProperties, upload } from '../features/editor';
 import type { Page, PageEdit } from '../../engine';
@@ -299,6 +299,7 @@ export default function App() {
     setMenu(null); toast('Page exportée en Markdown');
   }
   let coverInput!: HTMLInputElement;
+  let folderInput!: HTMLInputElement;
   /** « Importer une image »: the file is copied into the vault's attachments, the cover points to it. */
   async function importCover(event: Event) {
     const input = event.target as HTMLInputElement, file = input.files?.[0]; input.value = '';
@@ -328,13 +329,25 @@ export default function App() {
     const input = event.target as HTMLInputElement;
     const files = [...(input.files ?? [])]; input.value = '';
     if (!files.length) return;
-    const imported = new Map<string, Page>(), failures: string[] = [];
-    for (const file of files) { try { imported.set(file.name, await importOne(file)); } catch (e) { failures.push((e as Error).message); } }
-    // Relative links between the imported files (`[B](B.md)`, `[B](./B.md)`, spaces as %20 like Obsidian, or fully encoded) lead to the imported pages.
-    for (const page of imported.values()) {
-      let content = pages().find(p => p.id === page.id)?.content ?? '';
-      for (const [name, target] of imported) for (const written of new Set([name, encodeURIComponent(name), name.replace(/ /g, '%20')])) content = content.split(`](${written})`).join(`](${pageHref(target.id)})`).split(`](./${written})`).join(`](${pageHref(target.id)})`);
-      if (content !== (pages().find(p => p.id === page.id)?.content ?? '')) update({ content }, page.id);
+    // Paths inside the chosen folder (or bare names for loose files): pages, and the attachments they point to.
+    const imported = new Map<string, Page>(), assets = new Map<string, string>(), failures: string[] = [];
+    for (const file of files) {
+      const path = file.webkitRelativePath || file.name;
+      try {
+        if (/\.(md|markdown|csv)$/i.test(file.name)) imported.set(path, await importOne(file));
+        else assets.set(path, (await upload(file)).path);
+      } catch (e) { failures.push(`${file.name} : ${(e as Error).message}`); }
+    }
+    // Each relative link, read from its own file's folder, leads to the imported page or attachment it named.
+    for (const [from, page] of imported) {
+      const before = pages().find(p => p.id === page.id)?.content ?? '';
+      const content = before.replace(/\]\(([^)\n]+)\)/g, (whole, written: string) => {
+        // A link may carry a title (`(b.md "Titre")`) and, written by hand, spaces.
+        const target = resolveImportLink(from, written.replace(/\s+"[^"]*"$/, '').trim());
+        const pageTarget = target && imported.get(target), asset = target && assets.get(target);
+        return pageTarget ? `](${pageHref(pageTarget.id)})` : asset ? `](${asset})` : whole;
+      });
+      if (content !== before) update({ content }, page.id);
     }
     const first = imported.values().next().value;
     if (first) { await navigate(first.id); toast(imported.size > 1 ? `${imported.size} fichiers importés` : 'Fichier importé'); }
@@ -455,6 +468,8 @@ export default function App() {
 
   return <div class="app-shell">
     <input ref={importInput} type="file" multiple accept=".md,.markdown,text/markdown,.csv,text/csv" hidden onChange={importFile}/>
+    {/* A whole folder: its Markdown and CSV files, and the images and files they link to. */}
+    <input ref={folderInput} type="file" {...{ webkitdirectory: '' }} hidden aria-label="Importer un dossier" onChange={importFile}/>
     <Show when={!sidebar() && !sidebarPeek()}><div class="sidebar-edge" aria-hidden="true" onMouseEnter={() => setSidebarPeek(true)}/></Show>
     <Show when={sidebar() || sidebarPeek()}>
       <Show when={sidebar()}><div class="mobile-sidebar-scrim" onClick={() => setSidebar(false)}/></Show>
@@ -476,6 +491,7 @@ export default function App() {
           </Show>}</For>
           <div class="sidebar-divider"/>
           <button class="utility-link" onClick={() => importInput.click()}><Upload size={17}/>Importer</button>
+          <button class="utility-link" onClick={() => folderInput.click()}><FolderOpen size={17}/>Importer un dossier</button>
           <button class="utility-link" onClick={openTrash}><Trash2 size={17}/>Corbeille</button>
         </div>
         <button class="vault-status" onClick={() => setModal('files')}><span class="local-dot"/><span>Enregistré sur cet ordinateur</span><ChevronRight size={13}/></button>

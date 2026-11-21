@@ -32,3 +32,18 @@ export function coverImage(cover: string): string | undefined {
   if (/^attachments\/[^/\\\s.][^/\\\s]{0,199}$/.test(cover)) return `/${cover}`;
   return /^https?:\/\/[^\s]+$/i.test(cover) ? cover : undefined;
 }
+
+/**
+ * Where a relative link of an imported file leads, as a path inside the imported folder: `../img/a%20b.png`
+ * written in `Notes/Jour.md` → `img/a b.png`. Undefined for web addresses, anchors and paths leaving the folder.
+ */
+export function resolveImportLink(fromFile: string, link: string): string | undefined {
+  if (/^[a-z][a-z0-9+.-]*:/i.test(link) || link.startsWith('#') || link.startsWith('/')) return undefined;
+  let target: string; try { target = decodeURIComponent(link.split('#')[0]); } catch { target = link.split('#')[0]; }
+  const parts = fromFile.split('/').slice(0, -1);
+  for (const part of target.split('/')) {
+    if (part === '..') { if (!parts.length) return undefined; parts.pop(); }
+    else if (part && part !== '.') parts.push(part);
+  }
+  return parts.join('/') || undefined;
+}

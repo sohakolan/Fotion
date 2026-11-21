@@ -1467,3 +1467,21 @@ test('several Markdown files import at once and their relative links lead to eac
   expect(summary.content).toContain(`[le détail](./${encodeURIComponent(detail.id)})`);
   expect(summary.content).toContain(`[aussi](./${encodeURIComponent(detail.id)})`);
 });
+
+test('a folder imports with its sub-folders, attachments and relative links', async ({ page }, info) => {
+  const { mkdirSync, writeFileSync } = await import('node:fs'), { join } = await import('node:path');
+  const root = join(info.outputPath('dossier'), 'Carnet');
+  mkdirSync(join(root, 'Notes'), { recursive: true }); mkdirSync(join(root, 'img'), { recursive: true });
+  writeFileSync(join(root, 'Notes', 'Jour du dossier.md'), '![Photo](../img/photo%20plage.png)\n\nVoir [la suite](Suite%20du%20dossier.md "Suite").');
+  writeFileSync(join(root, 'Notes', 'Suite du dossier.md'), 'La suite.');
+  writeFileSync(join(root, 'img', 'photo plage.png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'));
+  await createDocument(page, 'Départ', 'Avant import de dossier');
+  await page.getByLabel('Importer un dossier').setInputFiles(root);
+  // The import opens its first page once every file is in.
+  await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue(/du dossier$/);
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const pages = await (await page.request.get('/api/pages')).json() as { id: string; title: string; content: string }[];
+  const day = pages.find(p => p.title === 'Jour du dossier')!, next = pages.find(p => p.title === 'Suite du dossier')!;
+  expect(day.content).toMatch(/!\[Photo\]\(attachments\/[0-9a-f]{12}-photo plage\.png\)|!\[Photo\]\(attachments\/[0-9a-f]{12}-photo-plage\.png\)/);
+  expect(day.content).toContain(`[la suite](./${encodeURIComponent(next.id)})`);
+});
