@@ -938,3 +938,25 @@ test('pastes from Google Docs, Word and web pages keep their structure without t
   expect(content).toContain('- Élément web');
   expect(content).not.toMatch(/alert|color:red|<o:p>|mso/);
 });
+
+test('pasted Markdown becomes blocks, code examples stay text', async ({ page }) => {
+  const created = await createDocument(page, 'Début');
+  await page.locator('.prose > p').first().click();
+  await page.waitForTimeout(100);
+  await page.keyboard.press('End'); await page.keyboard.press('Enter');
+  await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.setData('text/plain', '## Notes\n\n- un\n- [ ] deux\n\n```bash\n/page\n# pas un titre\n```\n\n> citation');
+    document.querySelector('.prose')!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  await expect(page.locator('.prose h2')).toHaveText('Notes');
+  await expect(page.locator('.prose pre code')).toContainText('/page\n# pas un titre');
+  await expect(page.locator('.slash-menu')).toHaveCount(0);
+  await expect(page.locator('.prose blockquote')).toContainText('citation');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const content = (await (await page.request.get('/api/pages')).json() as { id: string; content: string }[]).find(p => p.id === created.id)!.content;
+  expect(content).toContain('## Notes');
+  expect(content).toContain('- un');
+  expect(content).toContain('- [ ] deux');
+  expect(content).toContain('```bash\n/page\n# pas un titre\n```');
+});

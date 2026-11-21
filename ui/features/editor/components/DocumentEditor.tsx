@@ -14,7 +14,7 @@ import BlockControls from './BlockControls';
 import SelectionRectangle from './SelectionRectangle';
 import MediaDialog, { upload, mediaKindOf, type MediaKind, type MediaResult } from './MediaDialog';
 import { Menu, MenuItem, MenuDivider, MenuSearch, EmojiPicker, Switch, modKey } from '../../../kit';
-import { blockAt, moveBlockTransaction, isListItem, caretPosition, BlockSelection, blockRange, removeColumn, type Block } from '../../../../engine';
+import { blockAt, moveBlockTransaction, isListItem, caretPosition, BlockSelection, blockRange, removeColumn, looksLikeMarkdown, type Block } from '../../../../engine';
 import { Bold, Italic, Underline, Strikethrough, Code, Link, ChevronDown, ChevronRight, Trash2, Copy, Type, Search, Check, Plus, ImagePlus, X, Repeat2, PaintRoller, AtSign, Smile, CalendarDays, AlarmClock, CornerUpRight, ArrowUpRight, Video, Music, FileType, Paperclip, Bookmark, Globe, ChevronsRight, MousePointerClick, Sigma, Radical, Heading1, Heading2, Heading3, List, ListOrdered, SquareCheckBig, ListCollapse, FileText, MessageSquareText, Quote, Table, Minus, Image as ImageIcon, CodeXml, TableOfContents, Columns2, Columns3, Columns4 , Database as DatabaseIcon, SquareKanban, LayoutGrid, Calendar, ChartColumn } from 'lucide-solid';
 
 
@@ -433,8 +433,15 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
           void importFiles(files, target?.pos ?? editor.state.selection.from);
           return true;
         },
-        handlePaste: (_view, event) => {
+        handlePaste: (view, event) => {
           const files = [...(event.clipboardData?.files || [])];
+          // Plain-text Markdown (no HTML beside it) becomes blocks, as in Notion; never inside a code block.
+          const text = event.clipboardData?.getData('text/plain') ?? '';
+          if (!files.length && editor.isEditable && !event.clipboardData?.types.includes('text/html') && view.state.selection.$from.parent.type.name !== 'codeBlock' && looksLikeMarkdown(text)) {
+            event.preventDefault();
+            editor.chain().focus().insertContent(text, { contentType: 'markdown' }).run();
+            return true;
+          }
           if (!files.length || !editor.isEditable) return false;
           event.preventDefault();
           void importFiles(files, editor.state.selection.from);

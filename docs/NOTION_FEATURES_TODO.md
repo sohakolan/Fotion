@@ -51,7 +51,7 @@ Références : [S01](NOTION_REFERENCE.md#s01), [S05](NOTION_REFERENCE.md#s05).
 - [ ] **FN-032** [PARTIEL] Conserver un presse-papiers structuré entre pages et fenêtres de Fotion.
 - [ ] **FN-033** [PARTIEL] Coller du texte brut sans styles, et conserver les styles lors du collage riche.
 - [ ] **FN-034** [PARTIEL] Normaliser les collages issus de Word, Google Docs, Notion et pages web.
-- [ ] **FN-035** Transformer un collage Markdown en blocs, sans interpréter les exemples de code comme des commandes.
+- [ ] **FN-035** [PARTIEL] Transformer un collage Markdown en blocs, sans interpréter les exemples de code comme des commandes.
 - [ ] **FN-036** Gérer correctement IME, composition, accents, emoji, caractères combinés et RTL.
 - [ ] **FN-037** Conserver la position du curseur après une sauvegarde, un déplacement ou une conversion.
 - [ ] **FN-038** Continuer une liste, sortir d’une liste vide, indenter et désindenter avec Tab/Maj+Tab.
@@ -782,3 +782,5 @@ Presse-papiers multibloc (21 novembre 2026) : une sélection de plusieurs blocs 
 Collage brut (21 novembre 2026) : ⌘/Ctrl+V garde le gras et l’italique d’un texte copié dans Fotion ; ⌘/Ctrl+Maj+V colle le texte du presse-papiers sans aucune mise en forme ni lecture Markdown (`*une*` reste tel quel), une ligne par paragraphe ; si le navigateur refuse l’accès au presse-papiers, un message propose ⌘/Ctrl+V. Reste le collage enrichi venant d’autres applications (FN-033, FN-034 partiels). Preuve : [scénario navigateur](../tests/e2e/editor.spec.ts).
 
 Collages externes (21 novembre 2026) : vérifiés par un scénario navigateur avec du HTML type — Google Docs (le `<b style="font-weight:normal">` englobant n’ajoute pas de gras, le vrai gras reste), Word (classes `Mso…`, `<o:p>` écartés, titre conservé), page web (`<script>`, `<style>` écartés, liste conservée). Le comportement vient de Tiptap et ProseMirror, sans code propre à Fotion. Restent les tableaux et couleurs collés depuis ces sources, et Notion lui-même (FN-034 partiel). Preuve : [scénario navigateur](../tests/e2e/editor.spec.ts).
+
+Collage Markdown (21 novembre 2026) : un texte brut sans HTML qui ressemble à du Markdown (titre, liste, tâche, citation, bloc de code, tableau, gras ou lien ; `looksLikeMarkdown`) est collé comme des blocs ; le contenu d’un bloc de code reste du texte (`/page`, `# …` n’ouvrent ni menu ni titre) ; jamais de conversion à l’intérieur d’un bloc de code ; ⌘/Ctrl+Maj+V colle toujours le texte brut. Avant, chaque ligne devenait un paragraphe littéral. Reste les directives FotionMark collées depuis un fichier (FN-035 partiel). Preuves : test unitaire `looksLikeMarkdown`, [scénario navigateur](../tests/e2e/editor.spec.ts).

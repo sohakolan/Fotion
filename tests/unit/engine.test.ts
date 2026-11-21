@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { Editor } from '@tiptap/core';
-import { documentExtensions, convertToggle, countWords, countCharacters, previewText, slashCommands, searchSlashCommands, slashQuery, withRecentSlashCommands, PageIndex, recencyGroup, BlockSelection, blockRange, parseDatePhrase, dateSuggestions, formatDate, type SlashCommand } from '../../engine';
+import { documentExtensions, convertToggle, countWords, countCharacters, previewText, looksLikeMarkdown, slashCommands, searchSlashCommands, slashQuery, withRecentSlashCommands, PageIndex, recencyGroup, BlockSelection, blockRange, parseDatePhrase, dateSuggestions, formatDate, type SlashCommand } from '../../engine';
 const { JSDOM } = createRequire(import.meta.url)('jsdom');
 const dom = new JSDOM('<!doctype html><body></body>');
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, DOMParser: dom.window.DOMParser, Node: dom.window.Node, HTMLElement: dom.window.HTMLElement, getComputedStyle: dom.window.getComputedStyle });
@@ -320,4 +320,11 @@ test('countCharacters counts graphemes, spaces included, line breaks not', () =>
   assert.equal(countCharacters('Été 👍🏽'), 5);
   assert.equal(countCharacters('a\nb'), 2);
   assert.equal(countCharacters(''), 0);
+});
+
+test('looksLikeMarkdown spots Markdown blocks and marks, not ordinary prose', () => {
+  for (const text of ['## Notes', 'texte\n- un\n- deux', '1. premier', '> citation', '```js\nx\n```', '| a | b |', 'du **gras** ici', 'voir [la doc](https://x.fr)', '- [ ] tâche'])
+    assert.ok(looksLikeMarkdown(text), text);
+  for (const text of ['Bonjour le monde', 'Prix : 3 * 4 = 12', 'Il a dit #1 du classement', 'un - deux', 'a > b'])
+    assert.ok(!looksLikeMarkdown(text), text);
 });
