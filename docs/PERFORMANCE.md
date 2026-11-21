@@ -59,6 +59,10 @@ Pistes suivantes, mesurées avant d’agir : `linkifyjs` (liens automatiques), l
 
 Causes : marked cherche un délimiteur fermant à chaque « * » d’une suite (contourné : 50 délimiteurs ou plus sont du texte) ; nos lecteurs en ligne et le soulignement de StarterKit parcouraient tout le reste du paragraphe à chaque morceau de texte (recherches bornées à 2 000 caractères, sans rien manquer). Garde : [test de linéarité](../tests/unit/roundtrip.test.ts).
 
+## Session longue : lecteurs accumulés — 21 novembre 2026
+
+Tiptap utilisait l’instance globale de marked et lui ajoutait ses 23 lecteurs à **chaque éditeur créé** (chaque page, aperçu ou ligne ouverte) : après 40 éditeurs, 920 lecteurs parcourus pour chaque paragraphe, la lecture d’une même page passant de 29 à 77 ms et continuant de croître au fil de la session. Chaque éditeur a désormais son instance de marked (15 ms stables sur 40 éditeurs). Garde : [test](../tests/unit/roundtrip.test.ts) vérifiant que l’instance globale reste intacte.
+
 ## Preuves reproductibles
 
 - [Chargement différé](../ui/features/editor/lib/lazy-highlighting.ts) et [rendu syntaxique](../ui/features/editor/lib/syntax-highlighting.ts).

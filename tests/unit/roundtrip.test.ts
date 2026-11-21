@@ -161,3 +161,11 @@ test('adversarial pages read in linear time: deep nesting, many attributes, huge
     assert.ok(large < small * 30 + 300, `${label} : ${Math.round(small)} ms → ${Math.round(large)} ms`);
   }
 });
+
+test('editors do not pile their tokenizers onto marked: each has its own, the global one stays untouched', async () => {
+  const { marked } = await import('marked');
+  const before = (marked.defaults as { extensions?: { block?: unknown[] } }).extensions?.block?.length ?? 0;
+  for (let i = 0; i < 20; i++) read('Paragraphe **gras** et [lien](https://example.com).');
+  // Before: 23 more on the global marked for every editor created, every page read through all of them.
+  assert.equal((marked.defaults as { extensions?: { block?: unknown[] } }).extensions?.block?.length ?? 0, before);
+});

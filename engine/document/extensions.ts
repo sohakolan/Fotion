@@ -1,4 +1,4 @@
-import { marked } from 'marked';
+import { Marked } from 'marked';
 import { withinReach, longDelimiterRuns } from '../fotionmark';
 import { TableOfContents } from './table-of-contents';
 import { PageMention } from './page-mention';
@@ -53,10 +53,13 @@ const QuickStarterKit = StarterKit.extend({
     });
   },
 });
-// Given with `use()` on the marked instance Tiptap uses (the global one), once, before any page is read: Tiptap's
-// `markedOptions` would replace all the tokenizers, and an extension's hook comes after the first page is parsed.
-marked.use({ tokenizer: longDelimiterRuns as never });
+/**
+ * Each editor gets a marked of its own: by default Tiptap uses marked's global instance and adds its 23 tokenizers to
+ * it at every editor created, so a session that opened 40 pages read each paragraph through 920 of them, ever slower.
+ * Long runs of * and _ are added with `use()` (Tiptap's `markedOptions` would replace all the tokenizers).
+ */
+const ownMarked = () => { const instance = new Marked({ gfm: true }); instance.use({ tokenizer: longDelimiterRuns as never }); return instance; };
 
 export function documentExtensions(getPage: (id: string) => Pick<Page, 'title' | 'icon' | 'trashed'> | undefined = () => undefined) {
-  return [QuickStarterKit.configure({ link: { openOnClick: false }, dropcursor: false, codeBlock: false }), UndoUnits, Markdown.configure({ markedOptions: { gfm: true } }), QuickTaskList, TaskItem.configure({ nested: true }), TableKit.configure({ table: false }), tableExtension(), imageExtension(), TableOfContents, Callout, Toggle, ToggleSummary, TextColor, CodeBlock, PageMention.configure({ getPage }), NotionShortcuts, Columns, Column, Indent, DateMention, LinkToPage, DatabaseView, ...mediaNodes, Breadcrumb, ButtonBlock, BlockMath, InlineMath, DirectiveBlock, RawHtml, RawInline, FootnoteDefinition, MarkdownText];
+  return [QuickStarterKit.configure({ link: { openOnClick: false }, dropcursor: false, codeBlock: false }), UndoUnits, Markdown.configure({ marked: ownMarked() as never }), QuickTaskList, TaskItem.configure({ nested: true }), TableKit.configure({ table: false }), tableExtension(), imageExtension(), TableOfContents, Callout, Toggle, ToggleSummary, TextColor, CodeBlock, PageMention.configure({ getPage }), NotionShortcuts, Columns, Column, Indent, DateMention, LinkToPage, DatabaseView, ...mediaNodes, Breadcrumb, ButtonBlock, BlockMath, InlineMath, DirectiveBlock, RawHtml, RawInline, FootnoteDefinition, MarkdownText];
 }
