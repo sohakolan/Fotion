@@ -1923,7 +1923,8 @@ test('the caret stays where it was after a save, a block move and a conversion',
 
 test('undo takes back typing, then a slash conversion, then the new line, one step at a time', async ({ page }) => {
   await createDocument(page, 'Un');
-  await page.locator('.prose > p').first().click(); await page.keyboard.press('End');
+  // ProseMirror places the caret a moment after the click: End before that would act on the old position.
+  await page.locator('.prose > p').first().click(); await page.waitForTimeout(100); await page.keyboard.press('End');
   await page.keyboard.press('Enter'); await page.waitForTimeout(80);
   await page.keyboard.type('/titre1'); await page.waitForTimeout(200); await page.keyboard.press('Enter');
   await page.waitForTimeout(100);
