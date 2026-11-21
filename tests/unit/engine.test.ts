@@ -323,8 +323,8 @@ test('countCharacters counts graphemes, spaces included, line breaks not', () =>
 });
 
 test('looksLikeMarkdown spots Markdown blocks and marks, not ordinary prose', () => {
-  for (const text of ['## Notes', 'texte\n- un\n- deux', '1. premier', '> citation', '```js\nx\n```', '| a | b |', 'du **gras** ici', 'voir [la doc](https://x.fr)', '- [ ] tâche'])
+  for (const text of ['## Notes', 'texte\n- un\n- deux', '1. premier', '> citation', '```js\nx\n```', '| a | b |', 'du **gras** ici', 'voir [la doc](https://x.fr)', '- [ ] tâche', '::::columns\n:::column\nA\n:::\n::::'])
     assert.ok(looksLikeMarkdown(text), text);
-  for (const text of ['Bonjour le monde', 'Prix : 3 * 4 = 12', 'Il a dit #1 du classement', 'un - deux', 'a > b'])
+  for (const text of ['Bonjour le monde', 'Prix : 3 * 4 = 12', 'Il a dit #1 du classement', 'un - deux', 'a > b', 'Rendez-vous à 10::30'])
     assert.ok(!looksLikeMarkdown(text), text);
 });

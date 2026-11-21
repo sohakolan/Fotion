@@ -960,3 +960,16 @@ test('pasted Markdown becomes blocks, code examples stay text', async ({ page })
   expect(content).toContain('- [ ] deux');
   expect(content).toContain('```bash\n/page\n# pas un titre\n```');
 });
+
+test('pasted FotionMark directives become their blocks', async ({ page }) => {
+  await createDocument(page, 'Début');
+  await page.locator('.prose > p').first().click();
+  await page.waitForTimeout(100);
+  await page.keyboard.press('End'); await page.keyboard.press('Enter');
+  await page.evaluate(() => {
+    const data = new DataTransfer(); data.setData('text/plain', '::::columns\n:::column{width=30%}\nGauche\n:::\n:::column\nDroite\n:::\n::::');
+    document.querySelector('.prose')!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  await expect(page.locator('.prose .fm-column')).toHaveText(['Gauche', 'Droite']);
+  await expect(page.locator('.prose .fm-column').first()).toHaveAttribute('style', /flex: 0 0 30%/);
+});
