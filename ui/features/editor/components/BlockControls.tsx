@@ -1,7 +1,7 @@
 import { createSignal, onMount, onCleanup, Show } from 'solid-js';
 import type { Editor } from '@tiptap/core';
 import { GripVertical, Plus } from 'lucide-solid';
-import { blockAt, moveBlockTransaction, moveSelectionTo, dropIntoColumns, dropInside, dropContainers, BlockSelection, type Block } from '../../../../engine';
+import { blockAt, moveBlockTransaction, moveSelectionTo, dropIntoColumns, dropInside, dropContainers, columnAt, BlockSelection, type Block } from '../../../../engine';
 import { Tooltip, altKey } from '../../../kit';
 
 type PositionedBlock = Block & { element: HTMLElement; left: number; top: number };
@@ -48,8 +48,21 @@ export default function BlockControls(props: { editor: Editor; onMenu: (block: B
     }
     if (!block || !source) return;
     const rect = block.element.getBoundingClientRect();
-    // Notion's side drop: the right quarter of a block, or the margin left of it, makes two columns.
-    const side = selected || block.pos === source.pos ? undefined : x > rect.right - Math.min(120, rect.width / 4) ? 'right' : x < rect.left - 12 ? 'left' : undefined;
+    const row = block.node.type.name === 'columns';
+    // Over a column of a row, the block goes to the end of that column; the row's outer edges still add a column.
+    const columnElement = row && hit?.closest<HTMLElement>('.fm-column');
+    if (!selected && columnElement && x < rect.right - 24 && x > rect.left) {
+      const column = columnAt(props.editor.state, props.editor.view.posAtDOM(columnElement, 0));
+      if (column && dropInside(props.editor.state, source, { pos: column.pos, node: column.node })) {
+        const box = columnElement.getBoundingClientRect();
+        target = { block: { pos: column.pos, node: column.node }, after: false, inside: true };
+        setLine({ x: box.left, y: box.top, width: box.width, height: box.height, inside: true });
+        return;
+      }
+    }
+    // Notion's side drop: the right quarter of a block (a thin band for a row of columns), or the margin left of it, makes columns.
+    const sideBand = row ? 24 : Math.min(120, rect.width / 4);
+    const side = selected || block.pos === source.pos ? undefined : x > rect.right - sideBand ? 'right' : x < rect.left - 12 ? 'left' : undefined;
     if (side && dropIntoColumns(props.editor.state, source, block, side)) {
       target = { block, after: false, side };
       setLine({ x: side === 'right' ? rect.right + 4 : rect.left - 8, y: rect.top, width: 3, height: rect.height });

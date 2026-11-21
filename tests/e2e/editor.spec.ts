@@ -1311,3 +1311,18 @@ test('a block dropped in the middle of a callout goes inside it', async ({ page 
   const content = (await (await page.request.get('/api/pages')).json() as { id: string; content: string }[]).find(p => p.id === created.id)!.content;
   expect(content.trim()).toBe('> [!NOTE]\n> Première ligne\n>\n> Deuxième ligne\n>\n> Troisième ligne\n>\n> À ranger');
 });
+
+test('a block dropped over a column goes to the end of that column', async ({ page }) => {
+  const created = await createDocument(page, '::::columns\n:::column\nGauche\n:::\n:::column\nDroite\n:::\n::::\n\nMobile');
+  await page.locator('.prose > p', { hasText: 'Mobile' }).hover();
+  const grip = (await page.getByRole('button', { name: 'Déplacer ou modifier le bloc', exact: true }).boundingBox())!;
+  const left = (await page.locator('.prose .fm-column').first().boundingBox())!;
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2); await page.mouse.down();
+  await page.mouse.move(left.x + left.width / 2, left.y + left.height / 2, { steps: 12 });
+  await expect(page.locator('.block-drop-line.inside')).toBeVisible();
+  await page.mouse.up();
+  await expect(page.locator('.prose .fm-column').first().locator('p')).toHaveText(['Gauche', 'Mobile']);
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const content = (await (await page.request.get('/api/pages')).json() as { id: string; content: string }[]).find(p => p.id === created.id)!.content;
+  expect(content.trim()).toBe('::::columns\n:::column\nGauche\n\nMobile\n:::\n:::column\nDroite\n:::\n::::');
+});
