@@ -2408,3 +2408,10 @@ textarea.database-wrap { display: block; resize: none; height: auto; min-height:
 .find-count { min-width: 56px; font-size: 12px; text-align: right; white-space: nowrap; }
 .find-match { border-radius: 2px; background: rgba(255, 212, 0, .32); }
 .find-match-current { background: rgba(255, 166, 0, .62); }
+
+/* Hover preview of a mentioned or linked page. */
+.page-hover-card { position: fixed; z-index: 70; display: block; width: 320px; padding: 12px 14px; border-radius: 8px; background: var(--panel); box-shadow: var(--shadow); color: var(--text); text-align: left; font-size: 14px; }
+.page-hover-card:hover { background: var(--panel); }
+.page-hover-icon { display: block; margin-bottom: 6px; font-size: 26px; line-height: 1; }
+.page-hover-card strong { display: block; font-size: 15px; }
+.page-hover-card p { margin: 6px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; white-space: pre-line; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; }

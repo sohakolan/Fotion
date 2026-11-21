@@ -6,7 +6,7 @@ import { Editor, type ChainedCommands } from '@tiptap/core';
 import Placeholder from '@tiptap/extension-placeholder';
 import { mentionQuery } from '../../../../engine';
 import { FotionMark, type Page, type PageEdit } from '../../../../engine';
-import { normalizeSearch, pageIdFromHref, pageHref, dateSuggestions, formatDate, isoDay, isDateValue } from '../../../../engine';
+import { previewText, normalizeSearch, pageIdFromHref, pageHref, dateSuggestions, formatDate, isoDay, isDateValue } from '../../../../engine';
 import { textColors, colorId, type ColorId } from '../../../../engine';
 import { editorExtensions } from '../extensions/editor-extensions';
 import { TextSelection, AllSelection, NodeSelection } from '@tiptap/pm/state';
@@ -496,6 +496,18 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
     closeBlockMenu();
     editor.commands.focus();
   }
+  // Notion's page preview: a mention or a link to a page, hovered a moment, shows the page's icon, title and first lines.
+  const [hoverCard, setHoverCard] = createSignal<{ page: Page; x: number; y: number }>();
+  let hoverTimer: ReturnType<typeof setTimeout> | undefined;
+  const hoverPage = (event: MouseEvent) => {
+    const link = (event.target as Element | null)?.closest?.('a[href]');
+    const page = link && props.pages.find(p => p.id === pageIdFromHref(link.getAttribute('href') || '') && !p.trashed);
+    if (!link || !page) return;
+    clearTimeout(hoverTimer);
+    hoverTimer = setTimeout(() => { const rect = link.getBoundingClientRect(); setHoverCard({ page, x: Math.max(8, Math.min(rect.left, window.innerWidth - 328)), y: rect.bottom + 6 }); }, 450);
+  };
+  // Leaving the link closes the card after a moment, so the pointer can cross the gap to it.
+  const leavePage = () => { clearTimeout(hoverTimer); hoverTimer = setTimeout(() => setHoverCard(undefined), 250); };
   onMount(() => {
     try {
       const saved = JSON.parse(localStorage.getItem('fotion-last-color') || 'null');
@@ -640,7 +652,7 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
     // The image lightbox's « Remplacer » asks to reopen the media dialog for that node.
     const requestReplace = (event: Event) => { event.stopPropagation(); setMediaDraft(undefined); setMediaDraft({ kind: 'image', pos: (event as CustomEvent<number>).detail, replace: (event as CustomEvent<number>).detail }); };
     window.addEventListener('fotion-replace-image', requestReplace);
-    onCleanup(() => { window.removeEventListener('fotion-replace-image', requestReplace); window.removeEventListener('keydown', escape); document.removeEventListener('pointerdown', close); window.removeEventListener('scroll', scroll, true); props.onReady(undefined); editor.destroy(); });
+    onCleanup(() => { clearTimeout(hoverTimer); window.removeEventListener('fotion-replace-image', requestReplace); window.removeEventListener('keydown', escape); document.removeEventListener('pointerdown', close); window.removeEventListener('scroll', scroll, true); props.onReady(undefined); editor.destroy(); });
   });
   function link() {
     const range = TextSelection.between(editor.state.selection.$from, editor.state.selection.$to);
@@ -676,7 +688,12 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
       <button class="icon-button" aria-label="Occurrence suivante" disabled={!findInfo().ranges.length} onClick={() => stepFind(1)}><ChevronDown size={16}/></button>
       <button class="icon-button" aria-label="Fermer la recherche" onClick={() => closeFind(false)}><X size={16}/></button>
     </div></Show>
-    <div ref={element} class="editor" />
+    <div ref={element} class="editor" onMouseOver={hoverPage} onMouseOut={event => { if ((event.target as Element).closest?.('a[href]')) leavePage(); }}/>
+    <Show when={hoverCard()}>{card => <button type="button" class="page-hover-card" aria-label={`Aperçu de ${card().page.title || 'Sans titre'}`} style={{ left: `${card().x}px`, top: `${card().y}px` }} onMouseEnter={() => clearTimeout(hoverTimer)} onMouseLeave={() => setHoverCard(undefined)} onClick={() => { const id = card().page.id; setHoverCard(undefined); props.onOpenPage(id); }}>
+      <span class="page-hover-icon">{card().page.icon || '📄'}</span>
+      <strong>{card().page.title || 'Sans titre'}</strong>
+      <Show when={previewText(card().page.content ?? '', 4)}>{text => <p>{text()}</p>}</Show>
+    </button>}</Show>
     <Show when={ready() && props.editable}><SelectionRectangle editor={editor}/></Show>
     <Show when={ready() && props.editable}><BlockControls editor={editor} onMenu={openBlockMenu} onAdd={insertBelow} onDropOnPage={(positions, id, copy) => void sendBlocksTo(positions, id, copy)}/></Show>
     <Show when={selection()}>{position => <div class="bubble-menu" role="toolbar" aria-label="Mise en forme" style={{ left: `${position().x}px`, top: `${position().y}px` }} onMouseDown={e => e.preventDefault()}>

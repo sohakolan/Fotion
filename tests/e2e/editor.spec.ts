@@ -1874,3 +1874,22 @@ test('dragging a page over a folded page unfolds it after a moment, to drop amon
   await page.mouse.up();
   await expect.poll(async () => ((await (await page.request.get('/api/pages')).json()) as { id: string; parent: string | null }[]).find(p => p.id === moving.id)!.parent).toBe(inner.id);
 });
+
+test('hovering a page mention shows a preview card of that page, which opens it', async ({ page }) => {
+  const tag = Date.now().toString(36);
+  const target = (await (await page.request.post('/api/pages', { data: { title: `Cible ${tag}`, icon: '🎯', parent: null, favorite: false, cover: '', content: 'Première ligne de la cible.\n\nSeconde ligne.', trashed: false } })).json()) as { id: string };
+  await createDocument(page, `Voir [Cible ${tag}](./${encodeURIComponent(target.id)} "fotion:page") et [lien simple](./${encodeURIComponent(target.id)}).`);
+  await page.locator('.prose a.page-mention').hover();
+  const card = page.getByRole('button', { name: `Aperçu de Cible ${tag}` });
+  await expect(card).toBeVisible();
+  await expect(card).toContainText('🎯');
+  await expect(card).toContainText('Première ligne de la cible.');
+  await page.screenshot({ path: test.info().outputPath('page-hover.png') });
+  await page.locator('.prose p').hover({ position: { x: 2, y: 2 } });
+  await page.mouse.move(5, 500);
+  await expect(card).toHaveCount(0);
+  await page.locator('.prose a', { hasText: 'lien simple' }).hover();
+  await expect(card).toBeVisible();
+  await card.click();
+  await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue(`Cible ${tag}`);
+});

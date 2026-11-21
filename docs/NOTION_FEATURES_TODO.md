@@ -178,7 +178,7 @@ Format FotionMark : [directives en ligne](FOTIONMARK_TODO.md#02-directives-en-li
 - [x] **FN-130** Créer une nouvelle page depuis une recherche de lien sans résultat.
 - [ ] **FN-131** [PARTIEL] Afficher les mentions entrantes et les backlinks d’une page.
 - [ ] **FN-132** [PARTIEL] Mettre à jour les libellés des références après renommage.
-- [ ] **FN-133** Afficher un aperçu de page au survol d’une mention.
+- [x] **FN-133** Afficher un aperçu de page au survol d’une mention : une mention ou un lien vers une page, survolé un instant, montre une carte (icône, titre, premières lignes) ; un clic sur la carte ouvre la page ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [x] **FN-134** Créer une mention de date et interpréter les dates relatives.
 - [ ] **FN-135** Définir une heure, un fuseau et un rappel.
 - [ ] **FN-136** Afficher les rappels arrivés à échéance et permettre leur modification.
