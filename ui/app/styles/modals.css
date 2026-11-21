@@ -635,3 +635,11 @@
 /* The title of a trashed page opens its preview. */
 .trash-open { display: block; max-width: 100%; padding: 0; text-align: left; color: inherit; font: inherit; }
 .trash-open:hover strong { text-decoration: underline; }
+
+/* « Mes fichiers »: attachments no page uses any more. */
+.unused-files { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line); text-align: left; }
+.unused-files h3 { margin: 0 0 6px; font-size: 14px; }
+.unused-files p { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
+.unused-files ul { max-height: 180px; margin: 0; padding: 0; overflow-y: auto; list-style: none; font-size: 13px; }
+.unused-files li { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; }
+.unused-files small { color: var(--muted); }

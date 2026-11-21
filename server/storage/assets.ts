@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { VaultError } from './vault.ts';
 
@@ -38,6 +38,15 @@ export class AssetStore {
     const path = join(this.folder(), file);
     if (!existsSync(path)) writeFileSync(path, bytes, { flag: 'wx' });
     return { path: `attachments/${file}`, name: clean, size: bytes.length, type: inline[extension(clean)] || 'application/octet-stream' };
+  }
+
+  /** The ordinary files of `attachments/` (no folders, links or hidden files), by name, with their size. */
+  list() {
+    if (!existsSync(this.root)) return [];
+    return readdirSync(this.root).filter(file => !file.startsWith('.')).flatMap(file => {
+      const info = lstatSync(join(this.root, file));
+      return info.isFile() && !info.isSymbolicLink() ? [{ path: `attachments/${file}`, size: info.size }] : [];
+    }).sort((a, b) => a.path.localeCompare(b.path));
   }
 
   read(file: string) {

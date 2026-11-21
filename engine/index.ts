@@ -1,5 +1,5 @@
 export type { Page, PageEdit, PageVersion, PageSnapshot } from './models/page';
-export { pageHref, pageIdFromHref, normalizeSearch, countWords, countCharacters, previewText, coverImage, resolveImportLink } from './pages/page-links';
+export { pageHref, pageIdFromHref, normalizeSearch, countWords, countCharacters, previewText, coverImage, resolveImportLink, unusedAttachments } from './pages/page-links';
 export { PageIndex, recencyGroup, wikiTarget, type RecencyGroup } from './pages/page-index';
 export { byOrder, planPageMove, descendantIds, exportTree, type PagePlacement } from './pages/page-move';
 export { blockAt, moveBlockTransaction, isListItem, dropInside, dropContainers, type Block } from './operations/block-move';

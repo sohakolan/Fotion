@@ -2151,3 +2151,15 @@ test('a deep page folds its breadcrumb: first ancestor, « … » with the middl
   await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue(`Niveau 2 ${tag}`);
   await expect(crumbs.locator('button')).toHaveText([new RegExp(`Niveau 1 ${tag}`)]);
 });
+
+test('« Mes fichiers » lists the attachments no page uses any more, without deleting them', async ({ page }) => {
+  const tag = Date.now().toString(36);
+  const upload = async (name: string, body: string) => (await (await page.request.post('/api/attachments', { headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': `${name}-${tag}.txt` }, data: Buffer.from(`${body} ${tag}`) })).json()) as { path: string };
+  const used = await upload('utilise', 'gardé'), unused = await upload('orphelin', 'oublié');
+  await createDocument(page, `Voir [le fichier](${used.path})`);
+  await page.getByRole('button', { name: 'Mes fichiers' }).click();
+  const region = page.getByRole('region', { name: 'Fichiers inutilisés' });
+  await expect(region.getByRole('link', { name: `orphelin-${tag}.txt` })).toBeVisible();
+  await expect(region.getByRole('link', { name: `utilise-${tag}.txt` })).toHaveCount(0);
+  expect((await page.request.get(`/${unused.path}`)).ok()).toBe(true);
+});

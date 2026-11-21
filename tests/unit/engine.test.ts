@@ -392,3 +392,14 @@ test('reading a long page stays linear: block tokenizers look within the paragra
   // Six times the text: about six times the time when linear; quadratic tokenizers made it ~36 times.
   assert.ok(large.ms < small.ms * 15 + 200, `${Math.round(small.ms)} ms → ${Math.round(large.ms)} ms`);
 });
+
+test('unusedAttachments lists the files no page refers to, trashed pages and encoded paths counting as uses', async () => {
+  const { unusedAttachments } = await import('../../engine/pages/page-links');
+  const files = ['attachments/a1-photo.png', 'attachments/b2-plan détaillé.pdf', 'attachments/c3-couverture.jpg', 'attachments/d4-cellule.png', 'attachments/e5-jetee.png', 'attachments/f6-oubli.png'].map(path => ({ path, size: 1 }));
+  const pages = [
+    { content: '![](attachments/a1-photo.png) et [plan](attachments/b2-plan%20d%C3%A9taill%C3%A9.pdf)', cover: 'attachments/c3-couverture.jpg' },
+    { content: '', values: { fichiers: ['attachments/d4-cellule.png'] } },
+    { content: '![](attachments/e5-jetee.png)', trashed: true },
+  ];
+  assert.deepEqual(unusedAttachments(files, pages).map(f => f.path), ['attachments/f6-oubli.png']);
+});

@@ -47,3 +47,13 @@ export function resolveImportLink(fromFile: string, link: string): string | unde
   }
   return parts.join('/') || undefined;
 }
+
+/**
+ * Files of `attachments/` no page refers to any more (FN-313): not in any page's text, cover or property values,
+ * trashed pages included (they may come back). A path written percent-encoded counts too.
+ */
+export function unusedAttachments<T extends { path: string }>(files: readonly T[], pages: readonly { content: string; cover?: string; values?: Record<string, unknown> }[]): T[] {
+  const written = pages.map(page => `${page.content}\n${page.cover ?? ''}\n${JSON.stringify(page.values ?? {})}`).join('\n');
+  const text = `${written}\n${(() => { try { return decodeURIComponent(written); } catch { return ''; } })()}`;
+  return files.filter(file => !text.includes(file.path));
+}

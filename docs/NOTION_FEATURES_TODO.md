@@ -418,7 +418,7 @@ Format FotionMark : [interpréteur et aller-retour](FOTIONMARK_TODO.md#03-interp
 - [ ] **FN-310** Conserver espaces, échappements et constructions Markdown non supportées sans les réécrire silencieusement.
 - [ ] **FN-311** Garantir l’aller-retour de chaque bloc avant de le déclarer disponible.
 - [ ] **FN-312** [PARTIEL] Décider le format persistant des colonnes, blocs synchronisés et bases de données avant leur UI : colonnes (FM-043) et bases (FM-053/FM-054/FM-069) faites ; blocs synchronisés FM-085 à décider.
-- [ ] **FN-313** Utiliser des fichiers d’assets locaux avec chemins relatifs et détection des orphelins.
+- [ ] **FN-313** [PARTIEL] Utiliser des fichiers d’assets locaux avec chemins relatifs et détection des orphelins : les fichiers importés vont dans `attachments/` du coffre, référencés en chemins relatifs ; « Mes fichiers » liste ceux qu’aucune page n’utilise plus — texte, couverture ou valeurs de propriétés, corbeille comprise, chemins encodés compris — avec leur taille, sans rien supprimer (`GET /api/attachments` en lecture seule, `unusedAttachments` ; test unitaire et [scénario navigateur](../tests/e2e/editor.spec.ts)). Reste : supprimer ces fichiers (à décider : confirmation, corbeille des fichiers).
 - [ ] **FN-314** Choisir le coffre depuis l’interface ; couvrir absence, lecture seule et permissions.
 - [ ] **FN-315** Prendre en charge les sous-dossiers physiques et liens internes du coffre.
 - [ ] **FN-316** Faire migrer les métadonnées de façon réversible et versionnée.

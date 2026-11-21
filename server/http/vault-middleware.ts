@@ -32,6 +32,7 @@ export function vaultMiddleware(vault: Vault) {
         res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
         res.end(file.bytes); return;
       }
+      if (req.method === 'GET' && url.pathname === '/api/attachments') { res.end(JSON.stringify(assets.list())); return; }
       if (req.method === 'POST' && url.pathname === '/api/attachments') {
         if (req.headers['content-type'] !== 'application/octet-stream') throw new VaultError(415, 'Un fichier brut est requis.');
         const chunks: Buffer[] = []; let size = 0;
