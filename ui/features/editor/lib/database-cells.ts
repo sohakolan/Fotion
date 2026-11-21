@@ -1,4 +1,5 @@
 import { FotionMark, type Page, type PageEdit } from '../../../../engine';
+import { upload } from './upload';
 
 type Property = FotionMark.Property;
 type PropertyType = FotionMark.PropertyType;
@@ -12,8 +13,8 @@ export interface DatabaseHost {
   open: (id: string) => void;
 }
 
-export const typeLabels: Record<PropertyType, string> = { text: 'Texte', number: 'Nombre', select: 'Sélection', 'multi-select': 'Sélection multiple', status: 'Statut', date: 'Date', checkbox: 'Case à cocher', url: 'URL', email: 'E-mail', phone: 'Téléphone', edited: 'Dernière modification', 'unique-id': 'ID' };
-export const typeIcons: Record<PropertyType, string> = { text: '≡', number: '#', select: '⌄', 'multi-select': '☰', status: '◔', date: '▦', checkbox: '☑', url: '🔗', email: '@', phone: '☏', edited: '◷', 'unique-id': '№' };
+export const typeLabels: Record<PropertyType, string> = { text: 'Texte', number: 'Nombre', select: 'Sélection', 'multi-select': 'Sélection multiple', status: 'Statut', date: 'Date', checkbox: 'Case à cocher', url: 'URL', email: 'E-mail', phone: 'Téléphone', edited: 'Dernière modification', 'unique-id': 'ID', files: 'Fichiers et médias' };
+export const typeIcons: Record<PropertyType, string> = { text: '≡', number: '#', select: '⌄', 'multi-select': '☰', status: '◔', date: '▦', checkbox: '☑', url: '🔗', email: '@', phone: '☏', edited: '◷', 'unique-id': '№', files: '📎' };
 const numberFormatLabels = [['number', 'Nombre'], ['comma', 'Nombre avec séparateurs'], ['percent', 'Pourcentage'], ['euro', 'Euro'], ['dollar', 'Dollar']] as const;
 const statusGroups = [['todo', 'À faire'], ['doing', 'En cours'], ['done', 'Terminé']] as const;
 const choice = (type: PropertyType) => type === 'select' || type === 'multi-select' || type === 'status';
@@ -121,6 +122,35 @@ export function optionPicker(anchor: HTMLElement, target: Target) {
   });
 }
 
+/** Notion's files menu: the files with ×, « Importer un fichier » into the vault, or a pasted link. */
+function filesMenu(anchor: HTMLElement, target: Target) {
+  openPopover(anchor, 'files-menu', function draw(box) {
+    box.replaceChildren();
+    const current = () => { const { row, property } = fresh(target); const value = property && FotionMark.readCell(property, row?.values?.[property.id]); return Array.isArray(value) ? value as string[] : []; };
+    const set = (list: string[]) => { const { database, row, property } = fresh(target); if (database && row && property) store(target.host, database, row, property, FotionMark.writeCell(property, list)); draw(box); };
+    for (const source of current()) {
+      const line = el('div', 'database-rule'), remove = el('button', 'database-rule-remove', '×'); remove.type = 'button';
+      const { name } = FotionMark.fileLink(source); remove.setAttribute('aria-label', `Retirer ${name}`);
+      remove.addEventListener('click', () => set(current().filter(s => s !== source)));
+      line.append(el('span', 'database-rule-name', name), remove); box.append(line);
+    }
+    const picker = el('input'); picker.type = 'file'; picker.hidden = true; picker.multiple = true;
+    picker.addEventListener('change', async () => {
+      const added: string[] = [];
+      for (const file of picker.files ?? []) { try { added.push((await upload(file)).path); } catch (error) { box.append(el('div', 'database-missing', (error as Error).message)); } }
+      if (added.length) set([...current(), ...added]);
+    });
+    const importer = el('button', 'kit-menu-item', 'Importer un fichier'); importer.type = 'button'; importer.addEventListener('click', () => picker.click());
+    const link = el('input', 'database-menu-input'); link.placeholder = 'Coller un lien https://…'; link.setAttribute('aria-label', 'Lien du fichier');
+    link.addEventListener('keydown', event => {
+      if (event.key !== 'Enter') return;
+      const { property } = fresh(target);
+      if (property && FotionMark.writeCell(property, [link.value]) !== undefined) set([...current(), link.value.trim()]); else link.setAttribute('aria-invalid', 'true');
+    });
+    box.append(el('div', 'popover-divider'), importer, picker, link);
+  });
+}
+
 /** `2026-11-20` → « 20 novembre 2026 », as Notion shows a date property. */
 export const formatDay = (iso: string) => new Date(`${iso.slice(0, 10)}T00:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 export const localToday = () => new Date().toLocaleDateString('sv-SE');
@@ -211,6 +241,16 @@ export function valueEditor(host: DatabaseHost, database: Page, row: Page, prope
     if (!tags.childElementCount && options.placeholder) tags.append(el('span', 'database-empty', options.placeholder));
     tags.addEventListener('click', () => optionPicker(tags, { host, database: database.id, row: row.id, property: property.id }));
     return tags;
+  }
+  if (property.type === 'files') {
+    const wrap = el('div', 'database-value database-files'); wrap.setAttribute('aria-label', label);
+    for (const source of Array.isArray(value) ? value as string[] : []) {
+      const { href, name } = FotionMark.fileLink(source), link = el('a', 'database-file', name);
+      link.href = href; link.target = '_blank'; link.rel = 'noopener noreferrer'; wrap.append(link);
+    }
+    const edit = el('button', 'database-files-edit', '+'); edit.type = 'button'; edit.setAttribute('aria-label', `Modifier ${label}`);
+    edit.addEventListener('click', () => filesMenu(edit, { host, database: database.id, row: row.id, property: property.id }));
+    wrap.append(edit); return wrap;
   }
   if (property.type === 'date') {
     const button = el('button', 'database-value database-date', typeof value === 'string' ? `${formatDay(value)}${value.length > 10 ? ` ${value.slice(11, 16)}` : ''}` : ''); button.type = 'button'; button.setAttribute('aria-label', label);

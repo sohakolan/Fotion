@@ -255,7 +255,7 @@ Format FotionMark : [écriture YAML de chaque type](FOTIONMARK_TODO.md#types-de-
 - [ ] **FN-188** [PARTIEL] Date simple, intervalle, heure, fuseau et rappel.
 - [ ] **FN-189** [PARTIEL] Case à cocher.
 - [ ] **FN-190** [PARTIEL] URL, e-mail et téléphone avec action adaptée.
-- [ ] **FN-191** Fichiers et médias multiples.
+- [ ] **FN-191** [PARTIEL] Fichiers et médias multiples.
 - [ ] **FN-192** Personne et groupe — nécessite le périmètre collaboration.
 - [ ] **FN-193** Relation vers une ou plusieurs pages.
 - [ ] **FN-194** Agrégation de propriétés liées (rollup).
@@ -752,3 +752,5 @@ Filtres Et/Ou (21 novembre 2026) : dès deux règles, le menu d’une règle pro
 Limite de chargement (21 novembre 2026) : tableau, liste et galerie affichent les 50 premières pages (Options de la vue → « Limite de chargement » 10, 25, 50 ou 100, écrit dans `limit`), puis « Charger plus (N restantes) » en ajoute autant, sans l’enregistrer. Le pied de tableau compte toutes les lignes filtrées, chargées ou non. Restent la virtualisation et le Kanban par groupe (FN-225 partiel). Preuve : [scénario navigateur](../tests/e2e/database.spec.ts).
 
 Retour à la ligne (21 novembre 2026) : Options de la vue → « Retour à la ligne » (tableau) : les titres et les propriétés Texte passent sur plusieurs lignes et la ligne du tableau grandit ; Entrée valide toujours sans insérer de saut de ligne ; écrit `wrap=true`. Reste le retour à la ligne par colonne (FN-204 partiel). Preuve : [scénario navigateur](../tests/e2e/database.spec.ts).
+
+Fichiers et médias (21 novembre 2026) : type de propriété 📎 : chaque fichier s’affiche par son nom (nom d’origine pour un fichier importé) et s’ouvre dans un nouvel onglet ; « + » ouvre le menu : retirer un fichier (×), « Importer un fichier » (copié dans `attachments/` du coffre) ou coller un lien http(s). La ligne garde une liste YAML ; tout autre schéma (`javascript:`, `file:`, chemin relatif) est refusé à l’écriture et signalé à la lecture. Filtre : vide / non vide. Restent les vignettes d’images et l’aperçu de galerie par fichier (FN-191, FN-207). Preuves : test unitaire FotionMark, [scénario navigateur](../tests/e2e/database.spec.ts).

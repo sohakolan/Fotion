@@ -688,3 +688,24 @@ test('a board group can be hidden and shown again, names with commas included', 
   await expect(view.locator('.database-column')).toHaveCount(3);
   await expect(view.locator('.database-hidden-groups')).toHaveCount(0);
 });
+
+test('a files property links its files, imports one into the vault and removes one', async ({ page }) => {
+  const database = await post(page, { title: 'Dossiers', database: { properties: [{ id: 'pj', name: 'Pièces jointes', type: 'files' }] } });
+  await post(page, { title: 'Client', parent: database.id, values: { pj: ['https://exemple.fr/devis.pdf'] } });
+  await createDocument(page, `::database-view{src=${database.id}}`, 'Clients');
+  const view = page.locator('.fm-database-view');
+  await expect(view.getByRole('link', { name: 'devis.pdf' })).toHaveAttribute('href', 'https://exemple.fr/devis.pdf');
+  await view.getByLabel('Pièces jointes de Client', { exact: true }).hover();
+  await view.getByRole('button', { name: 'Modifier Pièces jointes de Client' }).click();
+  const menu = page.locator('.files-menu');
+  await menu.locator('input[type=file]').setInputFiles({ name: 'contrat.txt', mimeType: 'text/plain', buffer: Buffer.from('Contrat') });
+  await expect(menu.locator('.database-rule-name')).toHaveText(['devis.pdf', 'contrat.txt']);
+  await menu.getByRole('button', { name: 'Retirer devis.pdf' }).click();
+  await page.keyboard.press('Escape');
+  await expect(view.locator('.database-file')).toHaveText(['contrat.txt']);
+  const href = await view.getByRole('link', { name: 'contrat.txt' }).getAttribute('href');
+  expect(href).toMatch(/^\/attachments\//);
+  expect(await (await page.request.get(href!)).text()).toBe('Contrat');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  expect((await stored(page)).find(p => p.title === 'Client')!.values!.pj).toEqual([href!.slice(1)]);
+});

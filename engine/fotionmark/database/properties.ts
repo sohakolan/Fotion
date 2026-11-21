@@ -7,7 +7,7 @@ import { readValue } from '../schema/attributes.ts';
  * Everything here works on plain YAML values and keeps what it does not understand.
  */
 
-export const propertyTypes = ['text', 'number', 'select', 'multi-select', 'status', 'date', 'checkbox', 'url', 'email', 'phone', 'edited', 'unique-id'] as const;
+export const propertyTypes = ['text', 'number', 'select', 'multi-select', 'status', 'date', 'checkbox', 'url', 'email', 'phone', 'edited', 'unique-id', 'files'] as const;
 export type PropertyType = typeof propertyTypes[number];
 export interface PropertyOption { name: string; color: string; group?: 'todo' | 'doing' | 'done' }
 /** Notion's number formats: plain, with thousands separators, percent (0.5 → 50 %), euro, dollar. */
@@ -75,6 +75,8 @@ export function readCell(property: Property, value: unknown): CellValue | undefi
     }
     case 'date': return typeof value === 'string' && readValue({ type: 'date' }, value) !== undefined ? value : undefined;
     case 'unique-id': return Number.isInteger(value) && (value as number) > 0 ? value as number : undefined;
+    // `attachments/…` in the vault or an http(s) address, one or several; anything else is kept and shown as invalid.
+    case 'files': { const list = Array.isArray(value) ? value : [value]; return list.every(item => typeof item === 'string' && readValue({ type: 'source' }, item) !== undefined) ? list as string[] : undefined; }
     default: return typeof value === 'string' ? value : typeof value === 'number' ? String(value) : undefined;
   }
 }
@@ -105,6 +107,15 @@ export function contactHref(type: PropertyType, value: string): string | undefin
 /** Share of a bar or ring a number fills, 0 to 1 (Notion divides by 100 unless told otherwise). */
 export const numberShare = (value: number, property: Property) => Math.min(1, Math.max(0, value / (property.divideBy ?? 100)));
 
+/** A file value's link and name: vault attachments are served from the site root. */
+export function fileLink(source: string) {
+  const last = source.split(/[?#]/)[0].split('/').pop() || source;
+  let name = last; try { name = decodeURIComponent(last); } catch { /* a stray % keeps the raw name */ }
+  // The vault names an imported file `<12 hex of its hash>-<name>`: the original name is shown.
+  const vault = source.startsWith('attachments/');
+  return { href: vault ? `/${source}` : source, name: vault ? name.replace(/^[0-9a-f]{12}-/, '') : name };
+}
+
 export const formatUniqueId = (property: Property, n: number) => property.prefix ? `${property.prefix}-${n}` : String(n);
 
 /**
@@ -134,6 +145,10 @@ export function writeCell(property: Property, input: string | boolean | string[]
     const list = (Array.isArray(input) ? input : String(input).split(',')).map(item => item.trim()).filter(Boolean);
     return list.length ? [...new Set(list)] : undefined;
   }
+  if (property.type === 'files') {
+    const list = (Array.isArray(input) ? input : [String(input)]).map(item => item.trim()).filter(item => readValue({ type: 'source' }, item) !== undefined);
+    return list.length ? [...new Set(list)] : undefined;
+  }
   const text = String(input).trim();
   if (!text) return undefined;
   if (property.type === 'number') { const number = Number(text.replace(',', '.')); return Number.isFinite(number) ? number : undefined; }
@@ -154,7 +169,7 @@ export function convertValue(value: unknown, to: PropertyType): unknown {
     case 'number': { const number = typeof value === 'number' ? value : Number(text.replace(',', '.')); return Number.isFinite(number) && text.trim() !== '' ? number : undefined; }
     case 'date': return writeCell({ id: '', name: '', type: 'date', options: [] }, text);
     // Computed from the file or assigned by the database: stored values are left as they are.
-    case 'edited': case 'unique-id': return undefined;
+    case 'edited': case 'unique-id': case 'files': return undefined;
     default: return Array.isArray(value) && to !== 'text' ? value.map(String)[0] : text;
   }
 }

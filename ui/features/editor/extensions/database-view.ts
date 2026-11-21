@@ -527,6 +527,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           const value = FotionMark.rowCell(row, property);
           if (value === null || value === undefined || (Array.isArray(value) && !value.length)) continue;
           if (property.type === 'edited') { values.append(el('span', 'database-item-value', formatDateTime(String(value)))); continue; }
+          if (property.type === 'files') { (value as string[]).forEach(source => values.append(el('span', 'database-item-value', `📎 ${FotionMark.fileLink(source).name}`))); continue; }
           if (property.type === 'unique-id') { values.append(el('span', 'database-item-value', FotionMark.formatUniqueId(property, Number(value)))); continue; }
           if (property.type === 'select' || property.type === 'multi-select' || property.type === 'status') FotionMark.optionNames(value).forEach(n => values.append(pill(property, n)));
           else values.append(el('span', 'database-item-value', property.type === 'checkbox' ? `☑ ${property.name}` : typeof value === 'number' ? FotionMark.formatNumber(value, property.format) : String(value)));
@@ -685,7 +686,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         dom,
         update(updated) { if (updated.type !== current.type) return false; current = updated; render(); return true; },
         // Keys, clicks and card drags inside the view belong to its fields, not to the document.
-        stopEvent: event => !!(event.target as HTMLElement).closest?.('input, textarea, button, select, .database-card, .database-column, .database-calendar-day, .database-head, .database-list-item, .database-gallery-item, .database-link-action'),
+        stopEvent: event => !!(event.target as HTMLElement).closest?.('input, textarea, button, select, .database-card, .database-column, .database-calendar-day, .database-head, .database-list-item, .database-gallery-item, .database-link-action, .database-file'),
         ignoreMutation: () => true,
         destroy() { lock.disconnect(); editor.off('transaction', changed); dom.removeEventListener('focusout', refocusOut); closePopover(); },
       };

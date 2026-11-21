@@ -103,7 +103,7 @@ Le plus gros chantier de parité. **Aucune interface avant que FM-053 à FM-058 
 - [ ] **FM-060** [PARTIEL] `select`, `multi-select` : options ordonnées et colorées dans le schéma, valeurs par nom dans la ligne (FN-185, FN-186).
 - [ ] **FM-061** [PARTIEL] `status` : groupes « À faire / En cours / Terminé » et ordre des états (FN-187).
 - [ ] **FM-062** [PARTIEL] `date` : jour, heure, intervalle `start`/`end`, fuseau ; ISO 8601 uniquement (FN-188).
-- [ ] **FM-063** `files` : liste de `attachments/…` ou d’URL (FN-191).
+- [x] **FM-063** `files` : liste de `attachments/…` ou d’URL (FN-191).
 - [ ] **FM-064** [PARTIEL] `created` / `edited` : lus depuis le fichier, jamais écrits par l’utilisateur (FN-196).
 - [x] **FM-065** `unique-id` avec préfixe, compteur stocké dans le schéma (FN-198).
 - [ ] **FM-066** `relation` (identifiants de pages, réciproque déclarée des deux côtés) et `rollup` (calculé, jamais écrit) (FN-193, FN-194, FN-226 à FN-230).

@@ -2307,3 +2307,11 @@ textarea.database-wrap { display: block; resize: none; height: auto; min-height:
 .database-column-hide:hover { background: var(--hover); }
 .database-hidden-groups { flex: 0 0 200px; display: flex; flex-direction: column; gap: 2px; }
 .database-hidden-groups .kit-menu-item { justify-content: space-between; }
+
+/* Files property: file names as links, + opens the files menu. */
+.database-files { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 32px; padding: 2px 8px; }
+.database-file { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--text); text-decoration: underline; text-decoration-color: var(--line); }
+.database-files-edit { width: 20px; height: 20px; border-radius: var(--radius); color: var(--muted); opacity: 0; }
+.database-files:hover .database-files-edit, .database-files-edit:focus-visible { opacity: 1; }
+.database-files-edit:hover { background: var(--hover); }
+.database-readonly .database-files-edit { display: none; }

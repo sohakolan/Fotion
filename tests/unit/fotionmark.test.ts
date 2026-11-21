@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseDirective, parseAttributes, serializeAttributes, serializeContainer, serializeLeaf, directiveStart, parse, stringify, validate, readAttributes, writeAttributes, defineBlock, createRegistry, readDatabase, readCell, writeCell, newPropertyId, updateProperty, addProperty, newDatabase, reservedKeys, convertValue, optionNames, removeProperty, contactHref, assignUniqueIds, formatUniqueId, numberShare, parseFilter, filterJoin, writeFilter, resolveDay, parseSort, writeSort, queryRows, rowCell, parseCalc, writeCalc, calculate, calculationsFor, serializeLeaf as leaf, type Property } from '../../engine/fotionmark';
+import { parseDirective, parseAttributes, serializeAttributes, serializeContainer, serializeLeaf, directiveStart, parse, stringify, validate, readAttributes, writeAttributes, defineBlock, createRegistry, readDatabase, readCell, writeCell, newPropertyId, updateProperty, addProperty, newDatabase, reservedKeys, convertValue, optionNames, removeProperty, contactHref, assignUniqueIds, formatUniqueId, numberShare, fileLink, parseFilter, filterJoin, writeFilter, resolveDay, parseSort, writeSort, queryRows, rowCell, parseCalc, writeCalc, calculate, calculationsFor, serializeLeaf as leaf, type Property } from '../../engine/fotionmark';
 
 test('attributes accept bare, quoted and escaped values and round-trip', () => {
   const attributes = parseAttributes('{width=50% title="Deux mots" note=\'a "b"\' flag}');
@@ -285,4 +285,19 @@ test('a filter on today uses the local day, not the UTC one', () => {
   const due: Property = { id: 'due', name: 'Échéance', type: 'date', options: [] };
   const local = new Date().toLocaleDateString('sv-SE');
   assert.deepEqual(queryRows([{ title: 'ici', values: { due: local } }], [due], { filter: parseFilter('due = today') }).map(r => r.title), ['ici']);
+});
+
+test('a files property holds vault attachments or web addresses, never other schemes', () => {
+  const files: Property = { id: 'pj', name: 'Pièces jointes', type: 'files', options: [] };
+  assert.deepEqual(readCell(files, ['attachments/devis.pdf', 'https://exemple.fr/a.png']), ['attachments/devis.pdf', 'https://exemple.fr/a.png']);
+  assert.deepEqual(readCell(files, 'attachments/seul.png'), ['attachments/seul.png']);
+  assert.equal(readCell(files, ['javascript:alert(1)']), undefined);
+  assert.equal(readCell(files, ['../secret.txt']), undefined);
+  assert.deepEqual(writeCell(files, ['attachments/a.pdf', 'file:///etc/passwd', 'attachments/a.pdf']), ['attachments/a.pdf']);
+  assert.equal(writeCell(files, []), undefined);
+  assert.deepEqual(fileLink('attachments/Devis%20final.pdf'), { href: '/attachments/Devis%20final.pdf', name: 'Devis final.pdf' });
+  assert.equal(fileLink('https://exemple.fr/img/photo.png?w=2').name, 'photo.png');
+  assert.equal(fileLink('attachments/619ce1761759-contrat.txt').name, 'contrat.txt');
+  assert.equal(fileLink('https://exemple.fr/619ce1761759-x.png').name, '619ce1761759-x.png');
+  assert.equal(convertValue('x', 'files'), undefined);
 });

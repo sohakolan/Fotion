@@ -1,5 +1,6 @@
 import { createSignal, Show } from 'solid-js';
 import { X, Upload, Link } from 'lucide-solid';
+import { upload } from '../lib/upload';
 
 export type MediaKind = 'image' | 'video' | 'audio' | 'pdf' | 'file' | 'bookmark' | 'embed';
 export type MediaResult = Record<string, string>;
@@ -9,12 +10,7 @@ const accept: Partial<Record<MediaKind, string>> = { image: 'image/*', video: 'v
 const placeholders: Record<MediaKind, string> = { image: 'Collez le lien de l’image…', video: 'Collez un lien YouTube, Vimeo ou vidéo…', audio: 'Collez le lien du fichier audio…', pdf: 'Collez le lien du PDF…', file: 'Collez le lien du fichier…', bookmark: 'Collez un lien, par exemple https://notion.com', embed: 'Collez le lien à intégrer…' };
 
 /** Copies a file into the vault's attachments/ folder and returns its relative path. */
-export async function upload(file: File): Promise<{ path: string; name: string; size: number }> {
-  const response = await fetch('/api/attachments', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name) }, body: file });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error || 'Import impossible.');
-  return data;
-}
+export { upload };
 
 /** Notion's media popover: « Importer » copies the file into the vault, « Intégrer un lien » keeps the address. */
 /** Media block for a dropped or pasted file, from its type, like Notion. */
