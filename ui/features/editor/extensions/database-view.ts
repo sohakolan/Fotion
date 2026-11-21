@@ -186,6 +186,19 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           const rules = sorts();
           rules.forEach((rule, index) => {
             const line = el('div', 'database-rule');
+            // ⋮⋮ drags a sort above or below another: the first one decides first.
+            if (rules.length > 1 && editor.isEditable) {
+              const grip = el('span', 'database-rule-grip', '⋮⋮'); grip.setAttribute('aria-hidden', 'true');
+              line.draggable = true; line.dataset.sort = String(index); line.prepend(grip);
+              line.addEventListener('dragstart', event => event.dataTransfer?.setData('application/x-fotion-sort', String(index)));
+              line.addEventListener('dragover', event => { if (event.dataTransfer?.types.includes('application/x-fotion-sort')) event.preventDefault(); });
+              line.addEventListener('drop', event => {
+                event.preventDefault();
+                const from = Number(event.dataTransfer?.getData('application/x-fotion-sort'));
+                if (!Number.isInteger(from) || from === index) return;
+                const [moved] = rules.splice(from, 1); rules.splice(index, 0, moved); setSorts(rules); draw(box);
+              });
+            }
             const others = choices(database).filter(p => p.id === rule.property || !rules.some(r => r.property === p.id));
             line.append(
               select('Propriété du tri', others.map(p => [p.id, p.name] as const), rule.property, property => { rules[index] = { ...rule, property }; setSorts(rules); draw(box); }),

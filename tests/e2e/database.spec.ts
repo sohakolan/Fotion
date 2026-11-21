@@ -259,6 +259,18 @@ test('a view filters, sorts and searches its rows and writes them in the directi
   await page.keyboard.press('Escape');
   await expect(view.locator('.database-sort-chip')).toHaveText('↓ Nom');
 
+  // A second sort, then dragged above the first: the order of sorts is their priority.
+  await view.locator('.database-sort-chip').click();
+  await page.locator('.sort-menu').getByRole('button', { name: '+ Ajouter un tri' }).click();
+  await expect(page.locator('.sort-menu .database-rule')).toHaveCount(2);
+  await page.locator('.sort-menu [data-sort="1"]').dragTo(page.locator('.sort-menu [data-sort="0"]'));
+  await expect(page.locator('.sort-menu').getByRole('button', { name: 'Propriété du tri' }).first()).toHaveText(/Étiquettes/);
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  expect((await stored(page)).find(p => p.id === host.id)!.content).toContain('sort=tags:asc,title:desc');
+  await page.locator('.sort-menu').getByRole('button', { name: 'Supprimer le tri' }).first().click();
+  await page.keyboard.press('Escape');
+  await expect(view.locator('.database-sort-chip')).toHaveText('↓ Nom');
+
   await view.getByRole('button', { name: 'Filtrer' }).click();
   await page.locator('.filter-menu').getByRole('button', { name: 'Étiquettes' }).click();
   await page.locator('.filter-rule-menu').getByRole('button', { name: 'Valeur du filtre' }).click();
