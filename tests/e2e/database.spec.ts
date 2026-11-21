@@ -709,3 +709,14 @@ test('a files property links its files, imports one into the vault and removes o
   await expect(page.locator('.save-status')).toHaveText('Enregistré');
   expect((await stored(page)).find(p => p.title === 'Client')!.values!.pj).toEqual([href!.slice(1)]);
 });
+
+test('a gallery card can preview the first image of a files property', async ({ page }) => {
+  const database = await post(page, { title: 'Photos', database: { properties: [{ id: 'pj', name: 'Pièces jointes', type: 'files' }] } });
+  await post(page, { title: 'Plage', parent: database.id, values: { pj: ['attachments/abc-notes.pdf', 'https://exemple.fr/plage.png'] } });
+  await createDocument(page, `::database-view{src=${database.id} layout=gallery}`, 'Album');
+  const view = page.locator('.fm-database-view');
+  await view.getByRole('button', { name: 'Options de la vue' }).click();
+  // The files property is offered as a preview (a button, unlike its visibility checkbox).
+  await page.locator('.view-menu').getByRole('button', { name: 'Pièces jointes' }).click();
+  await expect(view.locator('.database-gallery-preview img')).toHaveAttribute('src', 'https://exemple.fr/plage.png');
+});

@@ -115,7 +115,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           }
           if (settings().layout === 'gallery') {
             box.append(el('div', 'popover-heading', 'Aperçu de la carte'));
-            for (const [id, text] of [['none', 'Aucun'], ['page-cover', 'Couverture de la page'], ['page-content', 'Contenu de la page']] as const) {
+            for (const [id, text] of [['none', 'Aucun'], ['page-cover', 'Couverture de la page'], ['page-content', 'Contenu de la page'], ...schemaOf(database).filter(p => p.type === 'files').map(p => [p.id, p.name] as const)]) {
               const button = el('button', 'kit-menu-item', text); button.type = 'button';
               if (settings().cover === id) button.append(el('span', 'database-menu-check', '✓'));
               button.addEventListener('click', () => { closePopover(); setAttributes({ cover: id }); });
@@ -547,7 +547,15 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           const values = itemValues(properties, row);
           // « Aperçu de la carte »: none, the page cover, the page content; unset, the cover when there is one, else the content.
           const choice = settings().cover as string | undefined;
-          if (kind === 'gallery' && choice !== 'none') {
+          const filesProperty = schemaOf(database).find(p => p.id === choice && p.type === 'files');
+          if (kind === 'gallery' && filesProperty) {
+            // A files property: its first image fills the preview, nothing else is shown.
+            const files = FotionMark.readCell(filesProperty, row.values?.[filesProperty.id]);
+            const image = Array.isArray(files) ? (files as string[]).find(FotionMark.isImageFile) : undefined;
+            const preview = el('div', 'database-gallery-preview');
+            if (image) { const img = el('img'); img.src = FotionMark.fileLink(image).href; img.alt = ''; img.referrerPolicy = 'no-referrer'; preview.append(img); }
+            item.append(preview);
+          } else if (kind === 'gallery' && choice !== 'none') {
             const cover = choice === 'page-content' ? '' : row.cover;
             const preview = el('div', `database-gallery-preview${cover ? ` cover-${cover}` : ''}`);
             if (cover === 'landscape') { const img = el('img'); img.src = '/landscape.svg'; img.alt = ''; preview.append(img); }

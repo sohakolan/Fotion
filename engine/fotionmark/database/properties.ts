@@ -116,6 +116,9 @@ export function fileLink(source: string) {
   return { href: vault ? `/${source}` : source, name: vault ? name.replace(/^[0-9a-f]{12}-/, '') : name };
 }
 
+/** Whether a file value is an image a card can show (by its extension). */
+export const isImageFile = (source: string) => /\.(png|jpe?g|gif|webp|avif|svg)$/i.test(source.split(/[?#]/)[0]);
+
 export const formatUniqueId = (property: Property, n: number) => property.prefix ? `${property.prefix}-${n}` : String(n);
 
 /**
