@@ -151,6 +151,7 @@ export default function App() {
   const results = createMemo(() => searchResults().map(result => result.page));
   const incoming = createMemo(() => pageIndex.backlinks(indexed(), activeId()));
   const [backlinksOpen, setBacklinksOpen] = createSignal(false);
+  const [crumbMenu, setCrumbMenu] = createSignal<{ x: number; y: number }>();
   const breadcrumbs = createMemo(() => {
     const result: Page[] = [];
     let parent = active()?.parent;
@@ -566,7 +567,7 @@ export default function App() {
       if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'z' && !field && !modal() && (e.shiftKey ? replaySettings(settingsFuture, settingsPast) : replaySettings(settingsPast, settingsFuture))) e.preventDefault();
       if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'l' && activeId()) { e.preventDefault(); void copyLink(); }
       if ((e.metaKey || e.ctrlKey) && e.key === '\\') { e.preventDefault(); setSidebar(!sidebar()); }
-      if (e.key === 'Escape') { setModal(null); setMenu(null); setPageContext(undefined); setDragPage(''); setPageDrop(undefined); }
+      if (e.key === 'Escape') { setModal(null); setMenu(null); setCrumbMenu(undefined); setPageContext(undefined); setDragPage(''); setPageDrop(undefined); }
     };
     const followUrl = () => { const id = pageFromUrl(); if (id && id !== activeId()) void navigate(id); };
     const unload = (e: BeforeUnloadEvent) => { if (dirty.size || running) { e.preventDefault(); e.returnValue = ''; } };
@@ -690,7 +691,17 @@ export default function App() {
       <header class="topbar">
         <Show when={!sidebar()}><button class="icon-button" aria-label="Ouvrir la barre latérale" onMouseEnter={() => setSidebarPeek(true)} onClick={() => { setSidebar(true); setSidebarPeek(false); }}><PanelLeft size={19}/></button></Show>
         <div class="history-buttons"><button class="icon-button" aria-label="Page précédente" disabled={historyIndex() <= 0} onClick={() => void back(-1)}><ArrowLeft size={16}/></button><button class="icon-button" aria-label="Page suivante" disabled={historyIndex() >= history().length - 1} onClick={() => void back(1)}><ArrowRight size={16}/></button></div>
-        <div class="breadcrumb"><Show when={!home()} fallback={<span class="breadcrumb-current"><House size={16}/><span class="truncate">Accueil</span></span>}><For each={breadcrumbs()}>{p => <><button onClick={() => void navigate(p.id)}>{p.icon || <FileText size={16}/>} <span>{p.title || 'Sans titre'}</span></button><span class="slash-divider">/</span></>}</For><span class="breadcrumb-current">{active()?.icon || <FileText size={16}/>}<span class="truncate">{active()?.title || 'Mon espace'}</span></span></Show></div>
+        <div class="breadcrumb"><Show when={!home()} fallback={<span class="breadcrumb-current"><House size={16}/><span class="truncate">Accueil</span></span>}>{(() => {
+          // Deep pages (Notion): the first ancestor, « … » holding the middle ones, the last one.
+          const crumb = (p: Page) => <><button onClick={() => void navigate(p.id)}>{p.icon || <FileText size={16}/>} <span>{p.title || 'Sans titre'}</span></button><span class="slash-divider">/</span></>;
+          const all = breadcrumbs(), folded = all.length > 3;
+          return <><For each={folded ? all.slice(0, 1) : all}>{crumb}</For>
+            <Show when={folded}><button aria-label="Pages parentes masquées" aria-haspopup="menu" aria-expanded={!!crumbMenu()} onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setCrumbMenu({ x: r.left, y: r.bottom + 4 }); }}>…</button><span class="slash-divider">/</span>
+              <Show when={crumbMenu()}>{at => <><div class="dismiss-layer" onClick={() => setCrumbMenu(undefined)}/><div class="popover breadcrumb-menu" role="menu" aria-label="Pages parentes" style={{ left: `${at().x}px`, top: `${at().y}px` }}>
+                <For each={all.slice(1, -1)}>{p => <button role="menuitem" onClick={() => { setCrumbMenu(undefined); void navigate(p.id); }}>{p.icon || <FileText size={16}/>}<span>{p.title || 'Sans titre'}</span></button>}</For>
+              </div></>}</Show>
+              {crumb(all[all.length - 1])}</Show></>;
+        })()}<span class="breadcrumb-current">{active()?.icon || <FileText size={16}/>}<span class="truncate">{active()?.title || 'Mon espace'}</span></span></Show></div>
         <span class="private-indicator"><LockKeyhole size={12}/>Privé</span>
         <Show when={locked()}><button class="locked-indicator" title="Déverrouiller la page" onClick={() => update({ locked: false })}><LockKeyhole size={13}/>Verrouillée</button></Show>
         <div class="topbar-actions"><button class="save-status" classList={{ 'save-error': status() === 'error' }} onClick={() => void flush()} title="Enregistrer · ⌘ S"><Show when={status() === 'saved'} fallback={<span class="status-dot"/>}><CheckCheck size={13}/></Show><span>{status() === 'saved' ? 'Enregistré' : status() === 'saving' ? 'Enregistrement…' : status() === 'error' ? 'Non enregistré' : 'Modifications…'}</span></button>

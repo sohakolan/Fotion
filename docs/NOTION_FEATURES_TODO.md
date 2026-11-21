@@ -27,7 +27,7 @@ Références : [S01](NOTION_REFERENCE.md#s01), [S02](NOTION_REFERENCE.md#s02), [
 - [ ] **FN-013** [PARTIEL] Copier le lien d’une page ; conserver le contexte de navigation.
 - [ ] **FN-014** Ouvrir plusieurs pages en onglets et ouvrir un lien dans un nouvel onglet.
 - [x] **FN-015** Ouvrir une page en panneau latéral, aperçu centré ou pleine page : une ligne de base s’ouvre en aperçu ; sa barre propose la pleine page et la bascule aperçu latéral ↔ centré (fond assombri qui ferme au clic), choix gardé par navigateur ([scénario navigateur](../tests/e2e/database.spec.ts)).
-- [ ] **FN-016** [PARTIEL] Naviguer dans les ancêtres via le fil d’Ariane.
+- [x] **FN-016** Naviguer dans les ancêtres via le fil d’Ariane : chaque ancêtre s’ouvre d’un clic ; au-delà de trois, le fil se replie comme dans Notion — premier ancêtre, « … » (menu des ancêtres masqués, fermé par Échap), dernier ancêtre ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [x] **FN-017** Revenir à la page précédente ou suivante en conservant position et sélection : Précédent / Suivant rouvrent la page à sa position de lecture et remettent le curseur là où il avait été laissé, prêt pour la saisie, sans faire défiler ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [ ] **FN-018** [PARTIEL] Afficher les pages récemment visitées et retrouver une page fermée : l’accueil liste les 12 dernières pages ouvertes ; la recherche vide les montre d’abord (« Visitées récemment »), puis les autres pages par date de modification ([scénario navigateur](../tests/e2e/editor.spec.ts)). Reste : rouvrir un onglet fermé (attend les onglets, FN-014).
 - [x] **FN-019** Verrouiller et déverrouiller une page contre les modifications accidentelles.

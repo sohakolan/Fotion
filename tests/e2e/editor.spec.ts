@@ -2128,3 +2128,22 @@ test('back to a page puts the caret where it was left, ready to type', async ({ 
   await expect(page.locator('.prose p')).toHaveText('AlphaX bêta gamma');
   expect(other.id).toBeTruthy();
 });
+
+test('a deep page folds its breadcrumb: first ancestor, « … » with the middle ones, last ancestor', async ({ page }) => {
+  const tag = Date.now().toString(36);
+  let parent: string | null = null;
+  for (const level of ['Niveau 1', 'Niveau 2', 'Niveau 3', 'Niveau 4']) {
+    parent = ((await (await page.request.post('/api/pages', { data: { title: `${level} ${tag}`, icon: '', parent, favorite: false, cover: '', content: '', trashed: false } })).json()) as { id: string }).id;
+  }
+  const deep = (await (await page.request.post('/api/pages', { data: { title: `Profonde ${tag}`, icon: '', parent, favorite: false, cover: '', content: 'Texte', trashed: false } })).json()) as { id: string };
+  await page.addInitScript(id => localStorage.setItem('fotion-active', id), deep.id);
+  await page.goto('/');
+  const crumbs = page.locator('.breadcrumb');
+  await expect(crumbs.locator('button')).toHaveText([new RegExp(`Niveau 1 ${tag}`), '…', new RegExp(`Niveau 4 ${tag}`)]);
+  await crumbs.getByRole('button', { name: 'Pages parentes masquées' }).click();
+  const menu = page.getByRole('menu', { name: 'Pages parentes' });
+  await expect(menu.getByRole('menuitem')).toHaveText([new RegExp(`Niveau 2 ${tag}`), new RegExp(`Niveau 3 ${tag}`)]);
+  await menu.getByRole('menuitem', { name: new RegExp(`Niveau 2 ${tag}`) }).click();
+  await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue(`Niveau 2 ${tag}`);
+  await expect(crumbs.locator('button')).toHaveText([new RegExp(`Niveau 1 ${tag}`)]);
+});
