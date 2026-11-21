@@ -327,6 +327,21 @@ export default function App() {
     setPages(list => [...list, page]);
     return page;
   }
+  /**
+   * A row page of a Notion database export: its text goes into the row of the same title (made from the CSV),
+   * without the repeated `# Titre` and the `Colonne: valeur` lines Notion writes for the columns. False if no row matches.
+   */
+  async function mergeRowPage(database: Page, file: File) {
+    const title = file.name.replace(/\.(md|markdown)$/i, ''), row = pages().find(p => p.parent === database.id && p.title === title && !p.content);
+    if (!row) return false;
+    const columns = new Set(FotionMark.readDatabase(database.database)?.properties.map(p => p.name) ?? []);
+    const lines = (await file.text()).split('\n');
+    if (lines[0] === `# ${title}`) lines.shift();
+    while (lines.length && !lines[0].trim()) lines.shift();
+    while (lines.length && columns.has(lines[0].split(':')[0].trim()) && lines[0].includes(':')) lines.shift();
+    update({ content: lines.join('\n').trim() }, row.id);
+    return true;
+  }
   /** « Importer » takes several files at once; a file that fails does not stop the others. */
   async function importFile(event: Event) {
     const input = event.target as HTMLInputElement;
@@ -349,8 +364,15 @@ export default function App() {
     if (!files.length) return;
     // Paths inside the chosen folder (or bare names for loose files): pages, and the attachments they point to.
     const imported = new Map<string, Page>(), assets = new Map<string, string>(), failures: string[] = [];
+    // Notion also writes `X_all.csv` beside `X.csv` (the same rows): one copy is enough.
+    for (let i = files.length - 1; i >= 0; i--) if (/_all\.csv$/i.test(files[i].path) && files.some(other => other.path === files[i].path.replace(/_all\.csv$/i, '.csv'))) files.splice(i, 1);
+    // CSV first: a Notion database comes as `X.csv` plus a folder `X/` holding one page per row, merged below.
+    files.sort((x, y) => Number(!/\.csv$/i.test(x.file.name)) - Number(!/\.csv$/i.test(y.file.name)));
     for (const { file, path } of files) {
       try {
+        const dir = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
+        const database = /\.(md|markdown)$/i.test(file.name) && imported.get(`${dir}.csv`);
+        if (database && await mergeRowPage(database, file)) continue;
         if (/\.(md|markdown|csv)$/i.test(file.name)) imported.set(path, await importOne(file));
         else assets.set(path, (await upload(file)).path);
       } catch (e) { failures.push(`${file.name} : ${(e as Error).message}`); }

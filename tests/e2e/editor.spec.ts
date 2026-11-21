@@ -1486,8 +1486,9 @@ test('a folder imports with its sub-folders, attachments and relative links', as
   expect(day.content).toContain(`[la suite](./${encodeURIComponent(next.id)})`);
   // Folders became pages: Carnet ▸ Notes ▸ the two notes.
   const all = pages as unknown as { id: string; title: string; parent: string | null }[];
-  const carnet = all.find(p => p.title === 'Carnet')!, notes = all.find(p => p.title === 'Notes')!;
-  expect(notes.parent).toBe(carnet.id);
+  // Found through the hierarchy: other scenarios of the run also make pages titled « Notes ».
+  const carnet = all.find(p => p.title === 'Carnet')!, notes = all.find(p => p.title === 'Notes' && p.parent === carnet.id)!;
+  expect(notes).toBeTruthy();
   expect(all.filter(p => p.parent === notes.id).map(p => p.title).sort()).toEqual(['Jour du dossier', 'Suite du dossier']);
 });
 
@@ -1509,6 +1510,10 @@ test('a Notion export ZIP imports with its hierarchy, without Notion ids or repe
   const archive = zip([
     [`Export Notion/Projets Notion ${a}.md`, `# Projets Notion\n\nVoir [Tâche](Projets%20Notion%20${a}/T%C3%A2che%20import%C3%A9e%20${b}.md).`],
     [`Export Notion/Projets Notion ${a}/Tâche importée ${b}.md`, '# Tâche importée\n\nÀ faire.'],
+    // A Notion database: the rows' values as CSV, each row's page in the folder of the same name.
+    [`Export Notion/Suivi Notion ${b}.csv`, 'Name,Statut\nRelire,Fait\n'],
+    [`Export Notion/Suivi Notion ${b}_all.csv`, 'Name,Statut\nRelire,Fait\n'],
+    [`Export Notion/Suivi Notion ${b}/Relire ${a}.md`, '# Relire\n\nStatut: Fait\n\nNotes de relecture.'],
   ]);
   await createDocument(page, 'Départ', 'Avant import Notion');
   await page.locator('input[type=file][accept*=".zip"]').setInputFiles({ name: 'Export.zip', mimeType: 'application/zip', buffer: archive });
@@ -1520,4 +1525,9 @@ test('a Notion export ZIP imports with its hierarchy, without Notion ids or repe
   expect(task.parent).toBe(projects.id);
   expect(projects.content.trim()).toBe(`Voir [Tâche](./${encodeURIComponent(task.id)}).`);
   expect(task.content.trim()).toBe('À faire.');
+  const tracking = pages.filter(p => p.title === 'Suivi Notion');
+  expect(tracking).toHaveLength(1);
+  const rows = pages.filter(p => p.parent === tracking[0].id);
+  expect(rows.map(p => p.title)).toEqual(['Relire']);
+  expect(rows[0].content.trim()).toBe('Notes de relecture.');
 });
