@@ -1375,6 +1375,13 @@ test('Escape on the block menu gives the caret back to the text', async ({ page 
   await expect(page.getByRole('textbox', { name: 'Contenu de la page' })).toBeFocused();
   await page.keyboard.type(' !');
   await expect(page.locator('.prose p').first()).toHaveText('Bonjour !');
+  // The slash menu too: Escape closes it, the text typed next lands in the paragraph.
+  await page.keyboard.type(' /ti');
+  await expect(page.locator('.slash-menu')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.slash-menu')).toHaveCount(0);
+  await page.keyboard.type('ret');
+  await expect(page.locator('.prose p').first()).toHaveText('Bonjour ! /tiret');
   await expect(page.locator('.save-status')).toHaveText('Enregistré');
   expect(created.id).toBeTruthy();
 });
