@@ -205,7 +205,7 @@ Formes courantes (Obsidian, GitHub) passées par l’éditeur puis réécrites ;
 - [x] `<details open>` : réécrit en texte échappé → corrigé, attributs conservés.
 - [x] Notes de bas de page `[^1]` + `[^1]: texte` : la définition était lue comme un lien — **perte** → corrigé : appel en exposant et définitions (consécutives, lignes de suite indentées) conservés tels quels, non modifiables pour l’instant (`engine/document/obsidian-marks.ts`).
 - [x] Liens wiki `[[Page]]` : réécrits échappés — cassait les liens Obsidian → corrigé : affichés par leur texte (alias après `|`), réécrits tels quels ; pas encore cliquables ni comptés dans les rétroliens.
-- [ ] Encadrés Obsidian autres que `[!NOTE]` (`[!WARNING]`, `[!TIP]`…) : marqueur échappé.
+- [x] Encadrés Obsidian autres que `[!NOTE]` (`[!WARNING]`, `[!TIP]`…) : marqueur échappé ; et le **titre** d’un encadré (`> [!NOTE] Titre`) était **perdu** → corrigé : type, signe de repli (`+`/`-`) et titre conservés (titre affiché en tête, non modifiable pour l’instant) ; une ligne vide d’encadré s’écrit `>` sans espace finale.
 - [ ] `H~2~O` (indice) devient `H~~2~~O` (barré) — sens changé.
 - [ ] `&nbsp;` devient `&amp;nbsp;`.
 - [ ] Normalisations de style, sans perte (relevant de FM-025, réécriture minimale) : `*`/`+` → `-`, `1)` → `1.`, titres soulignés → `#`, `***`/`___` → `---`, `__gras__` → `**gras**`, `_it_` → `*it*`, `<url>` → `[url](url)`, `~~~` → ```` ``` ````, code indenté → bloc clôturé, alignement des tableaux, listes « lâches » resserrées, `1. 1.` renumérotées, `a\` → `a  `.

@@ -300,3 +300,17 @@ test('footnotes and wiki links are kept exactly as written', () => {
     assert.equal(editor.getMarkdown().trim(), input, input);
   }
 });
+
+test('Obsidian callouts keep their type, fold sign and title', () => {
+  for (const input of ['> [!NOTE]\n> Corps', '> [!WARNING] Attention\n> Corps', '> [!tip]- Astuce repliée\n> Ligne 1\n>\n> Ligne 2', '> [!INFO]+ Titre <!-- fotion:callout %7B%22icon%22%3A%22%F0%9F%93%8C%22%2C%22color%22%3A%22red%22%2C%22background%22%3A%22default%22%7D -->\n> Corps']) {
+    const editor = new Editor({ extensions: editorExtensions(), content: input, contentType: 'markdown' });
+    assert.equal(editor.getJSON().content?.[0].type, 'callout', input);
+    assert.equal(editor.getMarkdown().trim(), input, input);
+  }
+});
+
+test('a titled callout copied as HTML keeps its title out of its body', () => {
+  const editor = new Editor({ extensions: editorExtensions(), content: '> [!WARNING] Attention\n> Corps', contentType: 'markdown' });
+  const copy = new Editor({ extensions: editorExtensions(), content: editor.getHTML() });
+  assert.equal(copy.getMarkdown().trim(), '> [!WARNING] Attention\n> Corps');
+});

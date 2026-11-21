@@ -2394,3 +2394,4 @@ textarea.database-wrap { display: block; resize: none; height: auto; min-height:
 .prose .fotion-footnote-ref { font-size: .75em; color: var(--blue); padding: 0 1px; }
 .prose .fotion-wiki-link { color: var(--text); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 2px; }
 .prose .fotion-footnote { margin: 2px 0; font-size: 13px; color: var(--muted); white-space: pre-wrap; }
+.prose .callout-title { font-weight: 600; margin-bottom: 2px; }
