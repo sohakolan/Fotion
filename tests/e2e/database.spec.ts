@@ -1162,6 +1162,9 @@ test('a row opens in side or centre peek, the choice is remembered, the backdrop
   await expect(peek).toHaveClass(/peek-center/);
   await expect(peek.getByLabel('Titre de la page', { exact: true })).toHaveValue('Ligne aperçue');
   await page.screenshot({ path: test.info().outputPath('center-peek.png') });
+  // The properties line up with the title, not centred in a narrower column.
+  const titleBox = (await peek.getByLabel('Titre de la page', { exact: true }).boundingBox())!, propertiesBox = (await peek.locator('.page-properties').boundingBox())!;
+  expect(Math.abs(propertiesBox.x - titleBox.x)).toBeLessThan(4);
   await page.locator('.peek-backdrop').click({ position: { x: 5, y: 5 } });
   await expect(peek).toHaveCount(0);
   await page.reload();

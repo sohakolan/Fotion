@@ -2165,6 +2165,8 @@ h3) {
 /* Properties under the title of a database row */
 .page-properties:empty { display: none; }
 .page-properties { max-width: 720px; margin: 4px auto 12px; padding: 0 0 12px; border-bottom: 1px solid var(--line); font-size: var(--text-ui); }
+/* Where the text spans the whole width (peek, full-width page), the properties line up with the title. */
+.peek .page-properties, .document.full-width .page-properties { max-width: none; margin-inline: 0; }
 .page-property { display: flex; align-items: flex-start; min-height: 34px; }
 .page-property-name { flex: 0 0 160px; display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 6px; color: var(--muted); border-radius: var(--radius); text-align: left; overflow: hidden; }
 .page-property-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
