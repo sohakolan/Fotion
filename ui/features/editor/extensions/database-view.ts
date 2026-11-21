@@ -63,7 +63,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
       const setAttributes = (patch: Record<string, string | undefined>) => {
         const pos = getPos(); if (typeof pos !== 'number' || !editor.isEditable) return;
         const next = { ...attributes(), ...patch };
-        for (const [key, value] of Object.entries(next)) if (!value || (key === 'layout' && value === 'table')) delete next[key];
+        for (const [key, value] of Object.entries(next)) if (!value || (key === 'layout' && value === 'table') || (key === 'cardSize' && value === 'medium')) delete next[key];
         editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...current.attrs, attributes: next }));
       };
 
@@ -85,6 +85,15 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
             button.setAttribute('aria-label', property.name);
             button.addEventListener('click', () => { toggleProperty(database, property.id); viewMenu(anchor, host.pages().find(p => p.id === database.id) ?? database); });
             box.append(button);
+          }
+          if (settings().layout === 'gallery') {
+            box.append(el('div', 'popover-heading', 'Taille des cartes'));
+            for (const [size, label] of [['small', 'Petite'], ['medium', 'Moyenne'], ['large', 'Grande']] as const) {
+              const button = el('button', 'kit-menu-item', label); button.type = 'button';
+              if (settings().cardSize === size) button.append(el('span', 'database-menu-check', '✓'));
+              button.addEventListener('click', () => { closePopover(); setAttributes({ cardSize: size }); });
+              box.append(button);
+            }
           }
           if (settings().layout === 'calendar') {
             box.append(el('div', 'popover-heading', 'Afficher le calendrier par'));
@@ -397,6 +406,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
       /** Notion's list and gallery: each page with its title (opens the peek) and its non-empty visible properties. */
       function pages(database: Page, properties: Property[], rows: Page[], kind: 'list' | 'gallery') {
         const wrap = el('div', `database-${kind}`);
+        if (kind === 'gallery') wrap.dataset.size = settings().cardSize as string;
         for (const row of rows) {
           const item = el('div', `database-${kind}-item`); item.dataset.row = row.id; withRowMenu(item, database, row);
           const title = el('button', 'database-card-title', row.title || 'Sans titre'); title.type = 'button';

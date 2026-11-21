@@ -2191,10 +2191,12 @@ h3) {
 .database-list-item { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 4px; border-bottom: 1px solid var(--line); border-radius: 0; }
 .database-list-item:hover { background: var(--hover); }
 .database-list-item .database-card-title { flex: 1; min-width: 0; }
-.database-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; padding: 12px 0; }
+.database-gallery { --card-width: 220px; --card-preview: 120px; display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--card-width), 1fr)); gap: 16px; padding: 12px 0; }
 .database-gallery-item { display: flex; flex-direction: column; overflow: hidden; border-radius: var(--radius-lg); box-shadow: var(--shadow-card, 0 0 0 1px var(--line), 0 2px 4px rgba(15, 15, 15, .04)); background: var(--panel); }
 .database-gallery-item:hover { background: var(--hover); }
-.database-gallery-preview { height: 120px; background: var(--sidebar); border-bottom: 1px solid var(--line); }
+.database-gallery[data-size="small"] { --card-width: 160px; --card-preview: 80px; }
+.database-gallery[data-size="large"] { --card-width: 320px; --card-preview: 200px; }
+.database-gallery-preview { height: var(--card-preview); background: var(--sidebar); border-bottom: 1px solid var(--line); }
 .database-gallery-item .database-card-title { padding: 8px 10px 4px; }
 .database-gallery-item .database-item-values { padding: 0 10px 10px; }
 .database-item-values { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }

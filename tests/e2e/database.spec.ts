@@ -190,6 +190,14 @@ test('a board groups cards by status and dragging a card changes its value', asy
     await expect(view.locator(item).locator('.database-status')).toHaveText('En cours');
   }
   await page.screenshot({ path: test.info().outputPath('database-gallery.png') });
+  // Card size of the gallery: written only when it is not the default (medium).
+  await view.getByRole('button', { name: 'Options de la vue' }).click();
+  await page.locator('.view-menu').getByRole('button', { name: 'Grande' }).click();
+  await expect(view.locator('.database-gallery')).toHaveAttribute('data-size', 'large');
+  await expect(view.locator('.database-gallery-preview')).toHaveCSS('height', '200px');
+  await view.getByRole('button', { name: 'Options de la vue' }).click();
+  await page.locator('.view-menu').getByRole('button', { name: 'Moyenne' }).click();
+  await expect(view.locator('.database-gallery-preview')).toHaveCSS('height', '120px');
   await view.getByRole('button', { name: 'Options de la vue' }).click();
   await page.locator('.view-menu').getByRole('button', { name: 'Tableau' }).click();
   await expect(view.locator('.database-table')).toBeVisible();

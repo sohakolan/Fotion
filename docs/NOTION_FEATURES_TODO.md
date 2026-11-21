@@ -278,7 +278,7 @@ Format FotionMark : [directive `::database-view`](FOTIONMARK_TODO.md#vues), FM-0
 - [ ] **FN-204** Vue tableau : visibilité des propriétés et retour à la ligne.
 - [ ] **FN-205** Vue liste : propriétés affichées, icônes et densité.
 - [ ] **FN-206** [PARTIEL] Vue Kanban : groupes, sous-groupes, colonnes vides et déplacement des cartes.
-- [ ] **FN-207** Vue galerie : aperçu, taille des cartes, cadrage et propriétés.
+- [ ] **FN-207** [PARTIEL] Vue galerie : aperçu, taille des cartes, cadrage et propriétés.
 - [ ] **FN-208** [PARTIEL] Vue calendrier : mois/semaine selon référence, création et déplacement d’événements.
 - [ ] **FN-209** Vue chronologie : plages, échelles, regroupement et déplacement de dates.
 - [ ] **FN-210** Vue graphique : barres, lignes, anneaux et variantes documentées.
@@ -732,3 +732,5 @@ Format des nombres (21 novembre 2026) : menu de propriété → « Format du nom
 Réordonner les colonnes (21 novembre 2026) : glisser l’en-tête d’une colonne du tableau sur une autre la place à cet endroit, dans cette vue seulement (ordre écrit dans `properties` de la directive, absent quand c’est l’ordre du schéma). Désactivé sur une page verrouillée. Le menu d’en-tête propose aussi « Masquer dans la vue » (la colonne revient par Options de la vue → Propriétés). Reste le réordonnancement dans le menu « Propriétés » (FN-172 partiel). Preuve : [scénario navigateur](../tests/e2e/database.spec.ts).
 
 Groupes vides du Kanban (21 novembre 2026) : Options de la vue → « Masquer les groupes vides » (case cochable) ne garde que les colonnes qui ont des cartes ; écrit `hideEmpty=true` dans la directive. Reste le repli d’un groupe (FN-220 partiel). Preuve : [scénario navigateur](../tests/e2e/database.spec.ts).
+
+Taille des cartes de la galerie (21 novembre 2026) : Options de la vue → « Taille des cartes » Petite, Moyenne (défaut, non écrite) ou Grande ; écrit `cardSize` dans la directive. Restent l’aperçu du contenu ou de la couverture et le cadrage (FN-207 partiel). Preuve : [scénario navigateur](../tests/e2e/database.spec.ts).
