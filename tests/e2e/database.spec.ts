@@ -1189,3 +1189,25 @@ test('searching a view filters that view only, not another view of the same data
   await page.waitForTimeout(300);
   expect((await stored(page)).find(p => p.title === 'Deux vues')!.content).toBe(`::database-view{src=${database.id}}\n\n::database-view{src=${database.id}}`);
 });
+
+test('a list view hides or shows page icons, written only when hidden', async ({ page }) => {
+  const database = await post(page, { title: 'Lectures', database: { properties: [] } });
+  await post(page, { title: 'Roman', icon: '📕', parent: database.id });
+  await createDocument(page, `::database-view{src=${database.id} layout=list}`, 'Liste des lectures');
+  const view = page.locator('.fm-database-view');
+  await expect(view.locator('.database-list-item .database-card-icon')).toHaveText(['📕']);
+  const toggle = async () => {
+    await view.getByRole('button', { name: 'Options de la vue' }).click();
+    await page.locator('.view-menu').getByRole('menuitemcheckbox', { name: 'Afficher l’icône de la page' }).click();
+  };
+  await toggle();
+  await expect(view.locator('.database-list-item .database-card-icon')).toHaveCount(0);
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  expect((await stored(page)).find(p => p.title === 'Liste des lectures')!.content).toBe(`::database-view{src=${database.id} layout=list icons=false}`);
+  await page.reload();
+  await expect(view.locator('.database-list-item .database-card-icon')).toHaveCount(0);
+  await toggle();
+  await expect(view.locator('.database-list-item .database-card-icon')).toHaveText(['📕']);
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  expect((await stored(page)).find(p => p.title === 'Liste des lectures')!.content).toBe(`::database-view{src=${database.id} layout=list}`);
+});

@@ -157,6 +157,14 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
             wrap.addEventListener('click', () => { closePopover(); setAttributes({ wrap: on ? undefined : 'true' }); });
             box.append(el('div', 'popover-divider'), wrap);
           }
+          // Notion's « Afficher l’icône de la page » on cards and list items; written only when turned off.
+          if (['board', 'list', 'gallery', 'calendar', 'feed'].includes(settings().layout as string)) {
+            const icons = el('button', 'kit-menu-item'); icons.type = 'button'; icons.setAttribute('role', 'menuitemcheckbox');
+            const on = settings().icons !== false; icons.setAttribute('aria-checked', String(on));
+            icons.append('Afficher l’icône de la page', el('span', 'database-menu-check', on ? '✓' : ''));
+            icons.addEventListener('click', () => { closePopover(); setAttributes({ icons: on ? 'false' : undefined }); });
+            box.append(el('div', 'popover-divider'), icons);
+          }
           if (['table', 'list', 'gallery', 'feed'].includes(settings().layout as string)) {
             box.append(el('div', 'popover-heading', 'Limite de chargement'));
             for (const n of ['10', '25', '50', '100']) {
@@ -706,7 +714,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           for (const row of cards) {
             const card = el('div', 'database-card'); card.draggable = editor.isEditable; card.dataset.row = row.id; withRowMenu(card, database, row);
             const title = el('button', 'database-card-title', row.title || 'Sans titre'); title.type = 'button';
-            if (row.icon) title.prepend(el('span', 'database-card-icon', row.icon));
+            if (row.icon && settings().icons !== false) title.prepend(el('span', 'database-card-icon', row.icon));
             title.addEventListener('click', () => host.open(row.id));
             const values = itemValues(properties.filter(p => p.id !== group.id), row);
             card.append(title); if (values.childElementCount) card.append(values);
@@ -776,7 +784,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
             reorderable(item, database, row);
           }
           const title = el('button', 'database-card-title', row.title || 'Sans titre'); title.type = 'button';
-          title.prepend(el('span', 'database-card-icon', row.icon || '📄'));
+          if (settings().icons !== false) title.prepend(el('span', 'database-card-icon', row.icon || '📄'));
           title.addEventListener('click', () => host.open(row.id));
           const values = itemValues(properties, row);
           // « Aperçu de la carte »: none, the page cover, the page content; unset, the cover when there is one, else the content.
@@ -878,7 +886,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
             reorderable(post, database, row);
           }
           const title = el('button', 'database-card-title database-feed-title', row.title || 'Sans titre'); title.type = 'button';
-          title.prepend(el('span', 'database-card-icon', row.icon || '📄'));
+          if (settings().icons !== false) title.prepend(el('span', 'database-card-icon', row.icon || '📄'));
           title.addEventListener('click', () => host.open(row.id));
           const values = itemValues(properties, row), text = previewText(row.content ?? '', 12);
           post.append(title); if (values.childElementCount) post.append(values);
@@ -997,7 +1005,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           for (const { row, time } of entries) {
             const card = el('div', 'database-card database-calendar-card'); card.draggable = editor.isEditable; card.dataset.row = row.id; withRowMenu(card, database, row);
             const title = el('button', 'database-card-title', row.title || 'Sans titre'); title.type = 'button';
-            if (row.icon) title.prepend(el('span', 'database-card-icon', row.icon));
+            if (row.icon && settings().icons !== false) title.prepend(el('span', 'database-card-icon', row.icon));
             if (time) title.prepend(el('span', 'database-calendar-time', time));
             title.addEventListener('click', () => host.open(row.id));
             card.addEventListener('dragstart', event => { event.dataTransfer?.setData('application/x-fotion-row', row.id); card.classList.add('dragging'); });

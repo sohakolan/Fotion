@@ -276,7 +276,7 @@ Format FotionMark : [directive `::database-view`](FOTIONMARK_TODO.md#vues), FM-0
 - [ ] **FN-202** Créer, nommer, dupliquer, réordonner et supprimer une vue.
 - [ ] **FN-203** [PARTIEL] Vue tableau : colonnes redimensionnables, cellules éditables, pied de calcul.
 - [ ] **FN-204** [PARTIEL] Vue tableau : visibilité des propriétés et retour à la ligne.
-- [ ] **FN-205** Vue liste : propriétés affichées, icônes et densité.
+- [ ] **FN-205** [PARTIEL] Vue liste : propriétés affichées, icônes et densité : propriétés affichées choisies dans « Options de la vue » ; « Afficher l’icône de la page » (aussi Kanban, galerie, calendrier, flux) écrit `icons=false` quand décoché ([scénario navigateur](../tests/e2e/database.spec.ts)). Reste la densité.
 - [ ] **FN-206** [PARTIEL] Vue Kanban : groupes, sous-groupes, colonnes vides et déplacement des cartes.
 - [ ] **FN-207** [PARTIEL] Vue galerie : aperçu, taille des cartes, cadrage et propriétés.
 - [ ] **FN-208** [PARTIEL] Vue calendrier : mois/semaine selon référence, création et déplacement d’événements.
