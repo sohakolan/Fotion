@@ -41,7 +41,9 @@ const encodePath = (path: string) => path.split('/').map(part => encodeURICompon
  * paths; other links stay as they are. Trashed pages are left out. Returns the files and the attachments to add.
  * With several roots (every top-level page), the whole workspace is exported the same way.
  */
-export function exportTree(pages: readonly Pick<Page, 'id' | 'title' | 'icon' | 'parent' | 'content' | 'trashed'>[], rootIds: string | readonly string[]) {
+export function exportTree(pages: readonly Pick<Page, 'id' | 'title' | 'icon' | 'parent' | 'content' | 'trashed' | 'order'>[], rootIds: string | readonly string[]) {
+  // A fixed order (sidebar order, then id) makes two exports of the same vault the same archive, byte for byte.
+  const sorted = (list: readonly (typeof pages)[number][]) => [...list].sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
   // Several roots (a whole workspace) share the top folder, with distinct names and links between them.
   const roots = (typeof rootIds === 'string' ? [rootIds] : rootIds).flatMap(id => pages.filter(page => page.id === id));
   if (!roots.length) return { files: [], attachments: [] as string[] };
@@ -51,7 +53,7 @@ export function exportTree(pages: readonly Pick<Page, 'id' | 'title' | 'icon' | 
     const taken = new Set([...paths.values()].filter(path => path.startsWith(folder)).map(path => path.slice(folder.length)));
     let name = fileName(page.title); for (let n = 2; taken.has(`${name}.md`); n++) name = `${fileName(page.title)} ${n}`;
     paths.set(page.id, `${folder}${name}.md`); order.push(page.id);
-    for (const child of pages.filter(other => other.parent === page.id && !other.trashed)) place(child, `${folder}${name}/`);
+    for (const child of sorted(pages.filter(other => other.parent === page.id && !other.trashed))) place(child, `${folder}${name}/`);
   };
   for (const each of roots) place(each, '');
   const attachments = new Set<string>();
@@ -69,5 +71,5 @@ export function exportTree(pages: readonly Pick<Page, 'id' | 'title' | 'icon' | 
     });
     return { path, text: `---\ntitle: ${JSON.stringify(page.title)}\nicon: ${JSON.stringify(page.icon)}\n---\n\n${content}` };
   });
-  return { files, attachments: [...attachments] };
+  return { files, attachments: [...attachments].sort() };
 }

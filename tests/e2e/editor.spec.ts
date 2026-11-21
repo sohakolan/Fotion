@@ -1580,4 +1580,8 @@ test('the whole workspace exports from the settings as one ZIP', async ({ page }
   expect(paths).toContain('Mon espace.md');
   expect(paths).toContain('Premiers pas.md');
   expect(paths.some(path => path.includes('Jetée de l’espace'))).toBe(false);
+  // Exported again without changes: the very same archive.
+  await page.getByRole('button', { name: 'Paramètres', exact: true }).click();
+  const [again] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Exporter (.zip)' }).click()]);
+  expect((await (await import('node:fs/promises')).readFile((await again.path())!)).equals(bytes)).toBe(true);
 });
