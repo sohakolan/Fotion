@@ -16,7 +16,7 @@ FotionMark est la surcouche Markdown de Fotion : **chaque fonctionnalité de Not
 - [x] **FM-004** Aucun effet à l’intérieur d’un bloc de code ``` ou ~~~.
 - [x] **FM-005** Libellé conservé pour tous les blocs ; refus de `]` et des sauts de ligne dans un libellé.
 - [ ] **FM-006** Directives indentées dans une liste ou une citation : décider si elles sont permises, puis tester les deux réponses (lecture et conservation).
-- [ ] **FM-007** Fins de ligne `\r\n`, BOM, tabulations et espaces en fin de ligne : lecture tolérante, écriture canonique sans modifier le reste du fichier.
+- [x] **FM-007** Fins de ligne `\r\n`, BOM, tabulations et espaces en fin de ligne : lecture tolérante (marque BOM retirée, `\r\n` lus comme `\n` ; avant, l’en-tête d’un fichier écrit sous Windows n’était pas reconnu et un second en-tête était ajouté à l’enregistrement), tabulations et espaces de fin gardés ; écriture canonique en `\n` au prochain enregistrement seulement ([test du coffre](../tests/unit/vault.test.ts)).
 - [ ] **FM-008** Directive non fermée en fin de fichier : conservée telle quelle, signalée par un diagnostic, jamais refermée en silence.
 - [ ] **FM-009** Jeu de fichiers adverses (imbrication profonde, 10 000 attributs, lignes de 1 Mo) lu en temps linéaire ; budget mesuré dans [PERFORMANCE.md](PERFORMANCE.md).
 

@@ -11,11 +11,16 @@ export class VaultError extends Error {
 }
 const digest = (text: string) => createHash('sha256').update(text).digest('hex');
 
-export function decode(raw: string) {
-  const match = raw.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+/**
+ * A page file as front matter and text. Read leniently (FM-007): a byte order mark and Windows line endings, as
+ * other editors write them, are accepted; the text is given back with \n line endings, written so at the next save.
+ */
+export function decode(source: string) {
+  const raw = source.replace(/^\ufeff/, '').replace(/\r\n?/g, '\n');
+  const match = raw.match(/^---\n([\s\S]*?)\n---(?:\n|$)/);
   const meta = match ? parse(match[1]) : {};
   if (meta !== null && (typeof meta !== 'object' || Array.isArray(meta))) throw new VaultError(422, 'Les propriétés Markdown doivent être un objet YAML.');
-  return { meta: meta || {}, content: match ? raw.slice(match[0].length).replace(/^\r?\n/, '') : raw };
+  return { meta: meta || {}, content: match ? raw.slice(match[0].length).replace(/^\n/, '') : raw };
 }
 
 const reserved = new Set<string>(FotionMark.reservedKeys);

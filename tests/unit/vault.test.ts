@@ -288,3 +288,18 @@ test('a vault folder that cannot be written, or that is gone, is explained, not 
   response = await fetch(`http://127.0.0.1:${port}/api/pages/${encodeURIComponent(page.id)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...page, content: 'x' }) });
   assert.match((await response.json()).error, /introuvable/);
 });
+
+test('a page written by a Windows editor (BOM, CRLF, tabs) keeps its front matter and is saved back canonically', t => {
+  const vault = fixture(t);
+  writeFileSync(join(vault.root, 'win.md'), '﻿---\r\ntitle: "Windows"\r\nicon: "🪟"\r\n---\r\n\r\n# Titre\r\n\r\nLigne\tavec tab  \r\n- un\r\n- deux\r\n');
+  const page = vault.read('win.md');
+  assert.equal(page.title, 'Windows');
+  assert.equal(page.icon, '🪟');
+  assert.equal(page.content, '# Titre\n\nLigne\tavec tab  \n- un\n- deux\n');
+  vault.write('win.md', { ...page, content: `${page.content}\nAjout` }, page.version);
+  const written = readFileSync(join(vault.root, 'win.md'), 'utf8');
+  assert.equal(written.match(/^---$/gm)?.length, 2, 'a single front matter');
+  assert.doesNotMatch(written, /\r|﻿/);
+  assert.match(written, /title: Windows/);
+  assert.match(written, /Ligne\tavec tab {2}\n- un/);
+});
