@@ -328,3 +328,13 @@ test('text keeps &, < and > readable; entities are kept as written', () => {
   const reread = new Editor({ extensions: editorExtensions(), content: written, contentType: 'markdown' });
   assert.equal(reread.state.doc.textContent, 'Tapé : &copy; <b> > fin', written);
 });
+
+test('text that starts like a heading or a list item stays text when written and read back', () => {
+  for (const text of ['# pas un titre', '- pas une puce', '+ pas une puce', '12. pas une liste', '3) pas une liste', '#hashtag reste tel quel']) {
+    const editor = new Editor({ extensions: editorExtensions(), content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] } });
+    const written = editor.getMarkdown();
+    const reread = new Editor({ extensions: editorExtensions(), content: written, contentType: 'markdown' });
+    assert.equal(reread.getJSON().content?.[0].type, 'paragraph', `${text} → ${written}`);
+    assert.equal(reread.state.doc.textContent, text, written);
+  }
+});

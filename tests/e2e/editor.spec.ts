@@ -1585,3 +1585,22 @@ test('the whole workspace exports from the settings as one ZIP', async ({ page }
   const [again] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Exporter (.zip)' }).click()]);
   expect((await (await import('node:fs/promises')).readFile((await again.path())!)).equals(bytes)).toBe(true);
 });
+
+test('plain text and HTML files import as pages', async ({ page }) => {
+  await createDocument(page, 'Départ', 'Avant import texte');
+  await page.locator('input[type=file][accept*=".csv"]').setInputFiles([
+    { name: 'Brut importé.txt', mimeType: 'text/plain', buffer: Buffer.from('* pas une puce\r\n# pas un titre\r\n\r\nFin') },
+    { name: 'Page web importée.html', mimeType: 'text/html', buffer: Buffer.from('<html><head><style>p{color:red}</style><script>alert(1)</script></head><body><h2>Section</h2><p>Du <strong>gras</strong>.</p><ul><li>un</li></ul></body></html>') },
+  ]);
+  await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue('Brut importé');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const pages = await (await page.request.get('/api/pages')).json() as { title: string; content: string }[];
+  const text = pages.find(p => p.title === 'Brut importé')!.content, html = pages.find(p => p.title === 'Page web importée')!.content;
+  expect(text).toContain('\\* pas une puce');
+  expect(text).not.toMatch(/^# /m);
+  expect(text).toContain('Fin');
+  expect(html).toContain('## Section');
+  expect(html).toContain('Du **gras**.');
+  expect(html).toContain('- un');
+  expect(html).not.toMatch(/alert|color:red/);
+});
