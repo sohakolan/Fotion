@@ -279,6 +279,18 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         return title;
       };
 
+      /** Notion's row menu: open, duplicate (title, icon, values and content), delete (to the trash, restorable). */
+      function rowMenu(anchor: HTMLElement, database: Page, row: Page) {
+        openPopover(anchor, 'row-menu', box => {
+          const item = (label: string, action: () => void, className = '') => { const b = el('button', `kit-menu-item ${className}`, label); b.type = 'button'; b.addEventListener('click', () => { closePopover(); action(); }); box.append(b); };
+          item('Ouvrir', () => host.open(row.id));
+          item('Dupliquer', () => void host.createRow(database.id, row.values && Object.keys(row.values).length ? { ...row.values } : undefined)
+            .then(copy => { if (copy) host.update(copy.id, { title: row.title ? `${row.title} (copie)` : '', icon: row.icon, content: row.content }); }));
+          box.append(el('div', 'popover-divider'));
+          item('Supprimer', () => host.update(row.id, { trashed: true }), 'database-menu-danger');
+        });
+      }
+
       function table(database: Page, properties: Property[], rows: Page[]) {
         const scroll = el('div', 'database-scroll'), table = el('table', 'database-table'), head = el('tr');
         const nameHead = el('th', 'database-head'); nameHead.append(el('span', 'database-type-icon', 'Aa'), 'Nom'); head.append(nameHead);
@@ -295,7 +307,10 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           const tr = el('tr'); tr.dataset.row = row.id;
           const titleCell = el('td', 'database-cell database-cell-title');
           const open = el('button', 'database-open', 'Ouvrir'); open.type = 'button'; open.addEventListener('click', () => host.open(row.id));
-          titleCell.append(titleInput(row), open); tr.append(titleCell);
+          const more = el('button', 'database-open database-row-menu', '⋯'); more.type = 'button'; more.setAttribute('aria-label', `Actions de ${row.title || 'Sans titre'}`);
+          more.addEventListener('click', () => rowMenu(more, database, row));
+          const actions = el('span', 'database-row-actions'); actions.append(open, more);
+          titleCell.append(titleInput(row), actions); tr.append(titleCell);
           for (const property of properties) { const td = el('td', `database-cell database-cell-${property.type}`); td.append(valueEditor(host, database, row, property)); tr.append(td); }
           tr.append(el('td', 'database-cell')); body.append(tr);
         }

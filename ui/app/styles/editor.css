@@ -2099,9 +2099,11 @@ h3) {
 .database-cell { position: relative; }
 .database-input { width: 100%; height: 32px; border: 0; background: transparent; color: var(--text); font: inherit; padding: 0 8px; outline: none; }
 .database-input:focus { box-shadow: inset 0 0 0 2px var(--selection); }
-.database-cell-title .database-input { font-weight: 500; padding-right: 64px; }
-.database-open { position: absolute; right: 6px; top: 6px; height: 20px; padding: 0 6px; border-radius: var(--radius); font-size: var(--text-sm); color: var(--muted); background: var(--bg); box-shadow: var(--button-shadow); opacity: 0; }
+.database-cell-title .database-input { font-weight: 500; padding-right: 92px; }
+.database-row-actions { position: absolute; right: 6px; top: 6px; display: flex; gap: 4px; }
+.database-open { height: 20px; padding: 0 6px; border-radius: var(--radius); font-size: var(--text-sm); color: var(--muted); background: var(--bg); box-shadow: var(--button-shadow); opacity: 0; }
 .database-cell-title:hover .database-open, .database-open:focus-visible { opacity: 1; }
+.database-readonly .database-row-menu { display: none; }
 .database-value-checkbox { display: flex; align-items: center; height: 32px; padding: 0 8px; }
 .database-tags { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; width: 100%; min-height: 32px; padding: 4px 8px; text-align: left; cursor: pointer; border-radius: 0; }
 .database-tags:hover { background: var(--hover); }

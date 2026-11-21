@@ -309,7 +309,7 @@ test('a calendar places pages on their date, creates one on a day and moves it b
   await expect(view.locator(`.database-calendar-day[data-day="${eleventh}"] .database-calendar-card`)).toHaveCount(1);
 });
 
-test('a table footer calculates a column on the shown rows and stores the choice in the directive', async ({ page }) => {
+test('a table footer calculates a column on the shown rows; the row menu duplicates and deletes rows', async ({ page }) => {
   const host = await createDocument(page, 'Budget');
   await slash(page, '/vue tableau', 'Vue tableau');
   const view = page.locator('.fm-database-view');
@@ -334,4 +334,18 @@ test('a table footer calculates a column on the shown rows and stores the choice
   await expect(page.locator('.save-status')).toHaveText('Enregistré');
   const content = (await stored(page)).find(p => p.id === host.id)!.content;
   expect(content).toContain("calc=nombre:sum,title:count}");
+
+  // The row menu duplicates a row with its values, then deletes the copy to the trash; the footer follows.
+  await view.locator('tr', { has: page.getByLabel('Nombre de Loyer') }).hover();
+  await view.getByRole('button', { name: 'Actions de Loyer' }).click();
+  await page.locator('.row-menu').getByRole('button', { name: 'Dupliquer' }).click();
+  await expect(view.getByLabel('Nombre de Loyer (copie)')).toHaveValue('800');
+  await expect(view.getByRole('button', { name: 'Calculer la colonne « Nombre »' })).toHaveText('Somme1 850,5');
+  await view.locator('tr', { has: page.getByLabel('Nombre de Loyer (copie)') }).hover();
+  await view.getByRole('button', { name: 'Actions de Loyer (copie)' }).click();
+  await page.locator('.row-menu').getByRole('button', { name: 'Supprimer' }).click();
+  await expect(view.getByLabel('Nombre de Loyer (copie)')).toHaveCount(0);
+  await expect(view.getByRole('button', { name: 'Calculer la colonne « Nom »' })).toHaveText('Total2');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  expect((await stored(page)).find(p => p.title === 'Loyer (copie)')).toMatchObject({ trashed: true, values: { nombre: 800 } });
 });

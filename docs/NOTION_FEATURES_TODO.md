@@ -231,7 +231,7 @@ Format FotionMark : [format disque des bases](FOTIONMARK_TODO.md#format-disque) 
 - [ ] **FN-171** Renommer, décrire, déplacer et dupliquer une base.
 - [ ] **FN-172** [PARTIEL] Créer, renommer, réordonner, masquer et supprimer des propriétés.
 - [ ] **FN-173** [PARTIEL] Changer le type d’une propriété avec aperçu de conversion et protection contre les pertes.
-- [ ] **FN-174** Créer, dupliquer, archiver et supprimer des entrées individuellement ou en lot.
+- [ ] **FN-174** [PARTIEL] Créer, dupliquer, archiver et supprimer des entrées individuellement ou en lot.
 - [ ] **FN-175** Copier/coller des cellules et des plages de données.
 - [ ] **FN-176** Modifier plusieurs entrées en une action.
 - [ ] **FN-177** Verrouiller la structure d’une base tout en permettant les éditions autorisées.
@@ -724,3 +724,5 @@ Base de données pleine page (7 novembre 2026) : `/base de données pleine page`
 Vue calendrier (21 novembre 2026) : `/vue calendrier` crée une base avec une propriété Date, ou « Options de la vue » → Calendrier ; « Afficher le calendrier par » choisit la propriété Date (`dateProperty`). Grille du mois, lundi en tête, aujourd’hui en rouge, ‹ Aujourd’hui › (mois non enregistré) ; chaque page sur le jour de sa date, « + » au survol d’un jour crée une page à cette date, glisser une carte vers un autre jour change sa date (l’heure éventuelle est conservée). Restent la vue semaine, les intervalles sur plusieurs jours, les pages sans date et les propriétés sur les cartes (FN-208 partiel). Preuve : capture `database-calendar.png` du [scénario navigateur](../tests/e2e/database.spec.ts).
 
 Calculs de pied de tableau (21 novembre 2026) : sous le tableau, « Calculer ⌄ » apparaît au survol de chaque colonne (Nom compris) ; Tout compter, valeurs, valeurs uniques, vides, non-vides et leurs pourcentages ; Somme, Moyenne, Min, Max pour un nombre ; Cochées, Non cochées, pourcentage pour une case. Le résultat porte sur les lignes affichées (filtres et recherche appliqués) ; le choix est écrit dans `calc` de la directive, jamais le résultat. Restent médiane, plage, les calculs de dates et ceux des autres dispositions (FN-224 partiel). Preuves : test unitaire FotionMark, capture `database-calc.png`.
+
+Menu de ligne (21 novembre 2026) : au survol d’une ligne du tableau, « ⋯ » à côté de « Ouvrir » propose Ouvrir, Dupliquer (titre suivi de « (copie) », icône, valeurs et contenu) et Supprimer (la ligne part dans la corbeille, restaurable). Masqué sur une page verrouillée. Restent l’archivage, les actions en lot et le menu dans les autres dispositions (FN-174 partiel). Preuve : [scénario navigateur](../tests/e2e/database.spec.ts).
