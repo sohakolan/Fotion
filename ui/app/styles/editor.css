@@ -2423,3 +2423,5 @@ textarea.database-wrap { display: block; resize: none; height: auto; min-height:
 /* Each text block reads in the direction of its own text (Arabic, Hebrew right to left), aligned to its start,
    without writing anything into the file (FN-036). */
 .prose :is(p, h1, h2, h3, li, blockquote, summary, td, th) { unicode-bidi: plaintext; text-align: start; }
+/* A database view while its module loads (first one on the page): its place, so the page does not jump. */
+.fm-database-loading { min-height: 120px; }

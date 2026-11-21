@@ -1361,3 +1361,16 @@ test('changing a property type that would lose values says how many and asks fir
   expect((await stored(page)).find(p => p.id === database.id)!.database!.properties[0].type).toBe('select');
   expect((await stored(page)).find(p => p.id === row.id)!.values).toEqual({ tags: 'A' });
 });
+
+test('the database view module is downloaded only for a page that shows a view', async ({ page }) => {
+  const loaded: string[] = [];
+  page.on('request', request => { if (/database-(view-render|cells)/.test(request.url())) loaded.push(request.url()); });
+  await createDocument(page, 'Une page sans base', 'Page simple');
+  await page.waitForTimeout(500);
+  expect(loaded).toEqual([]);
+  const database = await post(page, { title: 'Chargée', database: { properties: [] } });
+  await post(page, { title: 'Ligne chargée', parent: database.id });
+  await createDocument(page, `::database-view{src=${database.id}}`, 'Page avec base');
+  await expect(page.locator('.fm-database-view').getByLabel('Nom de la ligne')).toHaveValue('Ligne chargée');
+  expect(loaded.some(url => url.includes('database-view-render'))).toBe(true);
+});

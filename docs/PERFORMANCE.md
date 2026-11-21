@@ -37,6 +37,16 @@ Corrections qui ont permis ces chiffres (mesurées dans le navigateur avant/apr�
 
 Non fait : lire le contenu des pages à la demande (inutile à ces tailles), mesures sur mobile et appareils réels.
 
+## Modules au démarrage — 21 novembre 2026
+
+Le module initial avait regrossi à 902 ko minifiés (632 ko le 30 octobre), au fil des fonctions ajoutées. Composition mesurée par la carte des sources : Tiptap et ProseMirror (~800 ko de source), lucide-solid, solid-js, linkifyjs, marked, puis notre code, dont **les vues de base de données** (vue, cellules, requêtes : ~180 ko de source) que la plupart des pages n’affichent pas.
+
+Le rendu des vues de base et les cellules des propriétés sont désormais des modules chargés à la première page qui en montre (`database-view-render`, 50 ko ; `database-cells`, 34 ko) ; un cadre vide tient leur place pendant le chargement. Au démarrage, le navigateur charge maintenant `index` 245 ko + deux modules partagés préchargés 188 ko et 388 ko = **821 ko au lieu de 902 ko** (−9 %). Les emoji (815 ko de données), KaTeX (259 ko) et la coloration (164 ko) étaient déjà chargés à la demande.
+
+Garde : [scénario](../tests/e2e/database.spec.ts) vérifiant qu’une page sans base ne télécharge pas ces modules.
+
+Pistes suivantes, mesurées avant d’agir : `linkifyjs` (liens automatiques), les tableaux ProseMirror, les menus (slash, couleurs) chargés à la première ouverture.
+
 ## Preuves reproductibles
 
 - [Chargement différé](../ui/features/editor/lib/lazy-highlighting.ts) et [rendu syntaxique](../ui/features/editor/lib/syntax-highlighting.ts).
