@@ -360,4 +360,10 @@ test('a table footer calculates a column on the shown rows; the row menu duplica
   const budget = (await stored(page)).find(p => p.database && p.parent === host.id)!;
   expect(budget.database!.properties.find(p => p.id === 'nombre')).toMatchObject({ format: 'euro' });
   expect((await stored(page)).find(p => p.title === 'Loyer')!.values).toEqual({ nombre: 800 });
+
+  // Dragging a column header reorders the columns of this view only.
+  await view.locator('th[data-property="nombre"]').dragTo(view.locator('th[data-property="tags"]'));
+  await expect(view.locator('thead th')).toHaveText(['AaNom', '#Nombre', '☰Étiquettes', '+']);
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  expect((await stored(page)).find(p => p.id === host.id)!.content).toContain('properties=nombre,tags');
 });

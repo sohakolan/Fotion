@@ -2251,3 +2251,7 @@ h3) {
 .database-table:hover .database-calc-button.empty { visibility: visible; }
 .database-calc-value { color: var(--text); font-size: 13px; }
 .database-readonly .database-calc-button.empty { display: none; }
+
+/* Column headers dragged to reorder the view's properties. */
+.prose .database-table th.dragging { opacity: .4; }
+.prose .database-table th.drop-target { box-shadow: inset 2px 0 0 var(--blue); }

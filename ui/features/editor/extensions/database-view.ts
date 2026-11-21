@@ -110,9 +110,17 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
       /** `properties` lists the visible ids in order; without it every property shows, in schema order. */
       const shownIds = () => (settings().properties as string | undefined)?.split(',').map(id => id.trim()).filter(Boolean);
       const visible = (database: Page) => { const all = schemaOf(database), ids = shownIds(); return ids ? ids.flatMap(id => all.filter(p => p.id === id)) : all; };
+      /** Writes the visible ids in order; nothing when they are every property in schema order (the default). */
+      const setShown = (database: Page, next: string[]) => setAttributes({ properties: next.length === schemaOf(database).length && schemaOf(database).every((p, i) => p.id === next[i]) ? undefined : next.join(',') || ' ' });
       const toggleProperty = (database: Page, id: string) => {
-        const ids = visible(database).map(p => p.id), next = ids.includes(id) ? ids.filter(i => i !== id) : [...ids, id];
-        setAttributes({ properties: next.length === schemaOf(database).length && schemaOf(database).every((p, i) => p.id === next[i]) ? undefined : next.join(',') || ' ' });
+        const ids = visible(database).map(p => p.id);
+        setShown(database, ids.includes(id) ? ids.filter(i => i !== id) : [...ids, id]);
+      };
+      /** A column dropped on another takes its place, in this view only. */
+      const moveProperty = (database: Page, id: string, target: string) => {
+        const ids = visible(database).map(p => p.id), from = ids.indexOf(id), to = ids.indexOf(target);
+        if (from < 0 || to < 0 || from === to) return;
+        ids.splice(from, 1); ids.splice(to, 0, id); setShown(database, ids);
       };
       const filters = () => FotionMark.parseFilter(settings().filter as string | undefined) ?? [];
       const sorts = () => FotionMark.parseSort(settings().sort as string | undefined);
@@ -299,6 +307,12 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           const th = el('th', 'database-head'), button = el('button'); button.type = 'button';
           button.append(el('span', 'database-type-icon', typeIcons[property.type]), property.name);
           button.addEventListener('click', () => propertyMenu(button, host, database.id, property.id));
+          th.draggable = editor.isEditable; th.dataset.property = property.id;
+          th.addEventListener('dragstart', event => { event.dataTransfer?.setData('application/x-fotion-property', property.id); th.classList.add('dragging'); });
+          th.addEventListener('dragend', () => th.classList.remove('dragging'));
+          th.addEventListener('dragover', event => { if (event.dataTransfer?.types.includes('application/x-fotion-property')) { event.preventDefault(); th.classList.add('drop-target'); } });
+          th.addEventListener('dragleave', () => th.classList.remove('drop-target'));
+          th.addEventListener('drop', event => { event.preventDefault(); th.classList.remove('drop-target'); const id = event.dataTransfer?.getData('application/x-fotion-property'); if (id) moveProperty(database, id, property.id); });
           th.append(button); head.append(th);
         }
         const add = el('th', 'database-head database-add'), plus = el('button', '', '+'); plus.type = 'button'; plus.setAttribute('aria-label', 'Ajouter une propriété');
@@ -483,7 +497,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         dom,
         update(updated) { if (updated.type !== current.type) return false; current = updated; render(); return true; },
         // Keys, clicks and card drags inside the view belong to its fields, not to the document.
-        stopEvent: event => !!(event.target as HTMLElement).closest?.('input, button, select, .database-card, .database-column, .database-calendar-day'),
+        stopEvent: event => !!(event.target as HTMLElement).closest?.('input, button, select, .database-card, .database-column, .database-calendar-day, .database-head'),
         ignoreMutation: () => true,
         destroy() { lock.disconnect(); editor.off('transaction', changed); dom.removeEventListener('focusout', refocusOut); closePopover(); },
       };
