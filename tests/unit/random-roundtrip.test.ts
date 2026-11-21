@@ -23,15 +23,20 @@ function document(seed: number) {
     const parts: string[] = [];
     for (let i = 0, n = 1 + r.int(5); i < n; i++) {
       const word = r.pick(words).replace(/^[-#>:&<[\]$`\\~1]|\.$/, 'w');
-      // A word holding * or _ is not wrapped in emphasis: « *a*b* » is ambiguous, Tiptap reads it with the same mark
-      // twice, which no writing can give back (known limit, FM-022).
+      // A * or _ inside a word is escaped, as Fotion writes it: unescaped, « *a*b* » is ambiguous Markdown that Tiptap
+      // reads with the same mark twice, which no writing can give back (known limit, FM-022).
       const plain = /[*_]/.test(word);
-      parts.push(plain ? word : r.pick([word, word, `**${word}**`, `*${word}*`, `\`${word.replace(/`/g, '')}\``, `~~${word}~~`, `[${word}](https://example.com/${r.int(9)})`]));
+      if (plain) { parts.push(word.replace(/([*_])/g, '\\$1')); continue; }
+      parts.push( r.pick([word, word, `**${word}**`, `*${word}*`, `\`${word.replace(/`/g, '')}\``, `~~${word}~~`, `[${word}](https://example.com/${r.int(9)})`,
+        `[${word}](https://example.com "Titre")`, `<u>${word}</u>`, `***${word}***`, `**${word} *${word}***`,
+        `[Page ${r.int(5)}](./page-${r.int(5)}.md "fotion:page")`, `<time datetime="2026-11-${10 + r.int(9)}">${10 + r.int(9)} novembre 2026</time>`,
+        `<span data-fotion-color="${r.pick(['red', 'blue', 'green'])}">${word}</span>`, `[[Note ${r.int(5)}]]`, `[^${1 + r.int(2)}]`, `$x_${r.int(9)}$`]));
     }
     return parts.join(' ');
   };
   const block = (depth: number): string => {
-    const kind = r.pick(depth > 1 ? ['p', 'p', 'h', 'ul', 'task', 'quote'] : ['p', 'p', 'h', 'ul', 'ol', 'task', 'quote', 'callout', 'toggle', 'code', 'table', 'columns', 'hr', 'video', 'math']);
+    const kind = r.pick(depth > 1 ? ['p', 'p', 'h', 'ul', 'task', 'quote', 'break'] : ['p', 'p', 'h', 'ul', 'ol', 'task', 'quote', 'callout', 'toggle', 'code', 'table', 'columns', 'hr', 'video', 'math',
+      'image', 'html', 'comment', 'nestedquote', 'richcallout', 'headingtoggle', 'listcode', 'break', 'footnote', 'embed', 'file', 'indent']);
     switch (kind) {
       case 'h': return `${'#'.repeat(1 + r.int(3))} ${text()}`;
       case 'ul': return Array.from({ length: 1 + r.int(3) }, () => `- ${text()}${r.int(3) === 0 ? `\n  - ${text()}` : ''}`).join('\n');
@@ -46,6 +51,18 @@ function document(seed: number) {
       case 'hr': return '---';
       case 'video': return '::video{src="https://www.youtube.com/watch?v=abc"}';
       case 'math': return '$$\nE = mc^2\n$$';
+      case 'image': return `![${r.pick(['', 'Légende'])}](attachments/abc-photo${r.int(3)}.png)`;
+      case 'html': return '<div align="center">Centré</div>';
+      case 'comment': return `<!-- ${text()} -->`;
+      case 'nestedquote': return `> ${text()}\n>\n> > ${text()}`;
+      case 'richcallout': return `> [!TIP] ${text()}\n> ${text()}\n> - ${text()}\n> - ${text()}`;
+      case 'headingtoggle': return `<details>\n<summary><h2>${text()}</h2></summary>\n\n${block(depth + 1)}\n\n</details>`;
+      case 'listcode': return `- ${text()}\n\n  \`\`\`\n  code\n  \`\`\``;
+      case 'break': return `${text()}  \n${text()}`;
+      case 'footnote': return `[^${1 + r.int(2)}]: ${text()}`;
+      case 'embed': return `::embed{url=https://example.com/${r.int(9)}}`;
+      case 'file': return `::file{src=attachments/abc-doc${r.int(3)}.pdf name=doc.pdf size=${100 + r.int(900)}}`;
+      case 'indent': return `${text()}\n\n:::indent\n${text()}\n:::`;
       default: return text();
     }
   };
@@ -56,7 +73,7 @@ const read = (markdown: string) => { const editor = new Editor({ extensions: doc
 
 test('random documents (FM-022): written once, they read back the same and writing again changes nothing', () => {
   const failures: string[] = [];
-  for (let seed = 1; seed <= 300; seed++) {
+  for (let seed = 1; seed <= 500; seed++) {
     const source = document(seed);
     try {
       const first = read(source), second = read(first.written);

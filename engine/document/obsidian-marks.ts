@@ -14,7 +14,8 @@ const entities: Record<string, string> = { nbsp: '\u00a0', ensp: '\u2002', emsp:
 export const RawInline = Node.create({
   name: 'rawInline', group: 'inline', inline: true, atom: true, selectable: true,
   addAttributes: () => ({ raw: { default: '', rendered: false, parseHTML: element => element.getAttribute('data-fotion-inline') || '' } }),
-  parseHTML: () => [{ tag: 'span[data-fotion-inline]' }],
+  // A footnote call is drawn as <sup>: read back from either (a table saved as HTML holds the <sup>).
+  parseHTML: () => [{ tag: 'span[data-fotion-inline]' }, { tag: 'sup[data-fotion-inline]' }],
   renderHTML: ({ node }) => {
     const raw: string = node.attrs.raw;
     // A footnote shows as its number in superscript; a wiki link as its text (alias after `|`).

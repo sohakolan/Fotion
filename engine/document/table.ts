@@ -21,7 +21,7 @@ export function tableExtension() {
           && !attrs.colwidth && (attrs.colspan ?? 1) === 1 && (attrs.rowspan ?? 1) === 1
           && (attrs.align || null) === columnAlign
           && cell.content?.length === 1 && paragraph?.type === 'paragraph'
-          && (paragraph.content || []).every(child => ['text', 'pageMention'].includes(child.type || '') && !/[\r\n\t]|\s{2}/.test(child.text || ''))
+          && (paragraph.content || []).every(child => ['text', 'pageMention', 'rawInline'].includes(child.type || '') && !/[\r\n\t]|\s{2}/.test(child.text || ''))
           && !/^\s|\s$/.test((paragraph.content || []).map(child => child.text || '').join(''));
       }));
       // Tiptap wraps the table in line breaks: between two tables they made an empty paragraph on the next read.

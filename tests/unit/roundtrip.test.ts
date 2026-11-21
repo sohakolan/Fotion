@@ -184,3 +184,12 @@ test('two tables in a row read back as two tables, with no empty paragraph betwe
   assert.deepEqual(json.content!.map(node => node.type), ['table', 'table']);
   assert.deepEqual(read(written).json.content!.map(node => node.type), ['table', 'table']);
 });
+
+test('a footnote call or wiki link in a table cell survives, in a Markdown table or an older HTML one', () => {
+  const gfm = '| A | B |\n| --- | --- |\n| [^2] | [[Note]] |';
+  const first = read(gfm);
+  assert.match(first.written, /\| \[\^2\] +\| \[\[Note\]\] \|/);
+  assert.equal(read(first.written).written, first.written);
+  const html = '<table data-fotion-table=""><tbody><tr><td><p>Voir <sup data-fotion-inline="[^1]" class="fotion-footnote-ref">1</sup> ici</p></td><td colspan="2"><p>x</p></td></tr></tbody></table>';
+  assert.match(read(html).written, /\[\^1\]/);
+});
