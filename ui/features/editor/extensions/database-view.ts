@@ -777,6 +777,11 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         const wrap = el('div', 'database-feed');
         for (const row of rows) {
           const post = el('article', 'database-feed-item'); post.dataset.row = row.id; withRowMenu(post, database, row);
+          if (editor.isEditable) {
+            post.draggable = true;
+            post.addEventListener('dragstart', event => event.dataTransfer?.setData('application/x-fotion-row', row.id));
+            reorderable(post, database, row);
+          }
           const title = el('button', 'database-card-title database-feed-title', row.title || 'Sans titre'); title.type = 'button';
           title.prepend(el('span', 'database-card-icon', row.icon || '📄'));
           title.addEventListener('click', () => host.open(row.id));
@@ -987,7 +992,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         dom,
         update(updated) { if (updated.type !== current.type) return false; current = updated; render(); return true; },
         // Keys, clicks and card drags inside the view belong to its fields, not to the document.
-        stopEvent: event => !!(event.target as HTMLElement).closest?.('input, textarea, button, select, .database-table tr, .database-card, .database-column, .database-calendar-day, .database-head, .database-list-item, .database-gallery-item, .database-link-action, .database-file'),
+        stopEvent: event => !!(event.target as HTMLElement).closest?.('input, textarea, button, select, .database-table tr, .database-card, .database-column, .database-calendar-day, .database-head, .database-list-item, .database-gallery-item, .database-feed-item, .database-link-action, .database-file'),
         ignoreMutation: () => true,
         destroy() { lock.disconnect(); editor.off('transaction', changed); dom.removeEventListener('focusout', refocusOut); closePopover(); },
       };

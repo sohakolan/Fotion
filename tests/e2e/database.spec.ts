@@ -512,6 +512,10 @@ test('a gallery card shows the cover of its page, or the start of its content', 
   await page.locator('.view-menu').getByRole('button', { name: 'Flux' }).click();
   await expect(view.locator('.database-feed-item')).toHaveCount(3);
   await expect(view.locator('.database-feed-item', { hasText: 'Notes' }).locator('.database-feed-text')).toHaveText('Départ\nPrendre le train de 8 h.', { useInnerText: true });
+  // A page dragged onto another goes before it.
+  const lastTitle = (await view.locator('.database-feed-item .database-feed-title').last().textContent())!;
+  await view.locator('.database-feed-item').last().dragTo(view.locator('.database-feed-item').first());
+  await expect(view.locator('.database-feed-item .database-feed-title').first()).toHaveText(lastTitle);
   await view.getByRole('button', { name: 'Options de la vue' }).click();
   await page.locator('.view-menu').getByRole('button', { name: 'Galerie' }).click();
 

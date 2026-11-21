@@ -2332,7 +2332,7 @@ textarea.database-wrap { display: block; resize: none; height: auto; min-height:
 /* Manual order: a row or item shows a line above it while a row is dragged over it. */
 .database-row-grip { cursor: grab; letter-spacing: -2px; }
 .database-table tr.drop-before td { box-shadow: inset 0 2px 0 var(--blue); }
-.database-list-item.drop-before, .database-gallery-item.drop-before { box-shadow: inset 0 2px 0 var(--blue); }
+.database-list-item.drop-before, .database-gallery-item.drop-before, .database-feed-item.drop-before { box-shadow: inset 0 2px 0 var(--blue); }
 .database-column-header[draggable="true"] { cursor: grab; }
 .database-column-header.drop-before { box-shadow: inset 2px 0 0 var(--blue); }
 .database-calendar-grid.weekly .database-calendar-day { min-height: 320px; }
