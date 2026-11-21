@@ -376,7 +376,7 @@ test('a database exports as CSV with Notion-like text values and RFC 4180 quotin
     { title: 'Dit "urgent"', values: { n: 'pas un nombre' } },
   ];
   const csv = databaseCsv(properties, rows, id => ({ 'acme.md': 'Acme' })[id] ?? id);
-  assert.equal(csv, 'Nom,État,Étiquettes,Fait,Prix,ID,Client\r\n"Site, refonte",En cours,"web, design",Oui,12.5,T-3,Acme\r\n"Dit ""urgent""",,,,pas un nombre,,\r\n');
+  assert.equal(csv, 'Nom,État,Étiquettes,Fait,Prix,ID,Client\r\n"Site, refonte",En cours,"web, design",Oui,12.5,T-3,Acme\r\n"Dit ""urgent""",,,Non,pas un nombre,,\r\n');
 });
 
 test('CSV text parses with quotes and either separator, and becomes a typed database', () => {
@@ -400,4 +400,23 @@ test('date calculations: earliest, latest and the range in days, ignoring empty 
   assert.equal(new Date(calculate(rows, property, 'latest')!).toISOString().slice(0, 10), '2026-11-27');
   assert.equal(calculate(rows, property, 'range'), 24);
   assert.equal(calculate([], property, 'earliest'), undefined);
+});
+
+test('cellFromText reads pasted text as a cell value by column type, and leaves a cell alone when it cannot', async () => {
+  const { cellFromText, cellText } = await import('../../engine/fotionmark/database/csv');
+  const p = (type: string, options: string[] = []) => ({ id: 'x', name: 'X', type, options: options.map(name => ({ name, color: 'gray' })) }) as never;
+  assert.equal(cellFromText(p('number'), '1 250,5 €'), 1250.5);
+  assert.equal(cellFromText(p('number'), 'beaucoup'), null);
+  assert.equal(cellFromText(p('checkbox'), 'Oui'), true);
+  assert.equal(cellFromText(p('checkbox'), 'Non'), undefined);
+  assert.equal(cellFromText(p('date'), '03/11/2026'), '2026-11-03');
+  assert.equal(cellFromText(p('date'), '2026-11-03T09:30'), '2026-11-03T09:30');
+  assert.equal(cellFromText(p('date'), 'demain'), null);
+  assert.equal(cellFromText(p('select', ['Haute', 'Basse']), 'haute'), 'Haute');
+  assert.equal(cellFromText(p('select', ['Haute']), 'Moyenne'), null);
+  assert.deepEqual(cellFromText(p('multi-select', ['Rouge', 'Vert']), 'vert, Rouge'), ['Vert', 'Rouge']);
+  assert.equal(cellFromText(p('relation'), 'page.md'), null);
+  assert.equal(cellFromText(p('text'), '  '), undefined);
+  assert.equal(cellFromText(p('text'), 'Bonjour'), 'Bonjour');
+  assert.equal(cellText(p('checkbox'), { title: 'r', values: { x: true } }), 'Oui');
 });

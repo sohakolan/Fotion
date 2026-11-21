@@ -1,4 +1,4 @@
-import { readCell, formatUniqueId, type Property } from './properties.ts';
+import { readCell, writeCell, formatUniqueId, type Property } from './properties.ts';
 import type { QueryRow } from './query.ts';
 
 /** One CSV field (RFC 4180): quoted when it holds a comma, a quote or a line break; quotes doubled. */
@@ -9,16 +9,45 @@ const field = (text: string) => /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '
  * as text (options by name, several joined by « , », dates ISO, Oui/Non, related pages by title).
  * `titleOf` names a related page; computed properties (rollup, last edited) are left out.
  */
+/** A cell as text (CSV export, copied cells): options by name, several joined by « , », dates ISO, Oui/Non. */
+export function cellText(property: Property, row: QueryRow, titleOf: (id: string) => string = id => id): string {
+  const value = readCell(property, row.values?.[property.id]);
+  // An unticked box has no stored value: it still reads « Non », as documented.
+  if (property.type === 'checkbox') return value === true ? 'Oui' : 'Non';
+  if (value === null || value === undefined) return value === undefined ? String(row.values?.[property.id] ?? '') : '';
+  if (property.type === 'unique-id' && typeof value === 'number') return formatUniqueId(property, value);
+  if (property.type === 'relation' && Array.isArray(value)) return value.map(titleOf).join(', ');
+  return Array.isArray(value) ? value.join(', ') : String(value);
+}
+
+/**
+ * A pasted text as the value of a cell (FN-175): `undefined` empties the cell, `null` leaves it as it is (a value
+ * this column cannot take). Options must exist already (matched without case); computed and linked columns are skipped.
+ * French dates (jj/mm/aaaa), « Oui » or « x » for a box, spaces and € in a number are understood.
+ */
+export function cellFromText(property: Property, text: string): unknown {
+  const value = text.trim();
+  if (['relation', 'files', 'rollup', 'edited', 'unique-id'].includes(property.type)) return null;
+  if (!value) return undefined;
+  if (property.type === 'checkbox') return /^(oui|true|yes|x|✓|☑|1)$/i.test(value) ? true : /^(non|false|no|0|☐)$/i.test(value) ? undefined : null;
+  if (property.type === 'select' || property.type === 'status' || property.type === 'multi-select') {
+    const names = value.split(property.type === 'multi-select' ? ',' : /$^/).map(name => name.trim()).filter(Boolean)
+      .map(name => property.options.find(option => option.name.toLocaleLowerCase() === name.toLocaleLowerCase())?.name);
+    if (names.some(name => !name)) return null;
+    return writeCell(property, property.type === 'multi-select' ? names as string[] : names[0]!);
+  }
+  if (property.type === 'number') { const written = writeCell(property, value.replace(/[\s\u00a0€$%]/g, '')); return written === undefined ? null : written; }
+  if (property.type === 'date') {
+    const french = value.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    const written = writeCell(property, french ? `${french[3]}-${french[2].padStart(2, '0')}-${french[1].padStart(2, '0')}` : value);
+    return written === undefined ? null : written;
+  }
+  return writeCell(property, value);
+}
+
 export function databaseCsv(properties: readonly Property[], rows: readonly QueryRow[], titleOf: (id: string) => string = id => id): string {
   const columns = properties.filter(property => property.type !== 'rollup' && property.type !== 'edited');
-  const text = (property: Property, row: QueryRow): string => {
-    const value = readCell(property, row.values?.[property.id]);
-    if (value === null || value === undefined) return value === undefined ? String(row.values?.[property.id] ?? '') : '';
-    if (property.type === 'checkbox') return value === true ? 'Oui' : 'Non';
-    if (property.type === 'unique-id' && typeof value === 'number') return formatUniqueId(property, value);
-    if (property.type === 'relation' && Array.isArray(value)) return value.map(titleOf).join(', ');
-    return Array.isArray(value) ? value.join(', ') : String(value);
-  };
+  const text = (property: Property, row: QueryRow) => cellText(property, row, titleOf);
   const lines = [['Nom', ...columns.map(property => property.name)], ...rows.map(row => [row.title, ...columns.map(property => text(property, row))])];
   return lines.map(line => line.map(field).join(',')).join('\r\n') + '\r\n';
 }

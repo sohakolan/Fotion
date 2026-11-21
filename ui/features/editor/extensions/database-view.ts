@@ -613,6 +613,24 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         th.append(handle);
       };
 
+      /** Lines of tab-separated cells written row by row from `rows[0]`, column by column from `columns[0]` (undefined: the name). */
+      function pasteCells(rows: Page[], columns: (Property | undefined)[], text: string) {
+        text.replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n').forEach((line, index) => {
+          const row = rows[index]; if (!row) return;
+          const values = { ...(row.values ?? {}) }; let title: string | undefined;
+          line.split('\t').forEach((text, at) => {
+            if (at >= columns.length) return;
+            const property = columns[at];
+            if (!property) { title = text.trim(); return; }
+            const value = FotionMark.cellFromText(property, text);
+            if (value === null) return;
+            if (value === undefined) delete values[property.id]; else values[property.id] = value;
+          });
+          // One update per row: its cells change together.
+          const patch = { ...(title !== undefined && title !== row.title ? { title } : {}), ...(JSON.stringify(values) !== JSON.stringify(row.values ?? {}) ? { values } : {}) };
+          if (Object.keys(patch).length) host.update(row.id, patch);
+        });
+      }
       /** `all` is every row the view keeps (filters, search), for the footer; `rows` the ones loaded. */
       function table(database: Page, properties: Property[], rows: Page[], all = rows) {
         const scroll = el('div', 'database-scroll'), table = el('table', 'database-table'), head = el('tr');
@@ -660,6 +678,23 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         sums.append(calcCell(titleProperty, all), ...properties.map(property => calcCell(property, all)), el('td', 'database-calc'));
         foot.append(sums);
         table.append(thead, body, foot);
+        // FN-175: cells copied from a spreadsheet (tabs, lines) fill this table from the cell they are pasted in;
+        // selected rows are copied the same way. A single value pastes as usual into its field.
+        if (editor.isEditable) body.addEventListener('paste', event => {
+          const text = event.clipboardData?.getData('text/plain') ?? '', cell = (event.target as HTMLElement).closest?.('td'), tr = cell?.closest('tr');
+          if (!cell || !tr || !/[\t\n]/.test(text.replace(/\r?\n$/, ''))) return;
+          const start = rows.findIndex(row => row.id === tr.dataset.row), column = [...tr.children].indexOf(cell);
+          if (start < 0 || column < 0) return;
+          event.preventDefault();
+          pasteCells(rows.slice(start), [undefined, ...properties].slice(column), text);
+        });
+        body.addEventListener('copy', event => {
+          const field = event.target as HTMLInputElement | null;
+          if (!selected.size || (field && 'selectionStart' in field && field.selectionStart !== field.selectionEnd)) return;
+          const lines = rows.filter(row => selected.has(row.id)).map(row => [row.title, ...properties.map(property => FotionMark.cellText(property, row, id => host.pages().find(page => page.id === id)?.title || id))].join('\t'));
+          event.clipboardData?.setData('text/plain', lines.join('\n'));
+          event.preventDefault();
+        });
         if (selected.size) scroll.append(selectionBar(database, rows));
         scroll.append(table);
         const button = el('button', 'database-new-row', '+ Nouvelle page'); button.type = 'button';
