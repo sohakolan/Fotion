@@ -114,6 +114,13 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
             }
           }
           if (settings().layout === 'gallery') {
+            box.append(el('div', 'popover-heading', 'Aperçu de la carte'));
+            for (const [id, text] of [['none', 'Aucun'], ['page-cover', 'Couverture de la page'], ['page-content', 'Contenu de la page']] as const) {
+              const button = el('button', 'kit-menu-item', text); button.type = 'button';
+              if (settings().cover === id) button.append(el('span', 'database-menu-check', '✓'));
+              button.addEventListener('click', () => { closePopover(); setAttributes({ cover: id }); });
+              box.append(button);
+            }
             box.append(el('div', 'popover-heading', 'Taille des cartes'));
             for (const [size, label] of [['small', 'Petite'], ['medium', 'Moyenne'], ['large', 'Grande']] as const) {
               const button = el('button', 'kit-menu-item', label); button.type = 'button';
@@ -537,12 +544,13 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           title.prepend(el('span', 'database-card-icon', row.icon || '📄'));
           title.addEventListener('click', () => host.open(row.id));
           const values = itemValues(properties, row);
-          if (kind === 'gallery') {
-            // The page cover fills the preview, as Notion's « Couverture de la page ».
-            const preview = el('div', `database-gallery-preview${row.cover ? ` cover-${row.cover}` : ''}`);
-            if (row.cover === 'landscape') { const img = el('img'); img.src = '/landscape.svg'; img.alt = ''; preview.append(img); }
-            // Without a cover, Notion previews the start of the page content.
-            else if (!row.cover) preview.textContent = previewText(row.content ?? '');
+          // « Aperçu de la carte »: none, the page cover, the page content; unset, the cover when there is one, else the content.
+          const choice = settings().cover as string | undefined;
+          if (kind === 'gallery' && choice !== 'none') {
+            const cover = choice === 'page-content' ? '' : row.cover;
+            const preview = el('div', `database-gallery-preview${cover ? ` cover-${cover}` : ''}`);
+            if (cover === 'landscape') { const img = el('img'); img.src = '/landscape.svg'; img.alt = ''; preview.append(img); }
+            else if (!cover && choice !== 'page-cover') preview.textContent = previewText(row.content ?? '');
             item.append(preview);
           }
           item.append(title, values); wrap.append(item);

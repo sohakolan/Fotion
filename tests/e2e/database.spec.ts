@@ -493,6 +493,16 @@ test('a gallery card shows the cover of its page, or the start of its content', 
   await expect(view.locator('.database-gallery-item', { hasText: 'Col' }).locator('.database-gallery-preview img')).toHaveAttribute('src', '/landscape.svg');
   // Without a cover, the card previews the start of the page as plain text.
   await expect(view.locator('.database-gallery-item', { hasText: 'Notes' }).locator('.database-gallery-preview')).toHaveText('Départ\nPrendre le train de 8 h.', { useInnerText: true });
+
+  // « Aperçu de la carte »: page content everywhere, then no preview at all.
+  await view.getByRole('button', { name: 'Options de la vue' }).click();
+  await page.locator('.view-menu').getByRole('button', { name: 'Contenu de la page' }).click();
+  await expect(view.locator('.database-gallery-preview img')).toHaveCount(0);
+  await expect(view.locator('.database-gallery-preview[class*="cover-"]')).toHaveCount(0);
+  await view.getByRole('button', { name: 'Options de la vue' }).click();
+  await page.locator('.view-menu').getByRole('button', { name: 'Aucun' }).click();
+  await expect(view.locator('.database-gallery-preview')).toHaveCount(0);
+  await expect(view.locator('.database-gallery-item')).toHaveCount(3);
 });
 
 test('URL, e-mail and phone cells offer a link that opens them', async ({ page }) => {
