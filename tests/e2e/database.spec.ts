@@ -402,14 +402,17 @@ test('a table footer calculates a column on the shown rows; the row menu duplica
   await expect(view.locator('thead th')).toHaveText(['AaNom', '#Nombre', '☰Étiquettes', '+']);
 });
 
-test('a gallery card shows the cover of its page', async ({ page }) => {
+test('a gallery card shows the cover of its page, or the start of its content', async ({ page }) => {
   const post = async (data: Record<string, unknown>) => (await (await page.request.post('/api/pages', { data: { icon: '', parent: null, favorite: false, cover: '', content: '', trashed: false, ...data } })).json()) as Stored;
   const database = await post({ title: 'Lieux', database: { properties: [] } });
   await post({ title: 'Lac', parent: database.id, cover: 'sage' });
   await post({ title: 'Col', parent: database.id, cover: 'landscape' });
+  await post({ title: 'Notes', parent: database.id, content: '# Départ\n\nPrendre le **train** de 8 h.' });
   await createDocument(page, `::database-view{src=${database.id} layout=gallery}`, 'Voyages');
   const view = page.locator('.fm-database-view');
-  await expect(view.locator('.database-gallery-item')).toHaveCount(2);
+  await expect(view.locator('.database-gallery-item')).toHaveCount(3);
   await expect(view.locator('.database-gallery-item', { hasText: 'Lac' }).locator('.database-gallery-preview')).toHaveCSS('background-color', 'rgb(209, 220, 209)');
   await expect(view.locator('.database-gallery-item', { hasText: 'Col' }).locator('.database-gallery-preview img')).toHaveAttribute('src', '/landscape.svg');
+  // Without a cover, the card previews the start of the page as plain text.
+  await expect(view.locator('.database-gallery-item', { hasText: 'Notes' }).locator('.database-gallery-preview')).toHaveText('Départ\nPrendre le train de 8 h.', { useInnerText: true });
 });

@@ -9,3 +9,15 @@ export function pageIdFromHref(href: string): string | null {
 }
 export const pageHref = (id: string) => `./${encodeURIComponent(id)}`;
 
+/**
+ * The first lines of a page as plain text, for a gallery card: directives, comments, HTML tags, block markers
+ * (`#`, `-`, `>`, `[ ]`, `1.`) and inline marks are dropped.
+ * shortcut: line-based, so multi-line HTML can leak through; switch to the marked lexer (as PageIndex) if previews look wrong.
+ */
+export function previewText(content: string, lines = 6): string {
+  return content.split('\n')
+    .filter(line => !/^\s*(:{2,}|<!--|```|\|?\s*-{3,})/.test(line))
+    .map(line => line.replace(/<[^>]*>/g, '').replace(/^\s*(#{1,6}\s+|>\s*(\[![A-Z]+\]\s*)?|[-*+]\s+(\[[ xX]\]\s+)?|\d+[.)]\s+)/, '')
+      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/(\*\*|__|\*|_|~~|`)/g, '').trim())
+    .filter(Boolean).slice(0, lines).join('\n');
+}

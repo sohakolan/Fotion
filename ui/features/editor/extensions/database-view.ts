@@ -1,4 +1,4 @@
-import { DatabaseView as EngineDatabaseView, FotionMark, type Page } from '../../../../engine';
+import { DatabaseView as EngineDatabaseView, FotionMark, previewText, type Page } from '../../../../engine';
 import type { Transaction } from '@tiptap/pm/state';
 import { el, freeze, schemaOf, typeIcons, pill, valueEditor, propertyMenu, addPropertyMenu, openPopover, closePopover, store, formatDay, localToday, monthNames, stepMonth, monthDays, type DatabaseHost } from '../lib/database-cells';
 
@@ -423,6 +423,8 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
             // The page cover fills the preview, as Notion's « Couverture de la page ».
             const preview = el('div', `database-gallery-preview${row.cover ? ` cover-${row.cover}` : ''}`);
             if (row.cover === 'landscape') { const img = el('img'); img.src = '/landscape.svg'; img.alt = ''; preview.append(img); }
+            // Without a cover, Notion previews the start of the page content.
+            else if (!row.cover) preview.textContent = previewText(row.content ?? '');
             item.append(preview);
           }
           item.append(title, values); wrap.append(item);
