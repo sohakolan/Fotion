@@ -618,6 +618,17 @@ export default function App() {
     });
     onCleanup(() => events?.close());
     window.addEventListener('focus', follow); document.addEventListener('visibilitychange', follow);
+    // Preferences changed in another tab (unfolded pages, favourites order, recent pages, peek mode) apply here too.
+    const preferences = (event: StorageEvent) => {
+      if (!event.newValue) return;
+      let value: unknown; try { value = JSON.parse(event.newValue); } catch { return; }
+      if (event.key === 'fotion-expanded' && Array.isArray(value)) setExpanded(new Set(value as string[]));
+      if (event.key === 'fotion-favorite-order' && Array.isArray(value)) setFavoriteOrder(value as string[]);
+      if (event.key === 'fotion-recent' && Array.isArray(value)) setRecent(value as string[]);
+      if (event.key === 'fotion-center-peek' && typeof value === 'boolean') setCenterPeek(value);
+    };
+    window.addEventListener('storage', preferences);
+    onCleanup(() => window.removeEventListener('storage', preferences));
     onCleanup(() => { window.removeEventListener('focus', follow); document.removeEventListener('visibilitychange', follow); });
     window.addEventListener('keydown', keydown); window.addEventListener('beforeunload', unload); window.addEventListener('hashchange', followUrl);
     onCleanup(() => { clearTimeout(timer); clearTimeout(noticeTimer); window.removeEventListener('keydown', keydown); window.removeEventListener('beforeunload', unload); window.removeEventListener('hashchange', followUrl); });

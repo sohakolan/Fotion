@@ -2245,3 +2245,19 @@ test('a tab shows at once what another tab saved', async ({ page, context }) => 
   await expect(other.locator('.prose')).toHaveText('Texte partagé complété');
   await expect(other.getByLabel('Titre de la page', { exact: true })).toHaveValue(`Synchronisée ${tag} bis`);
 });
+
+test('unfolding a page in one tab unfolds it in the other', async ({ page, context }) => {
+  const tag = Date.now().toString(36);
+  const parent = (await (await page.request.post('/api/pages', { data: { title: `Dossier partagé ${tag}`, icon: '', parent: null, favorite: false, cover: '', content: '', trashed: false, order: -9 } })).json()) as { id: string };
+  await page.request.post('/api/pages', { data: { title: `Dedans ${tag}`, icon: '', parent: parent.id, favorite: false, cover: '', content: '', trashed: false } });
+  await page.goto('/');
+  const other = await context.newPage();
+  await other.goto('/');
+  const inside = other.getByRole('region', { name: 'Privé' }).locator('.page-row', { hasText: `Dedans ${tag}` });
+  await expect(inside).toHaveCount(0);
+  await page.bringToFront();
+  await page.getByRole('region', { name: 'Privé' }).locator('.page-row', { hasText: `Dossier partagé ${tag}` }).hover();
+  await page.getByRole('button', { name: `Déplier Dossier partagé ${tag}` }).click();
+  await expect(page.getByRole('region', { name: 'Privé' }).locator('.page-row', { hasText: `Dedans ${tag}` })).toBeVisible();
+  await expect(inside).toBeVisible();
+});
