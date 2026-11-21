@@ -375,7 +375,7 @@ export default function App() {
     const depth = () => props.depth || 0;
     const ancestors = () => props.ancestors || [];
     return <>
-      <div class="page-row" classList={{ selected: activeId() === props.page.id, 'page-drag-source': dragPage() === props.page.id, 'drop-before': pageDrop()?.id === props.page.id && pageDrop()?.placement === 'before', 'drop-after': pageDrop()?.id === props.page.id && pageDrop()?.placement === 'after', 'drop-inside': pageDrop()?.id === props.page.id && pageDrop()?.placement === 'inside' }} style={{ 'padding-left': `${8 + depth() * 16}px` }}
+      <div class="page-row" data-page-id={props.page.id} classList={{ selected: activeId() === props.page.id, 'page-drag-source': dragPage() === props.page.id, 'drop-before': pageDrop()?.id === props.page.id && pageDrop()?.placement === 'before', 'drop-after': pageDrop()?.id === props.page.id && pageDrop()?.placement === 'after', 'drop-inside': pageDrop()?.id === props.page.id && pageDrop()?.placement === 'inside' }} style={{ 'padding-left': `${8 + depth() * 16}px` }}
         draggable={!props.favorite}
         onDragStart={e => { if (props.favorite) { e.preventDefault(); return; } setDragPage(props.page.id); e.dataTransfer!.effectAllowed = 'move'; e.dataTransfer!.setData('text/x-fotion-page', props.page.id); }}
         onDragOver={e => { if (!dragPage() || props.favorite) return; const rect = e.currentTarget.getBoundingClientRect(); const offset = e.clientY - rect.top; const placement = offset < 8 ? 'before' : offset > rect.height - 8 ? 'after' : 'inside'; if (!planPageMove(pages(), dragPage(), props.page.id, placement).length) { setPageDrop(undefined); return; } e.preventDefault(); e.dataTransfer!.dropEffect = 'move'; setPageDrop({ id: props.page.id, placement }); }}

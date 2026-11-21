@@ -1206,3 +1206,23 @@ test('weeks can start on Sunday in date pickers and calendars', async ({ page })
   const first = await view.locator('.database-calendar-day').first().getAttribute('data-day');
   expect(new Date(`${first}T00:00:00`).getDay()).toBe(0);
 });
+
+test('a block dropped on a page of the sidebar moves into that page', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('fotion-sidebar-sections', JSON.stringify({ private: { collapsed: false, show: 10000, sort: 'manual' } })));
+  const target = (await (await page.request.post('/api/pages', { data: { title: 'Destination du bloc', icon: '', parent: null, favorite: false, cover: '', content: 'Déjà là', trashed: false } })).json()) as { id: string };
+  const source = await createDocument(page, 'Reste\n\nÀ déplacer', 'Source du bloc');
+  await page.locator('.prose > p', { hasText: 'À déplacer' }).hover();
+  const grip = page.getByRole('button', { name: 'Déplacer ou modifier le bloc', exact: true });
+  const from = (await grip.boundingBox())!, row = page.locator(`.sidebar .page-row[data-page-id="${target.id}"]`);
+  await row.scrollIntoViewIfNeeded();
+  const to = (await row.boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2); await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
+  await expect(row).toHaveClass(/block-drop-page/);
+  await page.mouse.up();
+  await expect(page.locator('.prose > p')).toHaveText(['Reste']);
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const pages = await (await page.request.get('/api/pages')).json() as { id: string; content: string }[];
+  expect(pages.find(p => p.id === target.id)!.content.trim()).toBe('Déjà là\n\nÀ déplacer');
+  expect(pages.find(p => p.id === source.id)!.content.trim()).toBe('Reste');
+});

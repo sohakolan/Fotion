@@ -137,7 +137,7 @@ Références : [S01](NOTION_REFERENCE.md#s01), [S04](NOTION_REFERENCE.md#s04), [
 - [ ] **FN-101** Ouvrir automatiquement une cible repliée après un survol prolongé.
 - [ ] **FN-102** Former des colonnes avec un dépôt à gauche/droite d’un bloc.
 - [ ] **FN-103** Afficher la différence entre insertion verticale, imbrication et colonne.
-- [ ] **FN-104** Déplacer/copier des blocs entre pages via la barre latérale.
+- [ ] **FN-104** [PARTIEL] Déplacer/copier des blocs entre pages via la barre latérale : un bloc glissé par ⋮⋮ sur une page de la barre latérale (rangée surlignée) part à la fin de cette page ; il ne quitte la page d’origine qu’une fois la destination enregistrée ([scénario navigateur](../tests/e2e/editor.spec.ts)). Restent la copie (⌥/Alt) et une sélection de plusieurs blocs.
 - [x] **FN-105** Faire glisser une pièce jointe depuis le système de fichiers.
 - [x] **FN-106** Déposer une image du presse-papiers ou d’un autre navigateur.
 - [ ] **FN-107** [PARTIEL] Réordonner et imbriquer des pages dans la barre latérale.

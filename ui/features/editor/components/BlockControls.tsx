@@ -5,7 +5,7 @@ import { blockAt, moveBlockTransaction, type Block } from '../../../../engine';
 import { Tooltip, altKey } from '../../../kit';
 
 type PositionedBlock = Block & { element: HTMLElement; left: number; top: number };
-export default function BlockControls(props: { editor: Editor; onMenu: (block: Block, x: number, y: number) => void; onAdd: (block: Block, above: boolean) => void }) {
+export default function BlockControls(props: { editor: Editor; onMenu: (block: Block, x: number, y: number) => void; onAdd: (block: Block, above: boolean) => void; onDropOnPage?: (pos: number, pageId: string) => void }) {
   const [hovered, setHovered] = createSignal<PositionedBlock>();
   const [drag, setDrag] = createSignal<{ text: string; x: number; y: number }>();
   const [line, setLine] = createSignal<{ x: number; y: number; width: number }>();
@@ -13,6 +13,8 @@ export default function BlockControls(props: { editor: Editor; onMenu: (block: B
   let target: { block: Block; after: boolean } | undefined;
   let startX = 0, startY = 0, pointerX = 0, pointerY = 0;
   let dragging = false, suppressClick = false;
+  /** The sidebar page row under the pointer while dragging, if any. */
+  let pageRow: HTMLElement | undefined;
   let frame = 0;
   let startDoc = props.editor.state.doc;
   const root = () => props.editor.view.dom;
@@ -60,6 +62,7 @@ export default function BlockControls(props: { editor: Editor; onMenu: (block: B
     cancelAnimationFrame(frame);
     source?.element.classList.remove('block-drag-source');
     document.body.classList.remove('block-dragging');
+    pageRow?.classList.remove('block-drop-page'); pageRow = undefined;
     source = undefined; target = undefined; dragging = false;
     setDrag(undefined); setLine(undefined); setHovered(undefined);
   }
@@ -95,10 +98,15 @@ export default function BlockControls(props: { editor: Editor; onMenu: (block: B
         frame = requestAnimationFrame(autoScroll);
       }
       setDrag({ text: source.node.textContent.slice(0, 80) || 'Bloc vide', x: pointerX + 15, y: pointerY + 15 });
+      // Over a page of the sidebar, the block will move into that page (Notion), not within this one.
+      const row = (document.elementFromPoint(pointerX, pointerY) as HTMLElement | null)?.closest<HTMLElement>('.sidebar .page-row[data-page-id]');
+      if (row !== pageRow) { pageRow?.classList.remove('block-drop-page'); pageRow = row ?? undefined; pageRow?.classList.add('block-drop-page'); }
+      if (pageRow) { target = undefined; setLine(undefined); return; }
       pickTarget(pointerX, pointerY);
     };
     const finish = () => {
-      if (dragging && source && target && props.editor.state.doc === startDoc) {
+      if (dragging && source && pageRow && props.editor.state.doc === startDoc) props.onDropOnPage?.(source.pos, pageRow.dataset.pageId!);
+      else if (dragging && source && target && props.editor.state.doc === startDoc) {
         const tr = moveBlockTransaction(props.editor.state, source, target.block, target.after);
         if (tr) props.editor.view.dispatch(tr);
       }
