@@ -2045,3 +2045,25 @@ test('undo in the title takes back the last run of typing, redo brings it back, 
   await expect(page.locator('.save-status')).toHaveText('Enregistré');
   expect(((await (await page.request.get('/api/pages')).json()) as { title: string }[]).some(p => p.title === 'Titre initial modifié')).toBe(true);
 });
+
+test('undo outside the text takes back an icon change, redo gives it again', async ({ page }) => {
+  const created = await createDocument(page, 'Contenu', 'Icône annulable');
+  const icon = page.getByRole('button', { name: 'Changer l’icône de la page' });
+  await expect(icon).toHaveText('📝');
+  await icon.click();
+  const picker = page.getByRole('dialog', { name: 'Icône de la page' });
+  await picker.getByLabel('Filtrer les emojis').fill('fusee');
+  await picker.getByRole('button', { name: 'Icône 🚀', exact: true }).click();
+  await expect(icon).toHaveText('🚀');
+  await page.locator('body').click({ position: { x: 900, y: 600 } });
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(icon).toHaveText('📝');
+  await expect(page.getByRole('status')).toContainText('Modification annulée');
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect(icon).toHaveText('🚀');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  expect(((await (await page.request.get('/api/pages')).json()) as { id: string; icon: string }[]).find(p => p.id === created.id)!.icon).toBe('🚀');
+  // Inside the text, ⌘Z stays the text's own undo: the icon is left alone.
+  await page.locator('.prose p').click(); await page.keyboard.press('ControlOrMeta+z');
+  await expect(icon).toHaveText('🚀');
+});

@@ -170,7 +170,28 @@ export default function App() {
     try { localStorage.setItem(recoveryKey, JSON.stringify(pages().filter(p => dirty.has(p.id)))); }
     catch { setError('La copie de secours du navigateur est indisponible. Gardez cet onglet ouvert jusqu’à l’enregistrement.'); }
   }
+  // Page settings changed outside the text (icon, cover, property values, layout): ⌘Z outside any field takes the last
+  // one back, ⌘⇧Z gives it again (Notion). Quick repeats of the same change are one step.
+  type SettingsStep = { id: string; keys: string; before: Partial<PageEdit>; at: number };
+  const undoableKeys = ['icon', 'cover', 'values', 'fullWidth', 'smallText', 'font'];
+  let settingsPast: SettingsStep[] = [], settingsFuture: SettingsStep[] = [], replaying = false;
+  const pick = (page: Page, keys: string[]) => Object.fromEntries(keys.map(key => [key, page[key as keyof Page]])) as Partial<PageEdit>;
+  function replaySettings(from: SettingsStep[], to: SettingsStep[]) {
+    const step = from.pop(), page = step && pages().find(p => p.id === step.id);
+    if (!step || !page) return false;
+    to.push({ ...step, before: pick(page, step.keys.split(',')), at: 0 });
+    replaying = true; update(step.before, step.id); replaying = false;
+    toast(from === settingsPast ? 'Modification annulée' : 'Modification rétablie');
+    return true;
+  }
   function update(patch: Partial<PageEdit>, id = activeId()) {
+    const keys = Object.keys(patch), page = pages().find(p => p.id === id);
+    if (!replaying && page && keys.length && keys.every(key => undoableKeys.includes(key))) {
+      const last = settingsPast.at(-1), now = Date.now();
+      if (last && last.id === id && last.keys === keys.join() && now - last.at < 800) last.at = now;
+      else settingsPast.push({ id, keys: keys.join(), before: pick(page, keys), at: now });
+      settingsFuture = [];
+    }
     setPages(list => list.map(p => p.id === id ? { ...p, ...patch } : p));
     dirty.add(id); setStatus('pending'); remember();
     clearTimeout(timer); timer = setTimeout(() => void flush(), 550);
@@ -528,6 +549,9 @@ export default function App() {
       if (restoringHistory()) { if (e.key === 'Escape' || e.metaKey || e.ctrlKey) e.preventDefault(); return; }
       if ((e.metaKey || e.ctrlKey) && ['k', 'p'].includes(e.key.toLowerCase())) { e.preventDefault(); openSearch(); }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); void flush(); }
+      // Outside the text and any field, ⌘Z / ⌘⇧Z act on the page settings history.
+      const field = (e.target as Element | null)?.closest?.('input, textarea, select, [contenteditable="true"]');
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'z' && !field && !modal() && (e.shiftKey ? replaySettings(settingsFuture, settingsPast) : replaySettings(settingsPast, settingsFuture))) e.preventDefault();
       if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'l' && activeId()) { e.preventDefault(); void copyLink(); }
       if ((e.metaKey || e.ctrlKey) && e.key === '\\') { e.preventDefault(); setSidebar(!sidebar()); }
       if (e.key === 'Escape') { setModal(null); setMenu(null); setPageContext(undefined); setDragPage(''); setPageDrop(undefined); }
