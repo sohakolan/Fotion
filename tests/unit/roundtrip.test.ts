@@ -201,3 +201,14 @@ test('an image alt text with [ ] or \\ stays the same through saves (escapes no 
   const alt = (read(written).json.content![0].attrs as { alt: string }).alt;
   assert.equal(alt, 'Plan [v2] \\ final', written);
 });
+
+test('pages from anywhere never turn into active scripts: dangerous links, handlers and blocks are neutralised', () => {
+  const html = (source: string) => { const editor = new Editor({ extensions: documentExtensions(), content: source, contentType: 'markdown' }); const out = editor.getHTML(); editor.destroy(); return out; };
+  for (const source of ['[clic](javascript:alert(1))', '[clic](JaVaScRiPt:alert(1))', '[clic](data:text/html,<script>alert(1)</script>)', '[clic](vbscript:x)', '<a href="javascript:alert(1)">a</a>']) {
+    assert.doesNotMatch(html(source), /href="(?:javascript|data|vbscript):/i, source);
+  }
+  assert.doesNotMatch(html('<span data-fotion-color="red" onclick="alert(1)">x</span>'), /onclick/i);
+  assert.doesNotMatch(html('<script>alert(1)</script>\n\nTexte'), /<script/i);
+  // Blocks pointing at a script are kept as written, shown as an inert notice.
+  for (const source of ['::embed{url=javascript:alert(1)}', '::bookmark{url=javascript:alert(1)}', '::video{src=javascript:alert(1)}']) assert.match(html(source), /class="fotion-directive"/, source);
+});
