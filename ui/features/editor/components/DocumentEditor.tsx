@@ -12,6 +12,7 @@ import { editorExtensions } from '../extensions/editor-extensions';
 import { TextSelection, AllSelection, NodeSelection } from '@tiptap/pm/state';
 import BlockControls from './BlockControls';
 import SelectionRectangle from './SelectionRectangle';
+import { WikiLinks } from '../extensions/wiki-links';
 import MediaDialog, { upload, mediaKindOf, type MediaKind, type MediaResult } from './MediaDialog';
 import { Menu, MenuItem, MenuDivider, MenuSearch, EmojiPicker, Switch, modKey } from '../../../kit';
 import { blockAt, moveBlockTransaction, isListItem, caretPosition, BlockSelection, blockRange, removeColumn, looksLikeMarkdown, readSources, writeWithSources, wikiTarget, type SourceMap, type Block } from '../../../../engine';
@@ -421,7 +422,7 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
     let sources: SourceMap = new Map();
     editor = new Editor({
       element,
-      extensions: [...editorExtensions(id => props.pages.find(page => page.id === id), trail, { pageId: () => props.pageId, pages: () => props.pages, update: props.onUpdatePage, createRow: (database, values, extra) => props.onCreateSubpage('', { parent: database, ...(values ? { values } : {}), ...extra }), open: id => (props.onPeekPage ?? props.onOpenPage)(id) }), Placeholder.configure({ placeholder: 'Appuyez sur « / » pour les commandes…' })],
+      extensions: [...editorExtensions(id => props.pages.find(page => page.id === id), trail, { pageId: () => props.pageId, pages: () => props.pages, update: props.onUpdatePage, createRow: (database, values, extra) => props.onCreateSubpage('', { parent: database, ...(values ? { values } : {}), ...extra }), open: id => (props.onPeekPage ?? props.onOpenPage)(id) }), Placeholder.configure({ placeholder: 'Appuyez sur « / » pour les commandes…' }), WikiLinks.configure({ hasTitle: title => props.pages.some(page => !page.trashed && normalizeSearch(page.title) === title) })],
       content: props.content,
       editable: props.editable,
       contentType: 'markdown',

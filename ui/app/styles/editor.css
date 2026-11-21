@@ -2395,3 +2395,4 @@ textarea.database-wrap { display: block; resize: none; height: auto; min-height:
 .prose .fotion-wiki-link { color: var(--text); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 2px; }
 .prose .fotion-footnote { margin: 2px 0; font-size: 13px; color: var(--muted); white-space: pre-wrap; }
 .prose .callout-title { font-weight: 600; margin-bottom: 2px; }
+.prose .fotion-wiki-link.unresolved { color: var(--muted); text-decoration-style: dashed; }

@@ -1041,8 +1041,13 @@ test('an Obsidian wiki link opens the page with that title, which lists it as a 
   await expect(page.locator('.backlinks')).toContainText('1 lien entrant');
 
   // A link to a title no page has yet creates that page, under the page holding the link.
-  await createDocument(page, 'À créer : [[Nouvelle idée wiki]].', 'Page source wiki');
+  const source = await createDocument(page, 'À créer : [[Nouvelle idée wiki]].', 'Page source wiki');
+  await expect(page.locator('.prose .fotion-wiki-link')).toHaveClass(/unresolved/);
   await page.locator('.prose .fotion-wiki-link').click();
   await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue('Nouvelle idée wiki');
   await expect(page.locator('.backlinks')).toContainText('1 lien entrant');
+  // Back on the source page, the link now resolves.
+  await page.goto(`/#${encodeURIComponent(source.id)}`);
+  await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue('Page source wiki');
+  await expect(page.locator('.prose .fotion-wiki-link')).not.toHaveClass(/unresolved/);
 });
