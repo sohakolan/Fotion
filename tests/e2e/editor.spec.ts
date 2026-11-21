@@ -481,6 +481,23 @@ test('page icon picker filters French emoji names, remembers recents and removes
   await expect(page.getByRole('button', { name: 'Changer l’icône de la page' })).toHaveCount(0);
 });
 
+test('deleting a page for good takes its sub-pages and says which pages still link to it', async ({ page }) => {
+  const tag = Date.now().toString(36);
+  const post = async (data: Record<string, unknown>) => (await (await page.request.post('/api/pages', { data: { icon: '', parent: null, favorite: false, cover: '', content: '', trashed: false, ...data } })).json()) as { id: string };
+  const top = await post({ title: `Archive ${tag}`, trashed: true });
+  const child = await post({ title: `Archive enfant ${tag}`, parent: top.id, trashed: true });
+  await post({ title: `Lectrice ${tag}`, content: `Voir [archive](./${encodeURIComponent(top.id)}) et [enfant](./${encodeURIComponent(child.id)}).` });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Corbeille', exact: true }).click();
+  const trash = page.getByRole('dialog', { name: 'Corbeille' });
+  await trash.getByRole('button', { name: `Supprimer définitivement Archive ${tag}` }).click();
+  await expect(trash.getByRole('alertdialog')).toContainText('1 sous-page sera supprimée avec elle. 1 page garde un lien vers elle, qui affichera « Page introuvable ».');
+  await trash.getByRole('button', { name: 'Oui, supprimer cette page' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '2 pages supprimées définitivement' })).toBeVisible();
+  const pages: { title: string }[] = await (await page.request.get('/api/pages')).json();
+  expect(pages.filter(p => p.title.startsWith('Archive') && p.title.endsWith(tag))).toEqual([]);
+});
+
 test('trash searches, restores and permanently deletes after confirmation', async ({ page }) => {
   for (const title of ['Brouillon à restaurer', 'Brouillon à effacer']) await page.request.post('/api/pages', { data: { title, icon: '🗑️', parent: null, favorite: false, cover: '', content: '', trashed: true } });
   await page.goto('/');
@@ -1713,13 +1730,15 @@ test('favourites reorder by drag without moving the pages in the tree, and keep 
   for (const name of ['Alpha', 'Bêta']) await page.request.post('/api/pages', { data: { title: `${name} ${tag}`, icon: '', parent: null, favorite: true, cover: '', content: '', trashed: false } });
   await page.goto('/');
   const favorites = page.getByRole('region', { name: 'Favoris' }).locator('.page-row', { hasText: tag });
-  await expect(favorites).toHaveText([new RegExp(`Alpha ${tag}`), new RegExp(`Bêta ${tag}`)]);
+  // Two pages without an order: whichever comes first, the drag puts the second above it.
+  await expect(favorites).toHaveCount(2);
+  const [first, second] = (await favorites.allTextContents()).map(text => text.trim());
   const before = await (await page.request.get('/api/pages')).json() as { title: string; order?: number; parent: string | null }[];
   await favorites.nth(1).dragTo(favorites.first(), { targetPosition: { x: 20, y: 2 } });
-  await expect(favorites).toHaveText([new RegExp(`Bêta ${tag}`), new RegExp(`Alpha ${tag}`)]);
+  await expect(favorites).toHaveText([second, first]);
   // The files are untouched: the tree order stays as it was.
   const after = await (await page.request.get('/api/pages')).json() as { title: string; order?: number; parent: string | null }[];
   expect(after.filter(p => p.title.includes(tag)).map(p => [p.title, p.order, p.parent])).toEqual(before.filter(p => p.title.includes(tag)).map(p => [p.title, p.order, p.parent]));
   await page.reload();
-  await expect(page.getByRole('region', { name: 'Favoris' }).locator('.page-row', { hasText: tag })).toHaveText([new RegExp(`Bêta ${tag}`), new RegExp(`Alpha ${tag}`)]);
+  await expect(page.getByRole('region', { name: 'Favoris' }).locator('.page-row', { hasText: tag })).toHaveText([second, first]);
 });

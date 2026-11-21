@@ -123,9 +123,16 @@ export default function App() {
   function openTrash() { setTrashQuery(''); setConfirmDelete(''); setModal('trash'); }
   async function removeForever(id: string) {
     if (!(await flush())) return;
-    const page = pages().find(p => p.id === id); if (!page) return;
-    try { await api(`/api/pages/${encodeURIComponent(id)}`, 'DELETE', { version: page.version }); setPages(list => list.filter(p => p.id !== id)); toast('Page supprimée définitivement'); }
-    catch (e) { setError((e as Error).message); }
+    // Its sub-pages, thrown away with it, go with it (deepest first): none is left without a parent.
+    const ids = [...descendantIds(pages(), id).reverse(), id];
+    try {
+      for (const each of ids) {
+        const page = pages().find(p => p.id === each); if (!page) continue;
+        await api(`/api/pages/${encodeURIComponent(each)}`, 'DELETE', { version: page.version });
+        setPages(list => list.filter(p => p.id !== each));
+      }
+      toast(ids.length > 1 ? `${ids.length} pages supprimées définitivement` : 'Page supprimée définitivement');
+    } catch (e) { setError((e as Error).message); }
     finally { setConfirmDelete(''); }
   }
   const parentPath = (page: Page) => { const parent = pages().find(p => p.id === page.parent); return parent ? parent.title || 'Sans titre' : ''; };
@@ -721,7 +728,11 @@ export default function App() {
           <button class="icon-button" aria-label={`Supprimer définitivement ${page.title || 'Sans titre'}`} title="Supprimer définitivement" onClick={() => setConfirmDelete(page.id)}><Trash2 size={16}/></button>
         </div>}</For>
         <Show when={!trashed().length}><div class="empty-trash"><Trash2 size={28}/><p>{trashQuery() ? 'Aucune page correspondante dans la corbeille.' : 'La corbeille est vide.'}</p></div></Show></div>
-        <Show when={confirmDelete()}>{id => <div class="trash-confirm" role="alertdialog" aria-label="Confirmer la suppression définitive"><p>Supprimer définitivement « {pages().find(p => p.id === id())?.title || 'Sans titre'} » ? Une copie reste dans l’historique du coffre.</p><div><button class="kit-button kit-button-secondary" onClick={() => setConfirmDelete('')}>Annuler</button><button class="kit-button kit-button-danger" onClick={() => void removeForever(id())}>Oui, supprimer cette page</button></div></div>}</Show>
+        <Show when={confirmDelete()}>{id => <div class="trash-confirm" role="alertdialog" aria-label="Confirmer la suppression définitive"><p>Supprimer définitivement « {pages().find(p => p.id === id())?.title || 'Sans titre'} » ? Une copie reste dans l’historique du coffre.{(() => {
+          const gone = new Set([id(), ...descendantIds(pages(), id())]), below = gone.size - 1;
+          const linking = new Set([...gone].flatMap(each => pageIndex.backlinks(indexed(), each).filter(p => !gone.has(p.id)).map(p => p.id))).size;
+          return `${below ? ` ${below} sous-page${below > 1 ? 's' : ''} ${below > 1 ? 'seront supprimées' : 'sera supprimée'} avec elle.` : ''}${linking ? ` ${linking} page${linking > 1 ? 's gardent' : ' garde'} un lien vers elle, qui affichera « Page introuvable ».` : ''}`;
+        })()}</p><div><button class="kit-button kit-button-secondary" onClick={() => setConfirmDelete('')}>Annuler</button><button class="kit-button kit-button-danger" onClick={() => void removeForever(id())}>Oui, supprimer cette page</button></div></div>}</Show>
       </div></Show>
       <Show when={modal() === 'help'}><div class="modal-content"><span class="modal-symbol">👋</span><h2>Faites place à vos idées.</h2><p>Les gestes essentiels pour vous sentir chez vous.</p><div class="shortcut-groups"><For each={shortcutGroups}>{group => <section><h3>{group.title}</h3><For each={group.items}>{([label, keys]) => <div class="shortcut-row"><span>{label}</span><kbd>{keys}</kbd></div>}</For></section>}</For></div></div></Show>
     </section></div></Show>
