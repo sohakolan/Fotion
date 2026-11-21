@@ -39,10 +39,13 @@ const encodePath = (path: string) => path.split('/').map(part => encodeURICompon
  * A page and its sub-pages as files to archive (Notion-like): `Titre.md`, sub-pages in a folder `Titre/`,
  * attachments under `attachments/` at the root. Links between exported pages and to attachments become relative
  * paths; other links stay as they are. Trashed pages are left out. Returns the files and the attachments to add.
+ * With several roots (every top-level page), the whole workspace is exported the same way.
  */
-export function exportTree(pages: readonly Pick<Page, 'id' | 'title' | 'icon' | 'parent' | 'content' | 'trashed'>[], rootId: string) {
-  const root = pages.find(page => page.id === rootId);
-  if (!root) return { files: [], attachments: [] as string[] };
+export function exportTree(pages: readonly Pick<Page, 'id' | 'title' | 'icon' | 'parent' | 'content' | 'trashed'>[], rootIds: string | readonly string[]) {
+  // Several roots (a whole workspace) share the top folder, with distinct names and links between them.
+  const roots = (typeof rootIds === 'string' ? [rootIds] : rootIds).flatMap(id => pages.filter(page => page.id === id));
+  if (!roots.length) return { files: [], attachments: [] as string[] };
+  const root = roots[0];
   const paths = new Map<string, string>(), order: string[] = [];
   const place = (page: typeof root, folder: string) => {
     const taken = new Set([...paths.values()].filter(path => path.startsWith(folder)).map(path => path.slice(folder.length)));
@@ -50,7 +53,7 @@ export function exportTree(pages: readonly Pick<Page, 'id' | 'title' | 'icon' | 
     paths.set(page.id, `${folder}${name}.md`); order.push(page.id);
     for (const child of pages.filter(other => other.parent === page.id && !other.trashed)) place(child, `${folder}${name}/`);
   };
-  place(root, '');
+  for (const each of roots) place(each, '');
   const attachments = new Set<string>();
   const files = order.map(id => {
     const page = pages.find(p => p.id === id)!, path = paths.get(id)!, up = '../'.repeat(path.split('/').length - 1);

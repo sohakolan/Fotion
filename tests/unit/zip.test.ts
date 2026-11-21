@@ -55,3 +55,16 @@ test('exportTree lays pages out as folders with relative links and collected att
   assert.ok(files[1].text.endsWith('Retour [Projet](../Projet.md) ![](../attachments/abc-a.png)'));
   assert.deepEqual(attachments, ['attachments/abc-a.png']);
 });
+
+test('exportTree with several roots exports a workspace with distinct names and links across roots', async () => {
+  const { exportTree } = await import('../../engine/pages/page-move');
+  const pages = [
+    { id: 'a.md', title: 'Notes', icon: '', parent: null, trashed: false, content: 'Voir [B](./b.md)' },
+    { id: 'b.md', title: 'Notes', icon: '', parent: null, trashed: false, content: '' },
+    { id: 'c.md', title: 'Sous', icon: '', parent: 'b.md', trashed: false, content: 'Retour [A](./a.md)' },
+  ];
+  const { files } = exportTree(pages, ['a.md', 'b.md']);
+  assert.deepEqual(files.map(f => f.path), ['Notes.md', 'Notes 2.md', 'Notes 2/Sous.md']);
+  assert.ok(files[0].text.endsWith('Voir [B](Notes%202.md)'));
+  assert.ok(files[2].text.endsWith('Retour [A](../Notes.md)'));
+});

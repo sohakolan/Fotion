@@ -1566,3 +1566,18 @@ test('a page exports with its sub-pages and images as a ZIP that imports back', 
   expect(annex.content).toMatch(/!\[\]\(attachments\/[0-9a-f]{12}-pixel\.png\)/);
   expect(copies.find(copy => copy.id === annex.parent)!.content).toContain(`(./${encodeURIComponent(annex.id)})`);
 });
+
+test('the whole workspace exports from the settings as one ZIP', async ({ page }) => {
+  await page.request.post('/api/pages', { data: { title: 'Jetée de l’espace', icon: '', parent: null, favorite: false, cover: '', content: '', trashed: true } });
+  await page.goto('/');
+  await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue('Mon espace');
+  await page.getByRole('button', { name: 'Paramètres', exact: true }).click();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Exporter (.zip)' }).click()]);
+  expect(download.suggestedFilename()).toBe('Espace Fotion.zip');
+  const bytes = await (await import('node:fs/promises')).readFile((await download.path())!);
+  const { readZip } = await import('../../engine/pages/zip');
+  const paths = (await readZip(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length) as ArrayBuffer)).map(f => f.path);
+  expect(paths).toContain('Mon espace.md');
+  expect(paths).toContain('Premiers pas.md');
+  expect(paths.some(path => path.includes('Jetée de l’espace'))).toBe(false);
+});

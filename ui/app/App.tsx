@@ -299,12 +299,14 @@ export default function App() {
     setMenu(null); toast('Page exportée en Markdown');
   }
   /** The page, its sub-pages and the files they show, as a ZIP laid out like a Notion export (FN-288). */
-  async function exportArchive() {
-    const page = active(); if (!page) return;
+  async function exportArchive(whole = false) {
+    const page = active(); if (!page && !whole) return;
     setMenu(null);
     if (!(await flush())) return;
     try {
-      const { files, attachments } = exportTree(pages(), page.id), encoder = new TextEncoder();
+      // The whole workspace: every top-level page that is not in the trash.
+      const roots = whole ? pages().filter(p => !p.parent && !p.trashed).sort(byOrder).map(p => p.id) : page!.id;
+      const { files, attachments } = exportTree(pages(), roots), encoder = new TextEncoder();
       const entries = files.map(file => ({ path: file.path, bytes: encoder.encode(file.text) }));
       for (const path of attachments) {
         const response = await fetch(`/${path}`);
@@ -312,7 +314,7 @@ export default function App() {
       }
       const archive = writeZip(entries);
       const url = URL.createObjectURL(new Blob([archive as Uint8Array<ArrayBuffer>], { type: 'application/zip' }));
-      const link = document.createElement('a'); link.href = url; link.download = `${page.title.replace(/[/\\:*?"<>|]/g, '-') || 'Sans titre'}.zip`; link.click();
+      const link = document.createElement('a'); link.href = url; link.download = whole ? 'Espace Fotion.zip' : `${page!.title.replace(/[/\\:*?"<>|]/g, '-') || 'Sans titre'}.zip`; link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       toast(`${files.length} page${files.length > 1 ? 's' : ''} exportée${files.length > 1 ? 's' : ''}`);
     } catch (e) { setError((e as Error).message); }
@@ -674,7 +676,7 @@ export default function App() {
         <SearchDialog pages={indexed()} index={pageIndex} workspace="Espace de Sohane" parentTitle={parentPath} onOpen={id => void navigate(id)} onOpenInNewTab={openInNewTab} onClose={() => setModal(null)}/>
       </Show>
       <Show when={modal() === 'move'}><div class="modal-content"><h2>Déplacer vers</h2><p>Choisissez la page qui contiendra « {pages().find(p => p.id === movingPage())?.title || 'Sans titre'} ».</p><input class="move-search" aria-label="Rechercher une destination" placeholder="Rechercher une page…" value={query()} onInput={e => setQuery(e.currentTarget.value)}/><div class="move-destinations"><button onClick={() => void movePage(movingPage(), null, 'root')}><LockKeyhole size={16}/>Privé <span>À la racine de l’espace</span></button><For each={results().filter(p => planPageMove(pages(), movingPage(), p.id, 'inside').length)}>{page => <button onClick={() => void movePage(movingPage(), page.id, 'inside')}><span>{page.icon || '📄'}</span>{page.title || 'Sans titre'}</button>}</For></div></div></Show>
-      <Show when={modal() === 'settings'}><div class="modal-content"><span class="modal-symbol">⚙️</span><h2>Votre espace</h2><p>Un peu plus à votre image.</p><div class="setting-row"><span><strong>Apparence</strong><small>Choisissez votre ambiance de travail.</small></span><select aria-label="Apparence" value={theme()} onChange={e => applyTheme(e.currentTarget.value)}><option value="system">Paramètre système</option><option value="light">Clair</option><option value="dark">Sombre</option></select></div><div class="setting-row"><span><strong>Premier jour de la semaine</strong><small>Calendriers et sélecteurs de date.</small></span><select aria-label="Premier jour de la semaine" value={(() => { try { return localStorage.getItem('fotion-week-start') ?? 'monday'; } catch { return 'monday'; } })()} onChange={e => { try { localStorage.setItem('fotion-week-start', e.currentTarget.value); } catch { /* not kept this time */ } }}><option value="monday">Lundi</option><option value="sunday">Dimanche</option></select></div><div class="setting-row"><span><strong>Stockage</strong><small>Documents Markdown sur cet ordinateur.</small></span><button class="secondary-button" onClick={() => setModal('files')}>Voir les fichiers</button></div><div class="settings-about"><span class="brand-mark">F</span><div><strong>Fotion</strong><small>Version 0.2 · Open source · MIT</small></div></div></div></Show>
+      <Show when={modal() === 'settings'}><div class="modal-content"><span class="modal-symbol">⚙️</span><h2>Votre espace</h2><p>Un peu plus à votre image.</p><div class="setting-row"><span><strong>Apparence</strong><small>Choisissez votre ambiance de travail.</small></span><select aria-label="Apparence" value={theme()} onChange={e => applyTheme(e.currentTarget.value)}><option value="system">Paramètre système</option><option value="light">Clair</option><option value="dark">Sombre</option></select></div><div class="setting-row"><span><strong>Premier jour de la semaine</strong><small>Calendriers et sélecteurs de date.</small></span><select aria-label="Premier jour de la semaine" value={(() => { try { return localStorage.getItem('fotion-week-start') ?? 'monday'; } catch { return 'monday'; } })()} onChange={e => { try { localStorage.setItem('fotion-week-start', e.currentTarget.value); } catch { /* not kept this time */ } }}><option value="monday">Lundi</option><option value="sunday">Dimanche</option></select></div><div class="setting-row"><span><strong>Stockage</strong><small>Documents Markdown sur cet ordinateur.</small></span><button class="secondary-button" onClick={() => setModal('files')}>Voir les fichiers</button></div><div class="setting-row"><span><strong>Exporter tout l’espace</strong><small>Toutes les pages et leurs fichiers, en une archive ZIP.</small></span><button class="secondary-button" onClick={() => { setModal(null); void exportArchive(true); }}>Exporter (.zip)</button></div><div class="settings-about"><span class="brand-mark">F</span><div><strong>Fotion</strong><small>Version 0.2 · Open source · MIT</small></div></div></div></Show>
       <Show when={modal() === 'files'}><div class="modal-content"><span class="modal-symbol">📂</span><h2>Des fichiers qui vous appartiennent.</h2><p>Chaque page est un document Markdown. Le titre, l’icône et les autres propriétés sont enregistrés dans son en-tête YAML.</p><div class="path-box"><FolderOpen size={18}/><code>Fotion / vault /</code><span>.md</span></div><p>Ouvrez ce dossier dans Obsidian ou votre éditeur préféré. Les anciennes versions sont conservées dans <code>vault/.history/</code>.</p><button class="secondary-button" onClick={async () => { if (await flush()) { await load(); toast('Fichiers actualisés'); } }}><RefreshCw size={15}/>Actualiser depuis le disque</button><button class="secondary-button" onClick={() => importInput.click()}><Upload size={15}/>Importer un fichier .md</button></div></Show>
       <Show when={modal() === 'versions'}><VersionHistory pageId={activeId()} restoring={restoringHistory()} onRestore={restoreVersion}/></Show>
       <Show when={modal() === 'trash'}><div class="trash-panel">
