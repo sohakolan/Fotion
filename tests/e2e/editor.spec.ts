@@ -1604,3 +1604,22 @@ test('plain text and HTML files import as pages', async ({ page }) => {
   expect(html).toContain('- un');
   expect(html).not.toMatch(/alert|color:red/);
 });
+
+test('a Word file imports with its headings, bold, italic and lists', async ({ page }) => {
+  const { writeZip } = await import('../../engine/pages/zip');
+  const w = (body: string) => `<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}</w:body></w:document>`;
+  const xml = w([
+    '<w:p><w:pPr><w:pStyle w:val="Titre1"/></w:pPr><w:r><w:t>Chapitre Word</w:t></w:r></w:p>',
+    '<w:p><w:r><w:t xml:space="preserve">Du </w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>gras</w:t></w:r><w:r><w:t xml:space="preserve">, de l’</w:t></w:r><w:r><w:rPr><w:i/></w:rPr><w:t>italique</w:t></w:r><w:r><w:rPr><w:b w:val="0"/></w:rPr><w:t xml:space="preserve"> &amp; &lt;rien&gt;.</w:t></w:r></w:p>',
+    '<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>premier</w:t></w:r></w:p>',
+    '<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>second</w:t></w:r></w:p>',
+    '<w:p><w:r><w:t>Fin.</w:t></w:r></w:p>',
+  ].join(''));
+  const docx = Buffer.from(writeZip([{ path: '[Content_Types].xml', bytes: new TextEncoder().encode('<Types/>') }, { path: 'word/document.xml', bytes: new TextEncoder().encode(xml) }]));
+  await createDocument(page, 'Départ', 'Avant import Word');
+  await page.locator('input[type=file][accept*=".docx"]').setInputFiles({ name: 'Rapport Word.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: docx });
+  await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue('Rapport Word');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const content = ((await (await page.request.get('/api/pages')).json()) as { title: string; content: string }[]).find(p => p.title === 'Rapport Word')!.content;
+  expect(content).toBe('# Chapitre Word\n\nDu **gras**, de l’*italique* & &lt;rien>.\n\n- premier\n- second\n\nFin.');
+});

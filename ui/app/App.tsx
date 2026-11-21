@@ -4,7 +4,7 @@ import type { Editor } from '@tiptap/core';
 import { PageTitle } from '../features/pages';
 import { PageIndex, normalizeSearch, coverImage, pageHref, resolveImportLink, readZip, withoutNotionId, FotionMark } from '../../engine';
 import { VersionHistory } from '../features/pages';
-import { DocumentEditor, PageProperties, upload, htmlToMarkdown, textToMarkdown } from '../features/editor';
+import { DocumentEditor, PageProperties, upload, htmlToMarkdown, textToMarkdown, docxToMarkdown } from '../features/editor';
 import type { Page, PageEdit } from '../../engine';
 import { byOrder, planPageMove, descendantIds, exportTree, writeZip, countWords, countCharacters, type PagePlacement } from '../../engine';
 import { Menu, MenuItem, MenuDivider, MenuFootnote, MenuLabel, Switch, EmojiPicker, modKey } from '../kit';
@@ -329,6 +329,12 @@ export default function App() {
   }
   /** Imports one file: Markdown as a page, CSV as a full-page database. Returns the page to open. */
   async function importOne(file: File): Promise<Page> {
+    // A Word file carries its images: its size says little about the text, which is all that is kept.
+    if (/\.docx$/i.test(file.name)) {
+      const page = await api<Page>('/api/import', 'POST', { name: file.name.replace(/\.docx$/i, '.md'), raw: await docxToMarkdown(file) });
+      setPages(list => [...list, page]);
+      return page;
+    }
     if (file.size > 2_000_000) throw new Error(`${file.name} : le fichier doit faire moins de 2 Mo.`);
     const raw = await file.text();
     // A CSV file becomes a full-page database: one page per line, one property per column (types guessed).
@@ -401,7 +407,7 @@ export default function App() {
         const dir = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
         const database = /\.(md|markdown)$/i.test(file.name) && imported.get(`${dir}.csv`);
         if (database && await mergeRowPage(database, file)) continue;
-        if (/\.(md|markdown|csv|txt|html?)$/i.test(file.name)) imported.set(path, await importOne(file));
+        if (/\.(md|markdown|csv|txt|html?|docx)$/i.test(file.name)) imported.set(path, await importOne(file));
         // A file from a Fotion export already carries the vault's hash prefix: the vault adds it again from the content.
         else assets.set(path, (await upload(/^[0-9a-f]{12}-/.test(file.name) ? new File([file], file.name.slice(13), { type: file.type }) : file)).path);
       } catch (e) { failures.push(`${file.name} : ${(e as Error).message}`); }
@@ -552,7 +558,7 @@ export default function App() {
   }
 
   return <div class="app-shell">
-    <input ref={importInput} type="file" multiple accept=".md,.markdown,text/markdown,.csv,text/csv,.zip,application/zip,.txt,text/plain,.html,.htm,text/html" hidden onChange={importFile}/>
+    <input ref={importInput} type="file" multiple accept=".md,.markdown,text/markdown,.csv,text/csv,.zip,application/zip,.txt,text/plain,.html,.htm,text/html,.docx" hidden onChange={importFile}/>
     {/* A whole folder: its Markdown and CSV files, and the images and files they link to. */}
     <input ref={folderInput} type="file" {...{ webkitdirectory: '' }} hidden aria-label="Importer un dossier" onChange={importFile}/>
     <Show when={!sidebar() && !sidebarPeek()}><div class="sidebar-edge" aria-hidden="true" onMouseEnter={() => setSidebarPeek(true)}/></Show>
