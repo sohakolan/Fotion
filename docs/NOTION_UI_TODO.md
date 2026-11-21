@@ -399,7 +399,7 @@ Critères propres à Fotion : exigences de fiabilité/recette proposées, pas fo
 - [ ] **UI-283** Chaque contrôle possède normal, hover, focus, pressed et disabled lorsque pertinent.
 - [ ] **UI-284** Chaque action asynchrone possède attente, succès, erreur et possibilité de reprise.
 - [ ] **UI-285** Chaque liste possède vide, une entrée, beaucoup d’entrées et libellés très longs.
-- [ ] **UI-286** [PARTIEL] Échap ferme uniquement la couche supérieure et restitue le focus (vérifié pour les fenêtres modales et le menu de page, [scénarios navigateur](../tests/e2e/editor.spec.ts)) ; menus imbriqués à recetter.
+- [ ] **UI-286** [PARTIEL] Échap ferme uniquement la couche supérieure et restitue le focus (vérifié pour les fenêtres modales, le menu de page et les menus des bases — options de vue, filtre, propriété : Échap rend le focus au bouton d’origine, même redessiné entre-temps ; [scénarios navigateur](../tests/e2e/editor.spec.ts), [bases](../tests/e2e/database.spec.ts)) ; menus imbriqués de l’éditeur à recetter.
 - [ ] **UI-287** [PARTIEL] Clic extérieur ferme la bonne couche sans exécuter un contrôle situé derrière (vérifié pour le menu de page : un clic sur « Accueil » derrière le ferme sans ouvrir l’accueil) ; autres menus à recetter.
 - [ ] **UI-288** Les menus imbriqués restent ouverts lors du passage du pointeur entre les couches.
 - [ ] **UI-289** [PARTIEL] Tab/Maj+Tab suivent un ordre logique et restent dans les fenêtres modales (vérifié pour Paramètres, Aide et Recherche, [scénario navigateur](../tests/e2e/editor.spec.ts)) ; l’ordre logique de toute l’application reste à recetter.

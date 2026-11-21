@@ -1103,3 +1103,16 @@ test('a date property can show its dates as day/month/year or relative to today'
   expect(saved.find(p => p.id === database.id)!.database!.properties[0]).toMatchObject({ dateFormat: 'relative' });
   expect(saved.find(p => p.parent === database.id)!.values).toEqual({ quand: `${today}T10:00` });
 });
+
+test('Escape closes a database menu and gives the focus back to what opened it', async ({ page }) => {
+  const database = await post(page, { title: 'Focus menus', database: { properties: [{ id: 'etat', name: 'État', type: 'text' }] } });
+  await createDocument(page, `::database-view{src=${database.id}}`, 'Menus au clavier');
+  const view = page.locator('.fm-database-view');
+  for (const opener of [view.getByRole('button', { name: 'Options de la vue' }), view.getByRole('button', { name: 'Filtrer' }), view.locator('th[data-property="etat"] button').first()]) {
+    await opener.click();
+    await expect(page.locator('.database-menu')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.database-menu')).toHaveCount(0);
+    await expect(opener).toBeFocused();
+  }
+});

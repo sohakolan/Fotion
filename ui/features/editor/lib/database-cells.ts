@@ -33,6 +33,18 @@ export const databaseOf = (row: Page | undefined, pages: Page[]) => { const pare
 
 // One popover at a time, closed by a click outside or Escape, like Notion's menus.
 let popover: HTMLElement | undefined;
+/** What opened the menu: Escape gives it the focus back, or to its twin when the view has been redrawn since. */
+let popoverAnchor: { element: HTMLElement; container: HTMLElement | null; name: string } | undefined;
+const nameOf = (element: Element) => element.getAttribute('aria-label') ?? element.textContent ?? '';
+function focusAnchor() {
+  if (!popoverAnchor) return;
+  const { element, container, name } = popoverAnchor;
+  // A frame later: a view that lost the focus to the menu redraws on the next frame, replacing the anchor.
+  requestAnimationFrame(() => {
+    const twin = element.isConnected ? element : [...(container?.querySelectorAll<HTMLElement>('button, input') ?? [])].find(other => nameOf(other) === name);
+    twin?.focus();
+  });
+}
 export function closePopover() { popover?.remove(); popover = undefined; }
 let listening = false;
 // Escape first closes a dropdown open inside the menu, then the menu.
@@ -43,13 +55,17 @@ export function openPopover(anchor: HTMLElement, className: string, build: (box:
   if (!listening) {
     listening = true;
     document.addEventListener('pointerdown', event => { if (popover && !popover.contains(event.target as globalThis.Node)) closePopover(); }, true);
-    document.addEventListener('keydown', event => { if (popover && event.key === 'Escape' && !openDropdown(event.target)) { event.stopPropagation(); closePopover(); } }, true);
+    document.addEventListener('keydown', event => {
+      if (!popover || event.key !== 'Escape' || openDropdown(event.target)) return;
+      event.stopPropagation(); closePopover();
+      focusAnchor();
+    }, true);
   }
   const box = el('div', `database-menu popover kit-menu ${className}`);
   build(box);
   const rect = anchor.getBoundingClientRect();
   Object.assign(box.style, { position: 'fixed', left: `${Math.max(8, Math.min(rect.left, window.innerWidth - 268))}px`, top: `${Math.min(rect.bottom + 4, window.innerHeight - 320)}px` });
-  document.body.append(box); popover = box;
+  document.body.append(box); popover = box; popoverAnchor = { element: anchor, container: anchor.closest('.fm-database-view, .page-properties'), name: nameOf(anchor) };
   box.querySelector<HTMLElement>('input, button')?.focus();
   return box;
 }
