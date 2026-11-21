@@ -420,6 +420,15 @@ test('a table footer calculates a column on the shown rows; the row menu duplica
   await view.getByRole('button', { name: 'Options de la vue' }).click();
   await page.locator('.view-menu').getByRole('menuitemcheckbox', { name: 'Étiquettes' }).click();
   await expect(view.locator('thead th')).toHaveText(['AaNom', '#Nombre', '☰Étiquettes', '+']);
+
+  // The view menu lists visible properties in the view's order; dragging one there reorders the columns too.
+  await view.getByRole('button', { name: 'Options de la vue' }).click();
+  const menu = page.locator('.view-menu');
+  await expect(menu.getByRole('menuitemcheckbox')).toHaveText([/Nombre/, /Étiquettes/]);
+  await menu.locator('[data-property="tags"]').dragTo(menu.locator('[data-property="nombre"]'));
+  await expect(menu.getByRole('menuitemcheckbox')).toHaveText([/Étiquettes/, /Nombre/]);
+  await page.keyboard.press('Escape');
+  await expect(view.locator('thead th')).toHaveText(['AaNom', '☰Étiquettes', '#Nombre', '+']);
 });
 
 test('a gallery card shows the cover of its page, or the start of its content', async ({ page }) => {

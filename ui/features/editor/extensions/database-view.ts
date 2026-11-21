@@ -78,12 +78,20 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
             box.append(button);
           }
           box.append(el('div', 'popover-heading', 'Propriétés'));
-          for (const property of schemaOf(database)) {
+          // Visible properties first, in the view's order (drag to reorder), then the hidden ones, as in Notion.
+          const shownList = visible(database), reopen = () => viewMenu(anchor, host.pages().find(p => p.id === database.id) ?? database);
+          for (const property of [...shownList, ...schemaOf(database).filter(p => !shownList.some(s => s.id === p.id))]) {
             const button = el('button', 'kit-menu-item'); button.type = 'button'; button.setAttribute('role', 'menuitemcheckbox');
-            const shown = visible(database).some(p => p.id === property.id); button.setAttribute('aria-checked', String(shown));
+            const shown = shownList.some(s => s.id === property.id); button.setAttribute('aria-checked', String(shown));
+            if (shown && editor.isEditable) {
+              button.draggable = true; button.dataset.property = property.id;
+              button.addEventListener('dragstart', event => event.dataTransfer?.setData('application/x-fotion-property', property.id));
+              button.addEventListener('dragover', event => { if (event.dataTransfer?.types.includes('application/x-fotion-property')) event.preventDefault(); });
+              button.addEventListener('drop', event => { event.preventDefault(); const id = event.dataTransfer?.getData('application/x-fotion-property'); if (id) { moveProperty(database, id, property.id); reopen(); } });
+            }
             button.append(el('span', 'database-type-icon', typeIcons[property.type]), property.name, el('span', 'database-menu-check', shown ? '👁' : ''));
             button.setAttribute('aria-label', property.name);
-            button.addEventListener('click', () => { toggleProperty(database, property.id); viewMenu(anchor, host.pages().find(p => p.id === database.id) ?? database); });
+            button.addEventListener('click', () => { toggleProperty(database, property.id); reopen(); });
             box.append(button);
           }
           if (settings().layout === 'gallery') {
