@@ -20,7 +20,7 @@ Références : [S01](NOTION_REFERENCE.md#s01), [S02](NOTION_REFERENCE.md#s02), [
 - [ ] **FN-006** [PARTIEL] Réordonner les pages et déplacer une page vers un autre parent.
 - [x] **FN-007** Refuser une relation parent-enfant cyclique, y compris à travers plusieurs niveaux.
 - [ ] **FN-008** [PARTIEL] Déplacer une page à la racine depuis une sous-page.
-- [ ] **FN-009** [PARTIEL] Dupliquer une page ; compléter la duplication récursive de ses descendants et médias : la copie emporte ses sous-pages à tous les niveaux (lignes de base comprises), chacune sous la copie de son parent ; les pages de la corbeille ne sont pas copiées ; les médias restent partagés (mêmes fichiers `attachments/`) ([scénario navigateur](../tests/e2e/editor.spec.ts)). Restent les liens internes vers les sous-pages, qui pointent encore vers les originaux (FN-179).
+- [x] **FN-009** Dupliquer une page ; compléter la duplication récursive de ses descendants et médias : la copie emporte ses sous-pages à tous les niveaux (lignes de base comprises), chacune sous la copie de son parent ; les pages de la corbeille ne sont pas copiées ; les médias restent partagés (mêmes fichiers `attachments/`) ([scénario navigateur](../tests/e2e/editor.spec.ts)). Dans les copies, les liens vers les pages copiées (mentions, blocs de lien, vues de base, ordre des lignes, relations) mènent aux copies ; les liens vers des pages hors du sous-arbre restent tels quels.
 - [ ] **FN-010** [PARTIEL] Mettre une page en favori et la retirer des favoris.
 - [ ] **FN-011** Réordonner les favoris indépendamment de l’arborescence.
 - [x] **FN-012** Ouvrir une page à partir d’une URL stable, y compris après rechargement direct.
@@ -236,7 +236,7 @@ Format FotionMark : [format disque des bases](FOTIONMARK_TODO.md#format-disque) 
 - [ ] **FN-176** [PARTIEL] Modifier plusieurs entrées en une action.
 - [ ] **FN-177** Verrouiller la structure d’une base tout en permettant les éditions autorisées.
 - [ ] **FN-178** [PARTIEL] Ouvrir une ligne en aperçu centré, latéral ou pleine page.
-- [ ] **FN-179** Conserver les liens entre entrées lors d’une duplication/exportation.
+- [ ] **FN-179** [PARTIEL] Conserver les liens entre entrées lors d’une duplication/exportation : à la duplication d’une page ou d’une base, les liens entre pages copiées (relations, ordre, mentions, vues) sont reportés sur les copies ; reste l’exportation.
 - [x] **FN-180** Définir une représentation disque documentée pour schémas, vues et propriétés ([FotionMark](FOTIONMARK.md#bases-de-données), FM-053/FM-054/FM-069).
 - [ ] **FN-181** Reconstituer la base à partir du coffre sans dépendre d’un cache opaque.
 

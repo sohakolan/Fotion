@@ -204,7 +204,7 @@ export default function App() {
     try {
       const source = duplicate ? pages().find(p => p.id === sourceId) : undefined;
       const page = await api<Page>('/api/pages', 'POST', source ? { ...source, title: `${source.title} (copie)`, favorite: false } : { ...blank, parent, order: Math.max(0, ...visible().filter(p => p.parent === parent).map(p => p.order ?? 0)) + 1024 });
-      const created = [page];
+      const created = [page], relinked = new Map<string, Partial<PageEdit>>();
       // A duplicate takes its sub-pages along, at every depth (database rows included), each under its parent's copy.
       if (source) {
         const copies = new Map([[source.id, page.id]]);
@@ -214,8 +214,18 @@ export default function App() {
           const copy = await api<Page>('/api/pages', 'POST', { ...child, parent: copies.get(child.parent!)!, favorite: false });
           copies.set(child.id, copy.id); created.push(copy);
         }
+        // Links inside the copies (mentions, link blocks, database views, row order, relations) point to the copies.
+        // Page ids are unique strings (UUIDs), so replacing them everywhere cannot touch anything else.
+        const remap = <T,>(value: T): T => { let text = JSON.stringify(value); for (const [from, to] of copies) text = text.split(from).join(to); return JSON.parse(text) as T; };
+        for (const copy of created) {
+          const fields: Partial<PageEdit> = { content: copy.content, values: copy.values, ...(copy.database ? { database: copy.database } : {}) };
+          const fixed = remap(fields);
+          if (JSON.stringify(fixed) !== JSON.stringify(fields)) relinked.set(copy.id, fixed);
+        }
       }
       setPages(list => [...list, ...created]);
+      // Saved like any edit, once the copies are in the list.
+      for (const [id, fields] of relinked) update(fields, id);
       if (parent) setExpanded(s => new Set([...s, parent]));
       await navigate(page.id);
       requestAnimationFrame(() => { titleInput?.focus(); titleInput?.select(); });

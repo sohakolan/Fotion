@@ -1431,6 +1431,9 @@ test('duplicating a page copies its sub-pages, keeping their structure', async (
   const child = await post({ title: 'Chapitre', parent: parent.id, content: 'Texte du chapitre' });
   await post({ title: 'Section', parent: child.id });
   await post({ title: 'Brouillon jeté', parent: parent.id, trashed: true });
+  // The page links to its chapter: in the copy, the link must lead to the copied chapter.
+  const current = (await (await page.request.get('/api/pages')).json() as { id: string; version: string }[]).find(p => p.id === parent.id)!;
+  await page.request.put(`/api/pages/${parent.id}`, { data: { ...current, content: `Racine\n\n::link-to-page{page=${child.id}}` } });
   await page.reload();
   await page.getByRole('button', { name: 'Options de la page' }).click();
   await page.getByRole('menuitem', { name: 'Dupliquer' }).click();
@@ -1443,4 +1446,6 @@ test('duplicating a page copies its sub-pages, keeping their structure', async (
   expect(chapters[0].content.trim()).toBe('Texte du chapitre');
   expect(pages.filter(p => p.parent === chapters[0].id).map(p => p.title)).toEqual(['Section']);
   expect(pages.filter(p => p.parent === parent.id).map(p => p.title).sort()).toEqual(['Brouillon jeté', 'Chapitre']);
+  expect(copy.content).toContain(`::link-to-page{page=${chapters[0].id}}`);
+  expect(pages.find(p => p.id === parent.id)!.content).toContain(`::link-to-page{page=${child.id}}`);
 });
