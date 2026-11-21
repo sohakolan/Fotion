@@ -378,6 +378,20 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
     if (!page || editor.state.doc.nodeAt(pos) !== node) return;
     editor.chain().focus().insertContentAt({ from: pos, to: pos + node.nodeSize }, { type: 'link-to-page', attrs: { attributes: { page: page.id } } }).run();
   }
+  /** The page a link-to-page block shows, when it can come back here as blocks (no sub-pages left behind). */
+  const linkedPage = (pos: number) => {
+    const node = editor.state.doc.nodeAt(pos), id = node?.type.name === 'link-to-page' ? node.attrs.attributes?.page as string : undefined;
+    return props.pages.find(page => page.id === id && !page.trashed);
+  };
+  /** The reverse of « Transformer en page »: the link becomes a toggle (title, then the page's text); the page goes to the trash. */
+  function bringPageBack(pos: number) {
+    const node = editor.state.doc.nodeAt(pos), page = linkedPage(pos);
+    closeBlockMenu();
+    if (!node || !page || props.pages.some(other => other.parent === page.id && !other.trashed)) return;
+    const body = (editor.markdown?.parse(page.content).content ?? []).filter(block => block.type);
+    editor.chain().focus().insertContentAt({ from: pos, to: pos + node.nodeSize }, { type: 'toggle', content: [{ type: 'toggleSummary', content: page.title ? [{ type: 'text', text: page.title }] : [] }, ...(body.length ? body : [{ type: 'paragraph' }])] }).run();
+    props.onUpdatePage(page.id, { trashed: true });
+  }
   function transformBlock(label: string, action: (chain: ChainedCommands) => ChainedCommands) {
     const pos = blockMenu()?.pos; if (pos === undefined) return;
     if (label === 'Page') { void turnIntoPage(pos); return; }
@@ -675,6 +689,10 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
         }}</Show>
         <MenuItem icon={<Copy size={16}/>} shortcut={`${modKey}+D`} onClick={() => { duplicateBlock(position().pos); closeBlockMenu(); }}>Dupliquer</MenuItem>
         <MenuItem icon={<Repeat2 size={16}/>} submenu onClick={() => setTransform(true)}>Transformer en</MenuItem>
+        <Show when={linkedPage(position().pos)}>{linked => {
+          const parent = () => props.pages.some(other => other.parent === linked().id && !other.trashed);
+          return <MenuItem icon={<CornerUpRight size={16}/>} disabled={parent()} title={parent() ? 'Cette page a des sous-pages : déplacez-les d’abord.' : undefined} onClick={() => bringPageBack(position().pos)}>Réintégrer la page ici</MenuItem>;
+        }}</Show>
         <Show when={editor.state.doc.nodeAt(position().pos)?.type.name === 'callout'}><MenuDivider/><MenuItem icon={<PaintRoller size={16}/>} submenu onClick={() => {
           const { pos, x, y } = position(); closeBlockMenu();
           setColorMenu({ from: pos + 1, to: pos + 1, blockPos: pos, x: Math.max(8, Math.min(x, window.innerWidth - 242)), y: Math.max(8, Math.min(y, window.innerHeight - 440)) });

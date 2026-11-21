@@ -1648,4 +1648,14 @@ test('a block turns into a page: its text becomes the title, a toggle body the p
   expect(source).toContain(`::link-to-page{page=${plan.id}}`);
   expect(source).not.toContain('Plan détaillé');
   expect(source.trim().endsWith('Fin')).toBe(true);
+
+  // And back: the plan's link becomes a toggle again; the page goes to the trash.
+  const link = page.locator('.prose > *').nth(1);
+  await link.hover();
+  await page.getByRole('button', { name: 'Déplacer ou modifier le bloc', exact: true }).click();
+  await page.getByRole('menu', { name: 'Options du bloc' }).getByRole('menuitem', { name: 'Réintégrer la page ici' }).click();
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  await expect.poll(async () => ((await (await page.request.get('/api/pages')).json()) as { id: string; content: string; trashed: boolean }[]).find(p => p.id === doc.id)!.content)
+    .toBe(`::link-to-page{page=${idea.id}}\n\n<details>\n<summary>Plan détaillé</summary>\n\nÉtape **une**\n\n</details>\n\nFin`);
+  expect(((await (await page.request.get('/api/pages')).json()) as { id: string; trashed: boolean }[]).find(p => p.id === plan.id)!.trashed).toBe(true);
 });
