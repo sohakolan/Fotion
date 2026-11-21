@@ -83,3 +83,60 @@ test('random documents (FM-022): written once, they read back the same and writi
   }
   assert.deepEqual(failures.slice(0, 3), []);
 });
+
+/** Adjacent text with the same marks as one node, as the editor keeps it; empty text dropped. */
+const normalize = (node: Record<string, unknown>): Record<string, unknown> => {
+  const content = (node.content as Record<string, unknown>[] | undefined)?.map(normalize).reduce<Record<string, unknown>[]>((list, child) => {
+    const last = list[list.length - 1];
+    if (child.type === 'text' && last?.type === 'text' && JSON.stringify(last.marks ?? []) === JSON.stringify(child.marks ?? [])) last.text = `${last.text}${child.text}`;
+    else if (!(child.type === 'text' && !child.text)) list.push({ ...child });
+    return list;
+  }, []);
+  return content ? { ...node, content } : node;
+};
+
+test('random documents typed in the editor (FM-022): any text and marks are written so they read back the same', () => {
+  // Realistic writing: words, spaces and French punctuation; marks on whole words; Markdown signs in plain text.
+  const letters = 'abcdeéèàçmnopqrstuvxyz';
+  const specials = ['*', '_', '#', '[', ']', '<', '>', '&', '`', '\\', '|', '~', '$', '-', '+', '1.', '!', '(', ')', ':'];
+  const marks = [[], [], [], [{ type: 'bold' }], [{ type: 'italic' }], [{ type: 'strike' }], [{ type: 'code' }], [{ type: 'underline' }], [{ type: 'bold' }, { type: 'italic' }], [{ type: 'link', attrs: { href: 'https://example.com/a' } }]];
+  const failures: string[] = [];
+  for (let seed = 1; seed <= 400; seed++) {
+    const r = random(seed * 7919);
+    const word = () => Array.from({ length: 1 + r.int(7) }, () => letters[r.int(letters.length)]).join('');
+    const plainText = () => Array.from({ length: 1 + r.int(4) }, () => r.int(4) === 0 ? r.pick(specials) : word()).join(r.pick([' ', ' ', ', ', '. ', ' ; ', ' : ', ' ! ', ' ? ']));
+    const inline = () => {
+      const nodes: { type: string; text: string; marks: object[] }[] = [];
+      for (let i = 0, n = 1 + r.int(5); i < n; i++) {
+        const chosen = r.pick(marks);
+        if (i) nodes.push({ type: 'text', text: r.pick([' ', ', ', ' (', ') ', ' « ', ' » ']), marks: [] });
+        nodes.push({ type: 'text', text: chosen.length ? word() : plainText(), marks: chosen });
+      }
+      return nodes;
+    };
+    const paragraph = () => ({ type: 'paragraph', content: inline() });
+    const block = () => r.pick([
+      paragraph, paragraph, paragraph,
+      () => ({ type: 'heading', attrs: { level: 1 + r.int(3) }, content: inline() }),
+      () => ({ type: 'bulletList', content: [{ type: 'listItem', content: [paragraph()] }, { type: 'listItem', content: [paragraph()] }] }),
+      () => ({ type: 'orderedList', attrs: { start: 1 }, content: [{ type: 'listItem', content: [paragraph()] }] }),
+      () => ({ type: 'taskList', content: [{ type: 'taskItem', attrs: { checked: r.int(2) === 1 }, content: [paragraph()] }] }),
+      () => ({ type: 'blockquote', content: [paragraph()] }),
+      () => ({ type: 'codeBlock', attrs: { language: r.pick([null, 'ts']) }, content: [{ type: 'text', text: `${word()}\n${word()}` }] }),
+    ])();
+    // Two lists of the same kind side by side are one list in Markdown (and the editor joins them): a paragraph parts them.
+    const content: { type: string }[] = [];
+    for (let i = 0, n = 1 + r.int(4); i < n; i++) { const next = block(); if (content.length && content[content.length - 1].type === next.type && /List$/.test(next.type)) content.push(paragraph()); content.push(next); }
+    const doc = { type: 'doc', content };
+    try {
+      const editor = new Editor({ extensions: documentExtensions(), content: doc });
+      const original = normalize(editor.getJSON() as Record<string, unknown>), written = editor.getMarkdown();
+      editor.destroy();
+      const back = normalize(read(written).json as Record<string, unknown>);
+      if (JSON.stringify(back) !== JSON.stringify(original)) {
+        failures.push(`graine ${seed} : ${JSON.stringify(written).slice(0, 300)}`);
+      }
+    } catch (error) { failures.push(`graine ${seed} : ${(error as Error).message}`); }
+  }
+  assert.deepEqual(failures.slice(0, 3), []);
+});

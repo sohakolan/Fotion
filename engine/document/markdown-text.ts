@@ -20,7 +20,10 @@ export const escapeLineStarts = (text: string) => text
   .replace(/(^|\n)(\d{1,9})([.)])(?=\s)/g, '$1$2\\$3')
   // Two colons and a name would read back as a FotionMark directive. Not `\:`: the paragraph would be cut right after
   // the backslash; the first colon as an entity keeps the line from starting with colons at all.
-  .replace(/(^|\n):(:+[A-Za-z])/g, '$1&#58;$2');
+  .replace(/(^|\n):(:+[A-Za-z])/g, '$1&#58;$2')
+  // « #» closing a heading's line is its optional closing mark, dropped on reading: a final « #» after a space is
+  // escaped (anywhere else « \#» reads back as « #» all the same).
+  .replace(/(\s)(#+)(\s*)$/, '$1\\$2$3');
 
 type Manager = { codeTypes: Set<string>; escapeMarkdownSyntax(text: string): string; encodeTextForMarkdown(text: string, node: { marks?: (string | { type: string })[] }, parent?: { type?: string }): string };
 

@@ -348,3 +348,11 @@ test('a paragraph typed as « :::columns » stays text: written escaped, read ba
     assert.equal(reread.state.doc.firstChild?.textContent, text, written);
   }
 });
+
+test('a heading ending with « #» keeps it (it is not taken for the closing mark)', () => {
+  for (const text of ['Numéro #', 'C #', 'Fin ##']) {
+    const editor = new Editor({ extensions: editorExtensions(), content: { type: 'doc', content: [{ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text }] }] } });
+    const written = editor.getMarkdown();
+    assert.equal(new Editor({ extensions: editorExtensions(), content: written, contentType: 'markdown' }).state.doc.textContent, text, written);
+  }
+});
