@@ -2,7 +2,7 @@ import { createSignal, createMemo, createEffect, onMount, onCleanup, untrack, Fo
 import { AppWindow, PanelRight, Search, House, ChevronDown, ChevronRight, ChevronsLeft, PanelLeft, Plus, Settings, Trash2, Star, MoreHorizontal, LockKeyhole, Check, ArrowUpRight, X, Download, Copy, Undo2, FolderOpen, Upload, Smile, ImagePlus, RefreshCw, ArrowLeft, ArrowRight, CircleHelp, CheckCheck, SquarePen, Pencil, FileText, CornerUpRight, GripVertical, Link, Clock, ArrowDownLeft, SlidersHorizontal, ChevronsRight, Maximize2 } from 'lucide-solid';
 import type { Editor } from '@tiptap/core';
 import { PageTitle } from '../features/pages';
-import { PageIndex, normalizeSearch, coverImage, pageHref, resolveImportLink, readZip, withoutNotionId, FotionMark } from '../../engine';
+import { PageIndex, normalizeSearch, coverImage, pageHref, findInDoc, resolveImportLink, readZip, withoutNotionId, FotionMark } from '../../engine';
 import { VersionHistory } from '../features/pages';
 import { DocumentEditor, PageProperties, upload, htmlToMarkdown, textToMarkdown, docxToMarkdown } from '../features/editor';
 import type { Page, PageEdit } from '../../engine';
@@ -201,6 +201,19 @@ export default function App() {
       setHistory(next); setHistoryIndex(next.length - 1);
     }
     if (window.innerWidth < 760) setSidebar(false);
+  }
+  /** A search result opens where its words are (Notion): the first occurrence is selected and brought to the middle. */
+  async function openFromSearch(id: string, query: string) {
+    await navigate(id);
+    if (!query.trim() || activeId() !== id) return;
+    // After the scroll position restored by the page's opening (two frames).
+    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => {
+      const current = editor(), range = current && findInDoc(current.state.doc, query.trim())[0];
+      if (!current || !range) return;
+      current.chain().focus().setTextSelection(range).run();
+      const at = current.view.domAtPos(range.from).node;
+      (at instanceof Element ? at : at.parentElement)?.scrollIntoView({ block: 'center' });
+    })));
   }
   async function back(direction: number) {
     const index = historyIndex() + direction;
@@ -713,7 +726,7 @@ export default function App() {
     </div></>}</Show>
     <Show when={modal()}><div class="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget && !restoringHistory()) setModal(null); }}><section class="modal" classList={{ 'search-dialog': modal() === 'search', 'history-dialog': modal() === 'versions', 'trash-dialog': modal() === 'trash' }} role="dialog" aria-modal="true" aria-label={modal() === 'search' ? 'Rechercher une page' : modal() === 'trash' ? 'Corbeille' : 'Espace Fotion'} onKeyDown={e => { if (e.key === 'Tab') { const elements = [...e.currentTarget.querySelectorAll<HTMLElement>('button:not([disabled]), input, select, [tabindex="0"]')]; const first = elements[0], last = elements[elements.length - 1]; if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); } } }}>
       <Show when={modal() === 'search'} fallback={<button class="modal-close icon-button" aria-label="Fermer la fenêtre" disabled={restoringHistory()} onClick={() => setModal(null)}><X size={20}/></button>}>
-        <SearchDialog pages={indexed()} index={pageIndex} workspace="Espace de Sohane" parentTitle={parentPath} recent={recent()} onOpen={id => void navigate(id)} onOpenInNewTab={openInNewTab} onClose={() => setModal(null)}/>
+        <SearchDialog pages={indexed()} index={pageIndex} workspace="Espace de Sohane" parentTitle={parentPath} recent={recent()} onOpen={(id, query) => void openFromSearch(id, query)} onOpenInNewTab={openInNewTab} onClose={() => setModal(null)}/>
       </Show>
       <Show when={modal() === 'move'}><div class="modal-content"><h2>Déplacer vers</h2><p>Choisissez la page qui contiendra « {pages().find(p => p.id === movingPage())?.title || 'Sans titre'} ».</p><input class="move-search" aria-label="Rechercher une destination" placeholder="Rechercher une page…" value={query()} onInput={e => setQuery(e.currentTarget.value)}/><div class="move-destinations"><button onClick={() => void movePage(movingPage(), null, 'root')}><LockKeyhole size={16}/>Privé <span>À la racine de l’espace</span></button><For each={results().filter(p => planPageMove(pages(), movingPage(), p.id, 'inside').length)}>{page => <button onClick={() => void movePage(movingPage(), page.id, 'inside')}><span>{page.icon || '📄'}</span>{page.title || 'Sans titre'}</button>}</For></div></div></Show>
       <Show when={modal() === 'settings'}><div class="modal-content"><span class="modal-symbol">⚙️</span><h2>Votre espace</h2><p>Un peu plus à votre image.</p><div class="setting-row"><span><strong>Apparence</strong><small>Choisissez votre ambiance de travail.</small></span><select aria-label="Apparence" value={theme()} onChange={e => applyTheme(e.currentTarget.value)}><option value="system">Paramètre système</option><option value="light">Clair</option><option value="dark">Sombre</option></select></div><div class="setting-row"><span><strong>Premier jour de la semaine</strong><small>Calendriers et sélecteurs de date.</small></span><select aria-label="Premier jour de la semaine" value={(() => { try { return localStorage.getItem('fotion-week-start') ?? 'monday'; } catch { return 'monday'; } })()} onChange={e => { try { localStorage.setItem('fotion-week-start', e.currentTarget.value); } catch { /* not kept this time */ } }}><option value="monday">Lundi</option><option value="sunday">Dimanche</option></select></div><div class="setting-row"><span><strong>Stockage</strong><small>Documents Markdown sur cet ordinateur.</small></span><button class="secondary-button" onClick={() => setModal('files')}>Voir les fichiers</button></div><div class="setting-row"><span><strong>Exporter tout l’espace</strong><small>Toutes les pages et leurs fichiers, en une archive ZIP.</small></span><button class="secondary-button" onClick={() => { setModal(null); void exportArchive(true); }}>Exporter (.zip)</button></div><div class="settings-about"><span class="brand-mark">F</span><div><strong>Fotion</strong><small>Version 0.2 · Open source · MIT</small></div></div></div></Show>

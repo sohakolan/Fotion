@@ -11,7 +11,7 @@ const shortDate = (updated: string) => recencyGroup(updated) === 'Aujourd’hui'
  */
 export default function SearchDialog(props: {
   pages: Page[]; index: PageIndex; workspace: string; parentTitle: (page: Page) => string; recent: string[];
-  onOpen: (id: string) => void; onOpenInNewTab: (id: string) => void; onClose: () => void;
+  onOpen: (id: string, query: string) => void; onOpenInNewTab: (id: string) => void; onClose: () => void;
 }) {
   let input!: HTMLInputElement;
   const [query, setQuery] = createSignal('');
@@ -29,7 +29,7 @@ export default function SearchDialog(props: {
     for (const result of results().slice(first.length)) { const label = recencyGroup(result.page.updated); byDate.set(label, [...(byDate.get(label) || []), result]); }
     return [...(first.length ? [{ label: 'Visitées récemment', items: first }] : []), ...[...byDate].map(([label, items]) => ({ label, items }))];
   });
-  const open = (id: string, newTab: boolean) => { if (newTab) { props.onOpenInNewTab(id); props.onClose(); } else props.onOpen(id); };
+  const open = (id: string, newTab: boolean) => { if (newTab) { props.onOpenInNewTab(id); props.onClose(); } else props.onOpen(id, query()); };
   onMount(() => requestAnimationFrame(() => input.focus()));
   return <>
     <div class="search-input"><Search size={20}/><input ref={input} aria-label="Rechercher" placeholder={`Rechercher dans ${props.workspace}…`} value={query()} onInput={e => { setQuery(e.currentTarget.value); setChosen(0); }} onKeyDown={e => {

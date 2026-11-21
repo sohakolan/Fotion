@@ -1770,3 +1770,17 @@ test('find in page highlights matches, steps through them and selects the curren
   await page.keyboard.type('chat');
   await expect(page.locator('.prose > p').nth(1)).toHaveText('Le chat saute.');
 });
+
+test('a search result found in the text opens at its words, selected and in view', async ({ page }) => {
+  const tag = Date.now().toString(36);
+  const filler = Array.from({ length: 60 }, (_, n) => `Paragraphe de remplissage ${n}.`).join('\n\n');
+  await page.request.post('/api/pages', { data: { title: `Longue ${tag}`, icon: '', parent: null, favorite: false, cover: '', content: `${filler}\n\nIci se cache le mot aiguille${tag} tout en bas.`, trashed: false } });
+  await page.goto('/');
+  await page.keyboard.press('ControlOrMeta+p');
+  const dialog = page.getByRole('dialog', { name: 'Rechercher une page' });
+  await dialog.getByLabel('Rechercher').fill(`aiguille${tag}`);
+  await dialog.getByLabel('Rechercher').press('Enter');
+  await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue(`Longue ${tag}`);
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe(`aiguille${tag}`);
+  await expect(page.locator('.prose p', { hasText: `aiguille${tag}` })).toBeInViewport();
+});
