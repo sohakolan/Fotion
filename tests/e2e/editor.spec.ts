@@ -1139,3 +1139,19 @@ test('the help lists shortcuts by theme, and block shortcuts it names work', asy
   const content = (await (await page.request.get('/api/pages')).json() as { id: string; content: string }[]).find(p => p.id === created.id)!.content;
   expect(content.trim()).toBe('- Un\n\n1. Deux');
 });
+
+test('Home greets, shows the pages opened lately and opens them', async ({ page }) => {
+  const second = (await (await page.request.post('/api/pages', { data: { title: 'Lue ensuite', icon: '📘', parent: null, favorite: false, cover: '', content: 'B', trashed: false } })).json()) as { id: string };
+  const first = await createDocument(page, 'Contenu A', 'Lue en premier');
+  await page.goto(`/#${encodeURIComponent(second.id)}`);
+  await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue('Lue ensuite');
+  await page.getByRole('button', { name: 'Accueil' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^(Bonjour|Bon après-midi|Bonsoir)$/);
+  const cards = page.locator('.home-card .home-card-title');
+  await expect(cards.nth(0)).toHaveText('Lue ensuite');
+  await expect(cards.nth(1)).toHaveText('Lue en premier');
+  await page.locator('.home-card', { hasText: 'Lue en premier' }).click();
+  await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue('Lue en premier');
+  await expect(page.locator('.home')).toHaveCount(0);
+  expect(first.id).toBeTruthy();
+});

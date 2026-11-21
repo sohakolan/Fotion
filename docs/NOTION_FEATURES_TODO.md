@@ -209,7 +209,7 @@ Références : [S02](NOTION_REFERENCE.md#s02), [S03](NOTION_REFERENCE.md#s03), [
 - [ ] **FN-156** [PARTIEL] Redimensionner et masquer la barre latérale.
 - [x] **FN-157** Afficher temporairement la barre latérale au survol quand elle est masquée : le bord gauche de la fenêtre (ou le bouton « Ouvrir la barre latérale ») la fait apparaître en panneau flottant, qui repart quand le pointeur le quitte ; » l’épingle ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [x] **FN-158** Conserver les états d’arborescence et de défilement entre sessions : les pages dépliées de la barre latérale, son défilement et la position de lecture de chaque page (les 100 dernières pages lues) sont gardés dans le navigateur et reviennent en naviguant comme au rechargement ([scénarios navigateur](../tests/e2e/editor.spec.ts)).
-- [ ] **FN-159** Fournir un vrai accueil avec pages récentes, favoris et raccourcis utiles.
+- [ ] **FN-159** [PARTIEL] Fournir un vrai accueil avec pages récentes, favoris et raccourcis utiles : « Accueil » ouvre une vue à part (fil d’Ariane « Accueil ») — salutation selon l’heure, cartes des pages récemment consultées (12 retenues dans le navigateur, la plus récente d’abord), favoris, et « Commencer » (nouvelle page, rechercher, importer) ; ouvrir une page quitte l’Accueil ([scénario navigateur](../tests/e2e/editor.spec.ts)). Restent les tâches et événements à venir de l’accueil de Notion.
 - [ ] **FN-160** Afficher une bibliothèque globale et les sections proposées par la référence choisie.
 - [ ] **FN-161** Personnaliser les sections et onglets de navigation quand présents dans cette version de Notion.
 - [ ] **FN-162** Changer d’espace de travail/coffre sans mélange de documents.

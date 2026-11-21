@@ -1,4 +1,4 @@
-import { createSignal, createMemo, createEffect, onMount, onCleanup, For, Show } from 'solid-js';
+import { createSignal, createMemo, createEffect, onMount, onCleanup, untrack, For, Show } from 'solid-js';
 import { Search, House, ChevronDown, ChevronRight, ChevronsLeft, PanelLeft, Plus, Settings, Trash2, Star, MoreHorizontal, LockKeyhole, Check, ArrowUpRight, X, Download, Copy, Undo2, FolderOpen, Upload, Smile, ImagePlus, RefreshCw, ArrowLeft, ArrowRight, CircleHelp, CheckCheck, SquarePen, Pencil, FileText, CornerUpRight, GripVertical, Link, Clock, ArrowDownLeft, SlidersHorizontal, ChevronsRight, Maximize2 } from 'lucide-solid';
 import type { Editor } from '@tiptap/core';
 import { PageTitle } from '../features/pages';
@@ -9,6 +9,7 @@ import type { Page, PageEdit } from '../../engine';
 import { byOrder, planPageMove, countWords, countCharacters, type PagePlacement } from '../../engine';
 import { Menu, MenuItem, MenuDivider, MenuFootnote, MenuLabel, Switch, EmojiPicker, modKey } from '../kit';
 import { SidebarSection, defaultSectionPrefs, type SectionPrefs } from '../features/sidebar';
+import { Home } from '../features/home';
 import { SearchDialog } from '../features/search';
 
 const blank: PageEdit = { title: '', icon: '', parent: null, favorite: false, cover: '', content: '', trashed: false };
@@ -42,9 +43,14 @@ export default function App() {
   const [loading, setLoading] = createSignal(true);
   const [sidebar, setSidebar] = createSignal(window.innerWidth > 760);
   /** Notion's floating sidebar: shown while the pointer is on the left edge or on it, when it is hidden. */
-  const [sidebarPeek, setSidebarPeek] = createSignal(false);
-  // The tree's unfolded pages and the sidebar's scroll come back in the next session (FN-158); storage may be off.
+  /** A preference kept in this browser, or the fallback when storage is off or holds something unreadable. */
   const stored = <T,>(key: string, fallback: T): T => { try { const value = localStorage.getItem(key); return value === null ? fallback : JSON.parse(value) as T; } catch { return fallback; } };
+  const [sidebarPeek, setSidebarPeek] = createSignal(false);
+  /** Home shows instead of a page; pages opened lately (newest first, 12 kept) feed its cards. */
+  const [home, setHome] = createSignal(false);
+  const [recent, setRecent] = createSignal<string[]>(stored('fotion-recent', []));
+  const rememberRecent = (id: string) => { const next = [id, ...recent().filter(other => other !== id)].slice(0, 12); setRecent(next); try { localStorage.setItem('fotion-recent', JSON.stringify(next)); } catch { /* not kept this time */ } };
+  // The tree's unfolded pages and the sidebar's scroll come back in the next session (FN-158); storage may be off.
   const [expanded, setExpanded] = createSignal(new Set<string>(stored<string[]>('fotion-expanded', ['projets.md'])));
   createEffect(() => { const ids = [...expanded()]; try { localStorage.setItem('fotion-expanded', JSON.stringify(ids)); } catch { /* not kept this time */ } });
   // Each page reopens where it was being read (the last 100 pages read are remembered).
@@ -78,6 +84,9 @@ export default function App() {
   const [restoringHistory, setRestoringHistory] = createSignal(false);
   const [editorEpoch, setEditorEpoch] = createSignal(0);
   const editorKey = createMemo(() => ({ id: activeId(), epoch: editorEpoch() }));
+  // Every page that becomes the open one, however it was opened (start-up, link, new page), counts as read.
+  // untrack: the list it updates must not make the effect run again (it would never stop).
+  createEffect(() => { const id = activeId(); if (id) untrack(() => rememberRecent(id)); });
   createEffect(() => {
     const { id } = editorKey(); restoring = true;
     // Two frames: the editor of the page is mounted and laid out before its position is set back.
@@ -166,6 +175,8 @@ export default function App() {
   async function navigate(id: string, record = true) {
     const target = pages().find(page => page.id === id);
     if (!target || target.trashed) { toast(target?.trashed ? 'Cette page est dans la corbeille.' : 'Cette page est introuvable dans le coffre.'); return; }
+    // Opening a page always leaves Home, even the page that was open behind it.
+    setHome(false);
     if (id === activeId()) { setModal(null); return; }
     if (!(await flush())) return;
     setActiveId(id); setPeekId(''); setBacklinksOpen(false); setMenu(null); setModal(null);
@@ -386,7 +397,7 @@ export default function App() {
         <div class="workspace"><button class="workspace-title" onClick={() => setModal('settings')}><span class="avatar">S</span><span>Espace de Sohane</span><ChevronDown size={13}/></button><button class="icon-button collapse-sidebar" aria-label={sidebar() ? 'Fermer la barre latérale' : 'Épingler la barre latérale'} onClick={() => { setSidebar(!sidebar()); setSidebarPeek(false); }}><Show when={sidebar()} fallback={<ChevronsRight size={17}/>}><ChevronsLeft size={17}/></Show></button><button class="icon-button new-page-button" aria-label="Nouvelle page" title="Créer une page" onClick={() => void create()}><SquarePen size={17}/></button></div>
         <nav class="primary-nav">
           <button onClick={openSearch}><Search size={18}/><span>Rechercher</span><kbd>⌘ P</kbd></button>
-          <button onClick={() => { const home = visible().find(p => p.id === 'bienvenue.md') || visible()[0]; if (home) void navigate(home.id); }}><House size={18}/><span>Accueil</span></button>
+          <button classList={{ selected: home() }} onClick={() => { setHome(true); setPeekId(''); setMenu(null); }}><House size={18}/><span>Accueil</span></button>
           <button onClick={() => setModal('settings')}><Settings size={18}/><span>Paramètres</span></button>
         </nav>
         <div class="sidebar-scroll" ref={element => requestAnimationFrame(() => { element.scrollTop = stored('fotion-sidebar-scroll', 0); })} onScroll={event => { try { localStorage.setItem('fotion-sidebar-scroll', String(event.currentTarget.scrollTop)); } catch { /* not kept this time */ } }}>
@@ -409,7 +420,7 @@ export default function App() {
       <header class="topbar">
         <Show when={!sidebar()}><button class="icon-button" aria-label="Ouvrir la barre latérale" onMouseEnter={() => setSidebarPeek(true)} onClick={() => { setSidebar(true); setSidebarPeek(false); }}><PanelLeft size={19}/></button></Show>
         <div class="history-buttons"><button class="icon-button" aria-label="Page précédente" disabled={historyIndex() <= 0} onClick={() => void back(-1)}><ArrowLeft size={16}/></button><button class="icon-button" aria-label="Page suivante" disabled={historyIndex() >= history().length - 1} onClick={() => void back(1)}><ArrowRight size={16}/></button></div>
-        <div class="breadcrumb"><For each={breadcrumbs()}>{p => <><button onClick={() => void navigate(p.id)}>{p.icon || <FileText size={16}/>} <span>{p.title || 'Sans titre'}</span></button><span class="slash-divider">/</span></>}</For><span class="breadcrumb-current">{active()?.icon || <FileText size={16}/>}<span class="truncate">{active()?.title || 'Mon espace'}</span></span></div>
+        <div class="breadcrumb"><Show when={!home()} fallback={<span class="breadcrumb-current"><House size={16}/><span class="truncate">Accueil</span></span>}><For each={breadcrumbs()}>{p => <><button onClick={() => void navigate(p.id)}>{p.icon || <FileText size={16}/>} <span>{p.title || 'Sans titre'}</span></button><span class="slash-divider">/</span></>}</For><span class="breadcrumb-current">{active()?.icon || <FileText size={16}/>}<span class="truncate">{active()?.title || 'Mon espace'}</span></span></Show></div>
         <span class="private-indicator"><LockKeyhole size={12}/>Privé</span>
         <Show when={locked()}><button class="locked-indicator" title="Déverrouiller la page" onClick={() => update({ locked: false })}><LockKeyhole size={13}/>Verrouillée</button></Show>
         <div class="topbar-actions"><button class="save-status" classList={{ 'save-error': status() === 'error' }} onClick={() => void flush()} title="Enregistrer · ⌘ S"><Show when={status() === 'saved'} fallback={<span class="status-dot"/>}><CheckCheck size={13}/></Show><span>{status() === 'saved' ? 'Enregistré' : status() === 'saving' ? 'Enregistrement…' : status() === 'error' ? 'Non enregistré' : 'Modifications…'}</span></button>
@@ -420,6 +431,7 @@ export default function App() {
       </header>
       <Show when={error()}><div class="error-banner" role="alert"><span>{error()}</span><button onClick={exportPage}>Exporter ma copie</button><button onClick={() => void flush()}>Réessayer</button></div></Show>
       <div class="main-scroll" ref={mainScroll} onScroll={event => { if (menu() === 'icon' || menu() === 'cover') setMenu(null); keepReading(activeId(), event.currentTarget.scrollTop); }}>
+        <Show when={!home()} fallback={<Home pages={visible()} recent={recent()} onOpen={id => void navigate(id)} onCreate={() => void create()} onSearch={openSearch} onImport={() => importInput.click()}/>}>
         <Show when={!loading()} fallback={<div class="loading">Ouverture de votre espace…</div>}>
           <Show when={active()} fallback={<div class="empty-workspace"><span>📝</span><h1>Une page blanche, mille possibilités.</h1><p>Créez votre première page pour commencer.</p><button class="primary-button" onClick={() => void create()}>Créer une page</button></div>}>
             <Show when={active()?.cover}><div class={`page-cover cover-${active()?.cover}`}><Show when={active()?.cover === 'landscape'}><img src="/landscape.svg" alt="Paysage illustré de montagnes et de forêts"/></Show><button class="cover-change" onClick={e => openAppearance('cover', e.currentTarget)}>Changer la couverture</button></div></Show>
@@ -435,6 +447,7 @@ export default function App() {
 
             </article>
           </Show>
+        </Show>
         </Show>
       </div>
       <Show when={peek() ? peekId() : undefined} keyed>{id => <aside class="peek" aria-label="Aperçu de la page" onKeyDown={event => { if (event.key === 'Escape' && !document.querySelector('.database-menu, .slash-menu, .kit-menu')) setPeekId(''); }}>
