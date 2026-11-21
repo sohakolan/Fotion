@@ -1225,4 +1225,15 @@ test('a block dropped on a page of the sidebar moves into that page', async ({ p
   const pages = await (await page.request.get('/api/pages')).json() as { id: string; content: string }[];
   expect(pages.find(p => p.id === target.id)!.content.trim()).toBe('Déjà là\n\nÀ déplacer');
   expect(pages.find(p => p.id === source.id)!.content.trim()).toBe('Reste');
+
+  // With ⌥/Alt held on release, the block is copied: it stays here too.
+  await page.locator('.prose > p', { hasText: 'Reste' }).hover();
+  const again = (await grip.boundingBox())!;
+  await page.mouse.move(again.x + again.width / 2, again.y + again.height / 2); await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
+  await page.keyboard.down('Alt'); await page.mouse.up(); await page.keyboard.up('Alt');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const after = await (await page.request.get('/api/pages')).json() as { id: string; content: string }[];
+  expect(after.find(p => p.id === target.id)!.content.trim()).toBe('Déjà là\n\nÀ déplacer\n\nReste');
+  await expect(page.locator('.prose > p')).toHaveText(['Reste']);
 });

@@ -5,7 +5,7 @@ import { blockAt, moveBlockTransaction, type Block } from '../../../../engine';
 import { Tooltip, altKey } from '../../../kit';
 
 type PositionedBlock = Block & { element: HTMLElement; left: number; top: number };
-export default function BlockControls(props: { editor: Editor; onMenu: (block: Block, x: number, y: number) => void; onAdd: (block: Block, above: boolean) => void; onDropOnPage?: (pos: number, pageId: string) => void }) {
+export default function BlockControls(props: { editor: Editor; onMenu: (block: Block, x: number, y: number) => void; onAdd: (block: Block, above: boolean) => void; onDropOnPage?: (pos: number, pageId: string, copy: boolean) => void }) {
   const [hovered, setHovered] = createSignal<PositionedBlock>();
   const [drag, setDrag] = createSignal<{ text: string; x: number; y: number }>();
   const [line, setLine] = createSignal<{ x: number; y: number; width: number }>();
@@ -104,8 +104,9 @@ export default function BlockControls(props: { editor: Editor; onMenu: (block: B
       if (pageRow) { target = undefined; setLine(undefined); return; }
       pickTarget(pointerX, pointerY);
     };
-    const finish = () => {
-      if (dragging && source && pageRow && props.editor.state.doc === startDoc) props.onDropOnPage?.(source.pos, pageRow.dataset.pageId!);
+    const finish = (event: PointerEvent) => {
+      // ⌥/Alt held on release copies the block into the page instead of moving it.
+      if (dragging && source && pageRow && props.editor.state.doc === startDoc) props.onDropOnPage?.(source.pos, pageRow.dataset.pageId!, event.altKey);
       else if (dragging && source && target && props.editor.state.doc === startDoc) {
         const tr = moveBlockTransaction(props.editor.state, source, target.block, target.after);
         if (tr) props.editor.view.dispatch(tr);
