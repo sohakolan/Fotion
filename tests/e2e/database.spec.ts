@@ -1120,3 +1120,19 @@ test('Escape closes a database menu and gives the focus back to what opened it',
     await expect(opener).toBeFocused();
   }
 });
+
+test('a database exports as a CSV file with all its rows', async ({ page }) => {
+  const database = await post(page, { title: 'Export CSV', database: { properties: [{ id: 'etat', name: 'État', type: 'select', options: [{ name: 'Ouvert', color: 'blue' }] }] } });
+  await post(page, { title: 'Ligne visible', parent: database.id, values: { etat: 'Ouvert' } });
+  await post(page, { title: 'Ligne filtrée', parent: database.id });
+  await createDocument(page, `::database-view{src=${database.id} filter="etat = Ouvert"}`, 'Vue filtrée');
+  const view = page.locator('.fm-database-view');
+  await expect(view.getByLabel('Nom de la ligne')).toHaveCount(1);
+  await view.getByRole('button', { name: 'Options de la vue' }).click();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.locator('.view-menu').getByRole('button', { name: 'Exporter en CSV' }).click()]);
+  expect(download.suggestedFilename()).toBe('Export CSV.csv');
+  const text = (await (await import('node:fs/promises')).readFile((await download.path())!, 'utf8')).replace(/^﻿/, '');
+  const lines = text.trim().split('\r\n');
+  expect(lines[0]).toBe('Nom,État');
+  expect(lines.slice(1).sort()).toEqual(['Ligne filtrée,', 'Ligne visible,Ouvert']);
+});

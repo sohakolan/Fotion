@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseDirective, parseAttributes, serializeAttributes, serializeContainer, serializeLeaf, directiveStart, parse, stringify, validate, readAttributes, writeAttributes, defineBlock, createRegistry, readDatabase, readCell, writeCell, newPropertyId, updateProperty, addProperty, newDatabase, reservedKeys, convertValue, optionNames, removeProperty, contactHref, assignUniqueIds, formatUniqueId, numberShare, fileLink, isImageFile, mirrorRelation, moveRow, rowOrder, formatDateValue, parseFilter, filterJoin, writeFilter, resolveDay, parseSort, writeSort, queryRows, rowCell, parseCalc, writeCalc, calculate, calculationsFor, rollupValue, serializeLeaf as leaf, type Property } from '../../engine/fotionmark';
+import { parseDirective, parseAttributes, serializeAttributes, serializeContainer, serializeLeaf, directiveStart, parse, stringify, validate, readAttributes, writeAttributes, defineBlock, createRegistry, readDatabase, readCell, writeCell, newPropertyId, updateProperty, addProperty, newDatabase, reservedKeys, convertValue, optionNames, removeProperty, contactHref, assignUniqueIds, formatUniqueId, numberShare, fileLink, isImageFile, mirrorRelation, moveRow, rowOrder, formatDateValue, parseFilter, filterJoin, writeFilter, resolveDay, parseSort, writeSort, queryRows, rowCell, parseCalc, writeCalc, calculate, calculationsFor, rollupValue, databaseCsv, serializeLeaf as leaf, type Property } from '../../engine/fotionmark';
 
 test('attributes accept bare, quoted and escaped values and round-trip', () => {
   const attributes = parseAttributes('{width=50% title="Deux mots" note=\'a "b"\' flag}');
@@ -363,4 +363,18 @@ test('date formats change how a date shows, never the stored value', () => {
   assert.equal(formatDateValue('2026-11-25', 'relative', '2026-11-21'), '25 novembre 2026');
   const [kept, plain, odd] = readDatabase({ properties: [{ id: 'a', type: 'date', dateFormat: 'dmy' }, { id: 'b', type: 'date', dateFormat: 'full' }, { id: 'c', type: 'date', dateFormat: 'mdy' }] })!.properties;
   assert.deepEqual([kept.dateFormat, plain.dateFormat, odd.dateFormat], ['dmy', undefined, undefined]);
+});
+
+test('a database exports as CSV with Notion-like text values and RFC 4180 quoting', () => {
+  const properties = readDatabase({ properties: [
+    { id: 'etat', name: 'État', type: 'status' }, { id: 'tags', name: 'Étiquettes', type: 'multi-select' }, { id: 'fait', name: 'Fait', type: 'checkbox' },
+    { id: 'n', name: 'Prix', type: 'number' }, { id: 'ref', name: 'ID', type: 'unique-id', prefix: 'T' }, { id: 'client', name: 'Client', type: 'relation', target: 'c.md' },
+    { id: 'total', name: 'Total', type: 'rollup', rollup: { relation: 'client', property: 'title', calc: 'count' } },
+  ] })!.properties;
+  const rows = [
+    { title: 'Site, refonte', values: { etat: 'En cours', tags: ['web', 'design'], fait: true, n: 12.5, ref: 3, client: ['acme.md'] } },
+    { title: 'Dit "urgent"', values: { n: 'pas un nombre' } },
+  ];
+  const csv = databaseCsv(properties, rows, id => ({ 'acme.md': 'Acme' })[id] ?? id);
+  assert.equal(csv, 'Nom,État,Étiquettes,Fait,Prix,ID,Client\r\n"Site, refonte",En cours,"web, design",Oui,12.5,T-3,Acme\r\n"Dit ""urgent""",,,,pas un nombre,,\r\n');
 });

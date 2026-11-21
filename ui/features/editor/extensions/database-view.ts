@@ -113,6 +113,18 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
             copy.addEventListener('click', () => { closePopover(); void duplicateDatabase(database); });
             box.append(copy, el('div', 'popover-divider'));
           }
+          // Every row of the database, in its manual order, whatever this view filters (as Notion's export).
+          const exportCsv = el('button', 'kit-menu-item', 'Exporter en CSV'); exportCsv.type = 'button';
+          exportCsv.addEventListener('click', () => {
+            closePopover();
+            const rows = FotionMark.queryRows(host.pages().filter(p => p.parent === database.id && !p.trashed && !p.template), schemaOf(database), { order: FotionMark.rowOrder(database.database) });
+            const csv = FotionMark.databaseCsv(schemaOf(database), rows, id => host.pages().find(p => p.id === id)?.title || 'Sans titre');
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+            link.download = `${(database.title || 'Base').replace(/[/\\:*?"<>|]/g, '-')}.csv`;
+            link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+          });
+          box.append(exportCsv, el('div', 'popover-divider'));
           box.append(el('div', 'popover-heading', 'Disposition'));
           for (const [id, label, icon] of layouts) {
             const button = el('button', 'kit-menu-item'); button.type = 'button';

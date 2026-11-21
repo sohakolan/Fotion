@@ -388,7 +388,7 @@ Format FotionMark : [interopérabilité](FOTIONMARK_TODO.md#11-interopérabilit�
 - [ ] **FN-286** Prévisualiser un import et gérer collisions de noms/identifiants.
 - [ ] **FN-287** [PARTIEL] Exporter une page en Markdown ; compléter toutes les métadonnées.
 - [ ] **FN-288** Exporter récursivement les sous-pages et médias.
-- [ ] **FN-289** Exporter bases en CSV et schémas/relations dans un format documenté.
+- [ ] **FN-289** [PARTIEL] Exporter bases en CSV et schémas/relations dans un format documenté : Options de la vue → « Exporter en CSV » télécharge toute la base (toutes les lignes, ordre manuel, filtres de la vue ignorés) : « Nom » puis une colonne par propriété ; options par nom, plusieurs jointes par « , », dates ISO, Oui/Non, ID avec préfixe, pages liées par titre ; guillemets RFC 4180, UTF-8 avec BOM pour les tableurs ; une valeur mal typée est exportée telle qu’écrite ; agrégations et dernière modification omises (`databaseCsv`, test unitaire ; [scénario navigateur](../tests/e2e/database.spec.ts)). Le schéma et les relations restent dans le Markdown de la base (format FotionMark documenté).
 - [ ] **FN-290** Exporter en HTML et PDF avec une mise en page fidèle.
 - [ ] **FN-291** Exporter l’ensemble d’un coffre de façon reproductible.
 - [ ] **FN-292** Préserver les liens internes et les noms d’assets lors des exports.
