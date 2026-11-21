@@ -24,7 +24,8 @@ export function tableExtension() {
           && (paragraph.content || []).every(child => ['text', 'pageMention'].includes(child.type || '') && !/[\r\n\t]|\s{2}/.test(child.text || ''))
           && !/^\s|\s$/.test((paragraph.content || []).map(child => child.text || '').join(''));
       }));
-      if (simple) return this.parent?.(node, helpers, context) || '';
+      // Tiptap wraps the table in line breaks: between two tables they made an empty paragraph on the next read.
+      if (simple) return (this.parent?.(node, helpers, context) || '').replace(/^\n+|\n+$/g, '');
       if (!schema) throw new Error('Le schéma du tableau n’est pas initialisé.');
       const element = DOMSerializer.fromSchema(schema).serializeNode(schema.nodeFromJSON(node)) as HTMLElement;
       // A single HTML block must not terminate at blank lines inside a cell's code or text.

@@ -169,3 +169,18 @@ test('editors do not pile their tokenizers onto marked: each has its own, the gl
   // Before: 23 more on the global marked for every editor created, every page read through all of them.
   assert.equal((marked.defaults as { extensions?: { block?: unknown[] } }).extensions?.block?.length ?? 0, before);
 });
+
+test('lines starting with an abbreviation stay text; numbered lists are numbered with digits only', () => {
+  for (const source of ['M. Dupont est venu.', 'Dr. House', 'a. premier\nb. second', 'i. un\nii. deux', '- w. suite\n  - sous-point']) {
+    const { json, written } = read(source);
+    assert.equal(written, source, source);
+    assert.notEqual(json.content![0].type, 'orderedList', source);
+  }
+  assert.equal(read('3. trois\n4. **quatre**').written, '3. trois\n4. **quatre**');
+});
+
+test('two tables in a row read back as two tables, with no empty paragraph between them', () => {
+  const { written, json } = read('| A | B |\n| --- | --- |\n| 1 | 2 |\n\n| C | D |\n| --- | --- |\n| 3 | 4 |');
+  assert.deepEqual(json.content!.map(node => node.type), ['table', 'table']);
+  assert.deepEqual(read(written).json.content!.map(node => node.type), ['table', 'table']);
+});

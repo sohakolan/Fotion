@@ -39,7 +39,7 @@ Aujourd’hui, mentions, dates et couleurs utilisent des formats hérités (sect
 - [x] **FM-019** `stringify(parse(texte))` donne la forme canonique ; `parse(stringify(arbre))` redonne l’arbre.
 - [x] **FM-020** Bloc inconnu, mal placé ou invalide : affiché comme bloc conservé et réécrit à l’identique (FN-088).
 - [ ] **FM-021** Corpus de fixtures `tests/fixtures/fotionmark/*.md` : un fichier par bloc et par cas limite, relu à chaque test (FN-311).
-- [ ] **FM-022** Test par propriété : documents générés au hasard, aller-retour identique après normalisation.
+- [x] **FM-022** Test par propriété : 300 documents générés au hasard (graine fixe : texte et marques, titres, listes imbriquées, tâches, citations, encadrés, dépliables, code, tableaux, colonnes, vidéo, formule, caractères piégeux) relus à l’identique après une écriture, une seconde écriture ne changeant rien ([test](../tests/unit/random-roundtrip.test.ts)). Il a trouvé deux défauts, corrigés : **une ligne commençant par « M. », « Dr. », « a. » ou « ii. » était lue comme une liste numérotée** (Tiptap accepte lettres et chiffres romains), « Dr. House » s’enregistrant « 1. House » — seules les listes commençant par un chiffre sont désormais des listes ; deux tableaux qui se suivent prenaient un paragraphe vide entre eux à la relecture. Limite connue : « *a*b* » (astérisques dans un mot en italique) est ambigu, lu avec une marque en double.
 - [ ] **FM-023** Aller-retour de **page entière** via l’éditeur (Tiptap) pour chaque fixture, pas seulement bloc par bloc (FN-310).
 - [ ] **FM-024** Positions source (ligne, colonne) sur chaque nœud pour localiser les diagnostics.
 - [ ] **FM-025** [PARTIEL] Réécriture minimale : une page ouverte puis enregistrée sans modification garde ses octets (FN-310).

@@ -43,11 +43,18 @@ const QuickTaskList = TaskList.extend({
 });
 /**
  * StarterKit's underline looks for « <u> » by lowering the case of all the rest of the paragraph at every piece of
- * text: quadratic on a long paragraph. Its search is bounded like ours (FM-009).
+ * text: quadratic on a long paragraph. Its search is bounded like ours (FM-009). Its numbered lists read with digits only.
  */
 const QuickStarterKit = StarterKit.extend({
   addExtensions() {
     return (this.parent?.() ?? []).map(extension => {
+      // Tiptap reads « a. », « ii. » or any one or two letters and a dot as a numbered list: « M. Dupont » became a
+      // list and « Dr. House » was saved as « 1. House ». Markdown, Obsidian and Notion number lists with digits only:
+      // its reading is kept (it handles the items' formatting), for a list that starts with a number.
+      if (extension.name === 'orderedList') {
+        const ordered = (extension.config as { markdownTokenizer?: { tokenize: (...args: unknown[]) => unknown } }).markdownTokenizer;
+        if (ordered) return extension.extend({ markdownTokenizer: { ...ordered, tokenize(this: unknown, src: string, ...rest: unknown[]) { return /^ {0,3}\d{1,9}[.)][ \t]/.test(src) ? ordered.tokenize.call(this, src, ...rest) : undefined; } } } as never);
+      }
       const tokenizer = extension.name === 'underline' ? (extension.config as { markdownTokenizer?: { start?: (src: string) => number } }).markdownTokenizer : undefined;
       return tokenizer?.start ? extension.extend({ markdownTokenizer: { ...tokenizer, start: withinReach(tokenizer.start) } } as never) : extension;
     });

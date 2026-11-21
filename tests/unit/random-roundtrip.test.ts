@@ -1,0 +1,68 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { Editor } from '@tiptap/core';
+import { documentExtensions } from '../../engine';
+
+const require = createRequire(import.meta.url);
+const { JSDOM } = require('jsdom');
+const dom = new JSDOM('<!doctype html><html><body></body></html>');
+Object.assign(globalThis, { window: dom.window, document: dom.window.document, DOMParser: dom.window.DOMParser, Node: dom.window.Node, HTMLElement: dom.window.HTMLElement, getComputedStyle: dom.window.getComputedStyle });
+
+/** A small seeded generator: a failing document is found again from its seed. */
+function random(seed: number) {
+  let state = seed >>> 0;
+  const next = () => { state = (state * 1664525 + 1013904223) >>> 0; return state / 2 ** 32; };
+  return { next, pick: <T,>(list: readonly T[]) => list[Math.floor(next() * list.length)], int: (n: number) => Math.floor(next() * n) };
+}
+
+const words = ['mot', 'Été', 'café', 'x', 'a*b', 'note_1', '#tag', '50%', 'C\'est', '«guillemets»', '1.', '-', '>', '&', '<', '[[', ']', '$', '`', '\\', '~', '日本', '🙂', ':', '::'];
+function document(seed: number) {
+  const r = random(seed);
+  const text = () => {
+    const parts: string[] = [];
+    for (let i = 0, n = 1 + r.int(5); i < n; i++) {
+      const word = r.pick(words).replace(/^[-#>:&<[\]$`\\~1]|\.$/, 'w');
+      // A word holding * or _ is not wrapped in emphasis: « *a*b* » is ambiguous, Tiptap reads it with the same mark
+      // twice, which no writing can give back (known limit, FM-022).
+      const plain = /[*_]/.test(word);
+      parts.push(plain ? word : r.pick([word, word, `**${word}**`, `*${word}*`, `\`${word.replace(/`/g, '')}\``, `~~${word}~~`, `[${word}](https://example.com/${r.int(9)})`]));
+    }
+    return parts.join(' ');
+  };
+  const block = (depth: number): string => {
+    const kind = r.pick(depth > 1 ? ['p', 'p', 'h', 'ul', 'task', 'quote'] : ['p', 'p', 'h', 'ul', 'ol', 'task', 'quote', 'callout', 'toggle', 'code', 'table', 'columns', 'hr', 'video', 'math']);
+    switch (kind) {
+      case 'h': return `${'#'.repeat(1 + r.int(3))} ${text()}`;
+      case 'ul': return Array.from({ length: 1 + r.int(3) }, () => `- ${text()}${r.int(3) === 0 ? `\n  - ${text()}` : ''}`).join('\n');
+      case 'ol': return Array.from({ length: 1 + r.int(3) }, (_, i) => `${i + 1}. ${text()}`).join('\n');
+      case 'task': return Array.from({ length: 1 + r.int(3) }, () => `- [${r.pick([' ', 'x'])}] ${text()}`).join('\n');
+      case 'quote': return `> ${text()}`;
+      case 'callout': return `> [!${r.pick(['NOTE', 'TIP', 'WARNING'])}]\n> ${text()}`;
+      case 'toggle': return `<details>\n<summary>${text()}</summary>\n\n${block(depth + 1)}\n\n</details>`;
+      case 'code': return `\`\`\`${r.pick(['', 'ts', 'python'])}\n${r.pick(['const a = 1;', 'print("x")', '**pas du gras**', '::video{src=x}'])}\n\`\`\``;
+      case 'table': return `| A | B |\n| --- | --- |\n| ${text().replace(/\|/g, '')} | ${r.int(100)} |`;
+      case 'columns': return `::::columns\n:::column\n${block(depth + 1)}\n:::\n:::column\n${block(depth + 1)}\n:::\n::::`;
+      case 'hr': return '---';
+      case 'video': return '::video{src="https://www.youtube.com/watch?v=abc"}';
+      case 'math': return '$$\nE = mc^2\n$$';
+      default: return text();
+    }
+  };
+  return Array.from({ length: 2 + r.int(6) }, () => block(0)).join('\n\n');
+}
+
+const read = (markdown: string) => { const editor = new Editor({ extensions: documentExtensions(), content: markdown, contentType: 'markdown' }); const result = { json: editor.getJSON(), written: editor.getMarkdown() }; editor.destroy(); return result; };
+
+test('random documents (FM-022): written once, they read back the same and writing again changes nothing', () => {
+  const failures: string[] = [];
+  for (let seed = 1; seed <= 300; seed++) {
+    const source = document(seed);
+    try {
+      const first = read(source), second = read(first.written);
+      if (JSON.stringify(second.json) !== JSON.stringify(first.json)) failures.push(`graine ${seed} : relu différemment\n${first.written}\n---\n${second.written}`);
+      else if (second.written !== first.written) failures.push(`graine ${seed} : réécrit différemment\n${first.written}\n---\n${second.written}`);
+    } catch (error) { failures.push(`graine ${seed} : ${(error as Error).message}`); }
+  }
+  assert.deepEqual(failures.slice(0, 3), []);
+});
