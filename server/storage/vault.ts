@@ -174,7 +174,7 @@ export class Vault {
   }
   create(value: unknown) { return this.write(`${randomUUID()}.md`, value, null); }
   import(name: unknown, raw: unknown) {
-    if (typeof name !== 'string' || !/\.(md|markdown)$/i.test(name) || typeof raw !== 'string' || Buffer.byteLength(raw) > 2_000_000) throw new VaultError(400, 'Fichier Markdown invalide (2 Mo maximum).');
+    if (typeof name !== 'string' || !/\.(md|markdown)$/i.test(name) || typeof raw !== 'string' || raw.length > 2_100_000) throw new VaultError(400, 'Fichier Markdown invalide (2 millions de caractères maximum).');
     decode(raw);
     const id = `${randomUUID()}.md`;
     const parsed = decode(raw);

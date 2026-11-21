@@ -447,8 +447,11 @@ export default function App() {
       setPages(list => [...list, page]);
       return page;
     }
-    if (file.size > 2_000_000) throw new Error(`${file.name} : le fichier doit faire moins de 2 Mo.`);
+    // Measured in characters like a page (a million Japanese characters is 3 MB); bytes only to refuse at once a
+    // file that cannot fit whatever its script.
+    if (file.size > 9_000_000) throw new Error(`${file.name} : le fichier est trop volumineux (2 millions de caractères au plus).`);
     const raw = await file.text();
+    if (raw.length > 2_100_000) throw new Error(`${file.name} : le fichier est trop volumineux (2 millions de caractères au plus).`);
     // A CSV file becomes a full-page database: one page per line, one property per column (types guessed).
     if (/\.csv$/i.test(file.name)) {
       const { database, rows } = FotionMark.databaseFromCsv(raw, FotionMark.newPropertyId);

@@ -432,3 +432,10 @@ test('the API accepts a page as long as the vault does, in any script, and refus
   assert.equal(tooLong.status, 413);
   assert.match((await tooLong.json()).error, /2 millions de caractères/);
 });
+
+test('a Markdown file is imported up to 2 million characters, whatever its script', t => {
+  const vault = fixture(t);
+  const japanese = '日本'.repeat(500_000);
+  assert.equal(vault.import('japonais.md', japanese).content.length, japanese.length);
+  assert.throws(() => vault.import('trop.md', 'x'.repeat(2_200_000)), /2 millions de caractères/);
+});
