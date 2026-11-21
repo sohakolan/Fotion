@@ -12,8 +12,11 @@ export interface Leaf { kind: 'leaf'; name: string; label?: string; attributes: 
 export type Directive = Container | Leaf;
 
 const NAME = '([A-Za-z][\\w-]*)';
-const LABEL = '(?:\\[([^\\]\\n]*)\\])?';
-const ATTRS = '(\\{[^}\\n]*\\})?';
+// A label may hold \[ \] and \\ escaped; quoted attribute values may hold « } » (FM-022: a filter on a value with « } »
+// made the whole view unreadable, a view named « Q1 [archive] » too).
+const LABEL = '(?:\\[((?:\\\\.|[^\\]\\\\\\n])*)\\])?';
+const ATTRS = '(\\{(?:"(?:[^"\\\\\\n]|\\\\.)*"|\'(?:[^\'\\\\\\n]|\\\\.)*\'|[^}"\'\\n])*\\})?';
+const readLabel = (label: string | undefined) => label?.replace(/\\([\\[\]])/g, '$1');
 const opening = new RegExp(`^(:{3,})${NAME}${LABEL}${ATTRS}[ \\t]*(?:\\n|$)`);
 const leaf = new RegExp(`^::${NAME}${LABEL}${ATTRS}[ \\t]*(?:\\n|$)`);
 const codeFence = /^ {0,3}(`{3,}|~{3,})/;
@@ -38,7 +41,7 @@ export function serializeAttributes(attributes: Attributes): string {
 /** Reads a directive at the very start of `source`, or returns null. */
 export function parseDirective(source: string): Directive | null {
   const single = source.match(leaf);
-  if (single) return { kind: 'leaf', name: single[1], label: single[2], attributes: parseAttributes(single[3]), raw: single[0].replace(/\n$/, '') };
+  if (single) return { kind: 'leaf', name: single[1], label: readLabel(single[2]), attributes: parseAttributes(single[3]), raw: single[0].replace(/\n$/, '') };
   const open = source.match(opening);
   if (!open) return null;
   const fence = open[1];
@@ -52,7 +55,7 @@ export function parseDirective(source: string): Directive | null {
     else if (line.match(/^(:{3,})[A-Za-z]/)?.[1] === fence) depth++;
     else if (line.trimEnd() === fence && --depth === 0) {
       const raw = source.slice(0, offset + line.length);
-      return { kind: 'container', name: open[2], label: open[3], attributes: parseAttributes(open[4]), body: source.slice(open[0].length, offset).replace(/\n$/, ''), raw };
+      return { kind: 'container', name: open[2], label: readLabel(open[3]), attributes: parseAttributes(open[4]), body: source.slice(open[0].length, offset).replace(/\n$/, ''), raw };
     }
     offset += line.length + 1;
   }
@@ -95,7 +98,7 @@ export const directiveStart = withinParagraph(source => {
   return match ? match.index! + (match[0].startsWith('\n') ? 1 : 0) : -1;
 });
 
-const head = (name: string, label: string | undefined, attributes: Attributes) => `${name}${label !== undefined ? `[${label}]` : ''}${serializeAttributes(attributes)}`;
+const head = (name: string, label: string | undefined, attributes: Attributes) => `${name}${label !== undefined ? `[${label.replace(/[\\[\]]/g, '\\$&')}]` : ''}${serializeAttributes(attributes)}`;
 
 /** Writes a container; its fence is longer than any container fence inside the body, as in remark-directive. */
 export function serializeContainer(name: string, attributes: Attributes, body: string, label?: string) {
