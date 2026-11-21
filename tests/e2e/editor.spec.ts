@@ -2317,3 +2317,17 @@ test('a page whose file name holds #, %, ? and accents opens, saves and keeps it
   await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue(`Signes ${tag}`);
   await expect(page.locator('.prose')).toHaveText('Texte signé et modifié');
 });
+
+test('Enter at the end of a toggle title: a first block inside when open, a new toggle below when closed', async ({ page }) => {
+  await createDocument(page, '<details>\n<summary>Plier</summary>\n\nCorps\n\n</details>\n\nFin');
+  const summary = page.locator('.prose details > summary').first();
+  await summary.click({ position: { x: 60, y: 8 } }); await page.waitForTimeout(100); await page.keyboard.press('End');
+  await page.keyboard.press('Enter'); await page.keyboard.type('Premier');
+  await expect(page.locator('.prose details').first().locator(':scope > :not(summary)')).toHaveText(['Premier', 'Corps']);
+  // Closed, Enter makes a toggle of its own under it.
+  await page.locator('.prose details').first().evaluate(details => { (details as HTMLDetailsElement).open = false; });
+  await summary.click({ position: { x: 60, y: 8 } }); await page.waitForTimeout(100); await page.keyboard.press('End');
+  await page.keyboard.press('Enter'); await page.keyboard.type('Suivant');
+  await expect(page.locator('.prose details > summary')).toHaveText(['Plier', 'Suivant']);
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+});

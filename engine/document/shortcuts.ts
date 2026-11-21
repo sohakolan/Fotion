@@ -206,6 +206,17 @@ export const NotionShortcuts = Extension.create({
         return true;
       },
       Enter: () => {
+        // Notion, at the end of a toggle's title: an open toggle gets an empty first block, a closed one a new toggle below.
+        const { $from, empty } = editor.state.selection;
+        if (empty && $from.parent.type.name === 'toggleSummary' && $from.parentOffset === $from.parent.content.size) {
+          const { state, view } = editor, togglePos = $from.before($from.depth - 1), toggle = $from.node($from.depth - 1);
+          const dom = view.nodeDOM(togglePos), open = !(dom instanceof HTMLElement && dom.tagName === 'DETAILS') || (dom as HTMLDetailsElement).open;
+          const { paragraph, toggleSummary } = state.schema.nodes;
+          const at = open ? $from.after() : togglePos + toggle.nodeSize;
+          const tr = state.tr.insert(at, open ? paragraph.create() : toggle.type.create(null, [toggleSummary.create({ level: $from.parent.attrs.level }), paragraph.create()]));
+          view.dispatch(tr.setSelection(TextSelection.create(tr.doc, at + (open ? 1 : 2))).scrollIntoView());
+          return true;
+        }
         const selection = selected(); if (!selection) return false;
         const head = editor.state.doc.nodeAt(selection.headBlock)!;
         editor.view.dispatch(editor.state.tr.setSelection(TextSelection.near(editor.state.doc.resolve(selection.headBlock + head.nodeSize - 1), -1)));
