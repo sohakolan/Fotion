@@ -214,7 +214,7 @@ Références : [S02](NOTION_REFERENCE.md#s02), [S03](NOTION_REFERENCE.md#s03), [
 - [ ] **FN-161** Personnaliser les sections et onglets de navigation quand présents dans cette version de Notion.
 - [ ] **FN-162** Changer d’espace de travail/coffre sans mélange de documents.
 - [ ] **FN-163** Afficher les raccourcis récents et les options propres au système d’exploitation.
-- [ ] **FN-164** Configurer langue, fuseau, premier jour de semaine et formats de date.
+- [ ] **FN-164** [PARTIEL] Configurer langue, fuseau, premier jour de semaine et formats de date : Paramètres → « Premier jour de la semaine » (lundi par défaut, ou dimanche), préférence du navigateur appliquée aux calendriers et au sélecteur de date ([scénario navigateur](../tests/e2e/editor.spec.ts)) ; restent langue, fuseau et formats.
 - [ ] **FN-165** [PARTIEL] Proposer une aide contextuelle et un catalogue de raccourcis : « ? » ouvre le catalogue complet, par thème (navigation, texte, blocs, raccourcis Markdown, historique), avec ⌘ sur Mac et Ctrl ailleurs ([scénario navigateur](../tests/e2e/editor.spec.ts)) ; reste l’aide contextuelle.
 
 ## 09. Bases de données : structure — P1

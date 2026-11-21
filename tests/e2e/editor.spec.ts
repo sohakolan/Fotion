@@ -1191,3 +1191,18 @@ test('a cover can be an imported image or an image link', async ({ page }) => {
   await expect(page.locator('.save-status')).toHaveText('Enregistré');
   expect(await stored()).toBe('https://exemple.fr/ciel.jpg');
 });
+
+test('weeks can start on Sunday in date pickers and calendars', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Paramètres', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Premier jour de la semaine' }).selectOption('sunday');
+  await page.getByRole('button', { name: 'Fermer la fenêtre', exact: true }).click();
+  const database = (await (await page.request.post('/api/pages', { data: { title: 'Semaine dimanche', icon: '', parent: null, favorite: false, cover: '', content: '', trashed: false, database: { properties: [{ id: 'jour', name: 'Jour', type: 'date' }] } } })).json()) as { id: string };
+  const host = (await (await page.request.post('/api/pages', { data: { title: 'Vue dimanche', icon: '', parent: null, favorite: false, cover: '', content: `::database-view{src=${database.id} layout=calendar}`, trashed: false } })).json()) as { id: string };
+  await page.goto(`/#${encodeURIComponent(host.id)}`);
+  await page.reload();
+  const view = page.locator('.fm-database-view');
+  await expect(view.locator('.database-calendar-weekday').first()).toHaveText('dim.');
+  const first = await view.locator('.database-calendar-day').first().getAttribute('data-day');
+  expect(new Date(`${first}T00:00:00`).getDay()).toBe(0);
+});

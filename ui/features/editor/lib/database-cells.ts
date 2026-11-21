@@ -217,9 +217,15 @@ export const localToday = () => new Date().toLocaleDateString('sv-SE');
 export const monthNames = (month: string) => new Date(`${month}-01T00:00:00`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
 /** `2026-11` moved by `delta` months. */
 export const stepMonth = (month: string, delta: number) => { const [y, m] = month.split('-').map(Number); return new Date(Date.UTC(y, m - 1 + delta, 1)).toISOString().slice(0, 7); };
-/** The 42 days (six weeks, Monday first) of a month grid, as ISO days. */
+/** The day weeks start on, a setting of this browser (Paramètres): 1 Monday (default), 0 Sunday. */
+export const weekStart = () => { try { return localStorage.getItem('fotion-week-start') === 'sunday' ? 0 : 1; } catch { return 1; } };
+/** How many days a date is after the start of its week. */
+export const dayInWeek = (weekday: number) => (weekday - weekStart() + 7) % 7;
+/** Weekday names in grid order, from French names listed Monday first. */
+export const weekdays = (mondayFirst: string[]) => weekStart() === 1 ? mondayFirst : [mondayFirst[6], ...mondayFirst.slice(0, 6)];
+/** The 42 days (six weeks, from the week's first day) of a month grid, as ISO days. */
 export function monthDays(month: string) {
-  const [y, m] = month.split('-').map(Number), first = new Date(Date.UTC(y, m - 1, 1)), start = Date.UTC(y, m - 1, 1 - (first.getUTCDay() + 6) % 7);
+  const [y, m] = month.split('-').map(Number), first = new Date(Date.UTC(y, m - 1, 1)), start = Date.UTC(y, m - 1, 1 - dayInWeek(first.getUTCDay()));
   return Array.from({ length: 42 }, (_, i) => new Date(start + i * 86_400_000).toISOString().slice(0, 10));
 }
 
@@ -256,7 +262,7 @@ export function datePicker(anchor: HTMLElement, target: Target) {
     function draw() {
       const navigation = (label: string, text: string, action: () => void) => { const b = el('button', 'date-picker-nav', text); b.type = 'button'; b.setAttribute('aria-label', label); b.addEventListener('click', action); return b; };
       head.replaceChildren(el('span', 'date-picker-month', monthNames(month)), navigation('Aujourd’hui', 'Aujourd’hui', () => { month = localToday().slice(0, 7); draw(); }), navigation('Mois précédent', '‹', () => step(-1)), navigation('Mois suivant', '›', () => step(1)));
-      grid.replaceChildren(...['lu', 'ma', 'me', 'je', 've', 'sa', 'di'].map(day => el('span', 'date-picker-weekday', day)));
+      grid.replaceChildren(...weekdays(['lu', 'ma', 'me', 'je', 've', 'sa', 'di']).map(day => el('span', 'date-picker-weekday', day)));
       const chosen = current(), today = localToday();
       for (const day of monthDays(month)) {
         const button = el('button', 'date-picker-day', String(Number(day.slice(8)))); button.type = 'button';

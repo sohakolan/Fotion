@@ -1,6 +1,6 @@
 import { DatabaseView as EngineDatabaseView, FotionMark, previewText, coverImage, type Page } from '../../../../engine';
 import type { Transaction } from '@tiptap/pm/state';
-import { el, freeze, schemaOf, calcLabels, rollupText, typeIcons, pill, valueEditor, propertyMenu, addPropertyMenu, openPopover, closePopover, store, formatDay, formatDateTime, localToday, monthNames, stepMonth, monthDays, type DatabaseHost } from '../lib/database-cells';
+import { el, freeze, schemaOf, calcLabels, rollupText, typeIcons, pill, valueEditor, propertyMenu, addPropertyMenu, openPopover, closePopover, store, formatDay, formatDateTime, localToday, monthNames, stepMonth, monthDays, dayInWeek, weekdays, type DatabaseHost } from '../lib/database-cells';
 
 export type { DatabaseHost } from '../lib/database-cells';
 type Property = FotionMark.Property;
@@ -938,7 +938,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         };
         const weekly = settings().scale === 'week';
         // A week starts on Monday, as the month grid.
-        const monday = shiftDay(week, -((new Date(`${week}T00:00:00Z`).getUTCDay() + 6) % 7));
+        const monday = shiftDay(week, -dayInWeek(new Date(`${week}T00:00:00Z`).getUTCDay()));
         head.append(el('span', 'database-calendar-month', weekly ? `Semaine du ${formatDay(monday)}` : monthNames(month)));
         // Notion's « Pas de date »: pages the calendar cannot place, listed on demand; each one opens.
         const undated = rows.filter(row => !dayOf(row));
@@ -960,7 +960,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         }
         head.append(navigation(weekly ? 'Semaine précédente' : 'Mois précédent', '‹', -1), navigation('Aujourd’hui', 'Aujourd’hui', 0), navigation(weekly ? 'Semaine suivante' : 'Mois suivant', '›', 1));
         const grid = el('div', 'database-calendar-grid');
-        grid.append(...['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'].map(day => el('div', 'database-calendar-weekday', day)));
+        grid.append(...weekdays(['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.']).map(day => el('div', 'database-calendar-weekday', day)));
         const days = weekly ? Array.from({ length: 7 }, (_, i) => shiftDay(monday, i)) : monthDays(month), today = localToday();
         // Six weeks always fit; a last week wholly in the next month is dropped, as Notion shows five rows then.
         if (!weekly && days.slice(35).every(day => day.slice(0, 7) !== month)) days.length = 35;
