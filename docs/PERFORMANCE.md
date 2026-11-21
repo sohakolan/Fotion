@@ -17,6 +17,26 @@ L'extension de code conserve son éditeur, sa langue, son retour à la ligne, sa
 
 Les plages colorées sont mises en cache par nœud ProseMirror immuable avec une `WeakMap`. Modifier un autre bloc ou déplacer un bloc de code ne demande pas de réanalyser le texte inchangé. Aucune détection automatique de langage n'est lancée.
 
+## Coffres et longues pages — 21 novembre 2026
+
+Mesures de `npm run bench` (Node, Mac de développement ; coffres synthétiques de pages à 20 paragraphes avec liens, tâches et tableau). Mémoire : tas JavaScript, `--expose-gc`.
+
+| Coffre | Lecture | Indexation | Recherche | Mémoire des pages | Mémoire de l’index |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 100 pages | 9 ms | 39 ms | 0,2 ms | 0,6 Mo | 1,2 Mo |
+| 1 000 pages | 45 ms | 198 ms | 1,3 ms | 2,7 Mo | 3,5 Mo |
+| 3 000 pages | 121 ms | 598 ms | 4,2 ms | 6,7 Mo | 11,3 Mo |
+
+Page de 3 000 paragraphes : ouverture 194 ms, enregistrement (Markdown) 34 ms, une touche 0,6 ms, un déplacement de bloc 1,5 ms.
+
+Corrections qui ont permis ces chiffres (mesurées dans le navigateur avant/après) :
+
+- Lecture d’une page **quadratique** : les tokenizers de blocs (encadré, dépliable, directives, formules, HTML, notes, tableaux, tâches) cherchaient dans tout le reste du texte à chaque paragraphe. Bornés au paragraphe courant : ouverture d’une page de 3 000 paragraphes 3,2 s → 0,48 s (41 s → ~1 s en Node avec un tableau). Garde : [test de linéarité](../tests/unit/engine.test.ts).
+- **Index de recherche relu à chaque touche** (~160 ms de blocage par touche sur cette page) : mis à jour après 300 ms de pause, et par tranches de 15 ms pour un grand coffre (~0,6 s d’un bloc pour 3 000 pages). Gardes : [scénarios mesurant les tâches longues](../tests/e2e/editor.spec.ts) (relatifs à une petite page, pour supporter une machine chargée) et [test de l’indexation par tranches](../tests/unit/page-index.test.ts).
+- Un paragraphe de 120 000 caractères s’ouvre en 0,9 s ; la frappe y coûte ~15 ms par touche, sans blocage.
+
+Non fait : lire le contenu des pages à la demande (inutile à ces tailles), mesures sur mobile et appareils réels.
+
 ## Preuves reproductibles
 
 - [Chargement différé](../ui/features/editor/lib/lazy-highlighting.ts) et [rendu syntaxique](../ui/features/editor/lib/syntax-highlighting.ts).
@@ -25,6 +45,7 @@ Les plages colorées sont mises en cache par nœud ProseMirror immuable avec une
 
 ```sh
 npm test
+npm run bench
 npm run test:ui
 PLAYWRIGHT_CHANNEL=chrome npm run test:browser
 ```
