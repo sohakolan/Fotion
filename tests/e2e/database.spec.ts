@@ -949,3 +949,17 @@ test('a chart counts the pages of each status, as bars or as a ring', async ({ p
   await expect(page.locator('.save-status')).toHaveText('Enregistré');
   expect((await stored(page)).find(p => p.id === host.id)!.content).toContain('layout=chart chartType=donut');
 });
+
+test('a chart can sum a number per group instead of counting pages', async ({ page }) => {
+  const database = await post(page, { title: 'Ventes du mois', database: { properties: [{ id: 'status', name: 'Statut', type: 'status' }, { id: 'prix', name: 'Prix', type: 'number', format: 'euro' }] } });
+  for (const [title, status, prix] of [['A', 'En cours', 100], ['B', 'En cours', 50.5], ['C', 'Terminé', 300]] as const) await post(page, { title, parent: database.id, values: { status, prix } });
+  const host = await createDocument(page, `::database-view{src=${database.id} layout=chart}`, 'Chiffre');
+  const view = page.locator('.fm-database-view');
+  await view.getByRole('button', { name: 'Options de la vue' }).click();
+  await page.locator('.view-menu').getByRole('button', { name: 'Somme de Prix' }).click();
+  await expect(view.getByRole('img')).toHaveAttribute('aria-label', /^Somme de Prix : Pas commencé 0,00\s€, En cours 150,50\s€, Terminé 300,00\s€$/);
+  await expect(view.locator('.database-chart-bar[data-group="Terminé"] .database-chart-fill')).toHaveAttribute('style', /height: 100%/);
+  await expect(view.locator('.database-chart-bar[data-group="En cours"] .database-chart-fill')).toHaveAttribute('style', /height: 50\.16/);
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  expect((await stored(page)).find(p => p.id === host.id)!.content).toContain('chartValue=prix:sum');
+});

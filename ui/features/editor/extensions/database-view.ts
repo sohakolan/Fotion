@@ -150,6 +150,14 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
               button.addEventListener('click', () => { closePopover(); setAttributes({ chartType: type }); });
               box.append(button);
             }
+            box.append(el('div', 'popover-heading', 'Axe Y'));
+            const axes: [string, string][] = [['', 'Nombre de pages'], ...schemaOf(database).filter(p => p.type === 'number').flatMap(p => (['sum', 'average', 'min', 'max'] as const).map(c => [`${p.id}:${c}`, `${calcLabels[c][0]} de ${p.name}`] as [string, string]))];
+            for (const [value, text] of axes) {
+              const button = el('button', 'kit-menu-item', text); button.type = 'button';
+              if ((settings().chartValue ?? '') === value) button.append(el('span', 'database-menu-check', '✓'));
+              button.addEventListener('click', () => { closePopover(); setAttributes({ chartValue: value || undefined }); });
+              box.append(button);
+            }
           }
           if (settings().layout !== 'board' && settings().layout !== 'chart') return;
           box.append(el('div', 'popover-heading', 'Grouper par'));
@@ -735,28 +743,35 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         if (!group) { wrap.append(el('div', 'database-missing', 'Ajoutez une propriété Sélection ou Statut pour faire un graphique.')); return wrap; }
         const valueOf = (row: Page) => { const value = FotionMark.readCell(group, row.values?.[group.id]); return typeof value === 'string' ? value : ''; };
         const names = group.options.map(o => o.name);
-        const bars = [...group.options.map(o => ({ name: o.name, color: o.color, count: rows.filter(r => valueOf(r) === o.name).length })),
-          { name: '', color: 'default', count: rows.filter(r => !names.includes(valueOf(r))).length }].filter(bar => bar.name || bar.count);
+        // Y axis: the page count, or `chartValue` = `number id:sum|average|min|max` over each group's pages.
+        const [axisId, axisCalc] = ((settings().chartValue as string | undefined) ?? '').split(':');
+        const axis = schemaOf(database).find(p => p.id === axisId && p.type === 'number'), calc = (['sum', 'average', 'min', 'max'] as const).find(c => c === axisCalc);
+        const measure = (pages: Page[]) => axis && calc ? FotionMark.calculate(pages, axis, calc) ?? 0 : pages.length;
+        const pagesOf = (name: string) => rows.filter(r => name ? valueOf(r) === name : !names.includes(valueOf(r)));
+        const bars = [...group.options.map(o => ({ name: o.name, color: o.color, pages: pagesOf(o.name) })), { name: '', color: 'default', pages: pagesOf('') }]
+          .filter(bar => bar.name || bar.pages.length).map(bar => ({ ...bar, count: measure(bar.pages) }));
+        const shownNumber = (n: number) => axis && calc ? FotionMark.formatNumber(Math.round(n * 100) / 100, axis.format) : String(n);
         const label = (name: string) => name || `Sans ${group.name.toLocaleLowerCase()}`;
-        const max = Math.max(1, ...bars.map(bar => bar.count)), total = bars.reduce((sum, bar) => sum + bar.count, 0);
+        // Bars start at zero: a negative value draws an empty bar, its number still shown.
+        const max = Math.max(Number.EPSILON, ...bars.map(bar => bar.count)), total = bars.reduce((sum, bar) => sum + Math.max(0, bar.count), 0);
         wrap.setAttribute('role', 'img');
-        wrap.setAttribute('aria-label', `${group.name} : ${bars.map(bar => `${label(bar.name)} ${bar.count}`).join(', ')}`);
+        wrap.setAttribute('aria-label', `${axis && calc ? `${calcLabels[calc][0]} de ${axis.name}` : group.name} : ${bars.map(bar => `${label(bar.name)} ${shownNumber(bar.count)}`).join(', ')}`);
         const color = (name: string) => `var(--tag-${name}-text, var(--muted))`;
         if (settings().chartType === 'donut') {
           let at = 0;
-          const stops = bars.map(bar => { const from = at; at += total ? bar.count / total * 100 : 0; return `${color(bar.color)} ${from}% ${at}%`; });
+          const stops = bars.map(bar => { const from = at; at += total ? Math.max(0, bar.count) / total * 100 : 0; return `${color(bar.color)} ${from}% ${at}%`; });
           const ring = el('div', 'database-chart-ring'); ring.style.background = total ? `conic-gradient(${stops.join(', ')})` : 'var(--line)';
           // The total sits beside the ring, not in it: the ring is masked to its band.
-          const holder = el('div', 'database-chart-ring-box'); holder.append(ring, el('span', 'database-chart-total', String(total)));
+          const holder = el('div', 'database-chart-ring-box'); holder.append(ring, el('span', 'database-chart-total', shownNumber(total)));
           const legend = el('div', 'database-chart-legend');
-          for (const bar of bars) { const line = el('div', 'database-chart-legend-item'); const dot = el('span', 'database-chart-dot'); dot.style.background = color(bar.color); line.append(dot, label(bar.name), el('span', 'database-count', String(bar.count))); legend.append(line); }
+          for (const bar of bars) { const line = el('div', 'database-chart-legend-item'); const dot = el('span', 'database-chart-dot'); dot.style.background = color(bar.color); line.append(dot, label(bar.name), el('span', 'database-count', shownNumber(bar.count))); legend.append(line); }
           wrap.classList.add('donut'); wrap.append(holder, legend); return wrap;
         }
         for (const bar of bars) {
           const column = el('div', 'database-chart-bar'); column.dataset.group = bar.name;
-          const fill = el('div', 'database-chart-fill'); fill.style.height = `${bar.count / max * 100}%`; fill.style.background = color(bar.color);
+          const fill = el('div', 'database-chart-fill'); fill.style.height = `${Math.max(0, bar.count) / max * 100}%`; fill.style.background = color(bar.color);
           const track = el('div', 'database-chart-track'); track.append(fill);
-          column.append(el('span', 'database-chart-count', String(bar.count)), track, el('span', 'database-chart-label', label(bar.name)));
+          column.append(el('span', 'database-chart-count', shownNumber(bar.count)), track, el('span', 'database-chart-label', label(bar.name)));
           wrap.append(column);
         }
         return wrap;
