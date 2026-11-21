@@ -196,3 +196,17 @@ FM-070, FM-073 (suite) : disposition `calendar` et attribut `dateProperty` (iden
 FM-059 (suite) : propriété `number` avec `format` facultatif dans le schéma (`number` par défaut, `comma`, `percent`, `euro`, `dollar`) ; valeur inconnue ignorée à la lecture et conservée dans le fichier.
 
 FM-074 (suite) : l’ordre manuel des lignes est `database.order` dans le schéma (identifiants de pages), suivi par toute vue sans tri. `columnWidths` est un attribut de la vue (`id:px,…`), comme dans Notion où chaque vue a ses largeurs, et non une clé du schéma .
+
+## Relecture de fichiers existants — relevé du 21 novembre 2026
+
+Formes courantes (Obsidian, GitHub) passées par l’éditeur puis réécrites ; écarts constatés :
+
+- [x] Commentaires HTML (`<!-- … -->`) et HTML de bloc (`<div>`, `<br>` seul…) : **supprimés** → corrigé, bloc « HTML conservé tel quel » réécrit à l’octet près (`engine/document/raw-html.ts`, test `markdown.test.ts`).
+- [x] `<details open>` : réécrit en texte échappé → corrigé, attributs conservés.
+- [ ] Notes de bas de page `[^1]` + `[^1]: texte` : la définition est lue comme un lien (`Note[^1](texte)`) — **perte**.
+- [ ] Liens wiki `[[Page]]` : réécrits échappés `\[\[Page\]\]` — casse les liens Obsidian.
+- [ ] Encadrés Obsidian autres que `[!NOTE]` (`[!WARNING]`, `[!TIP]`…) : marqueur échappé.
+- [ ] `H~2~O` (indice) devient `H~~2~~O` (barré) — sens changé.
+- [ ] `&nbsp;` devient `&amp;nbsp;`.
+- [ ] Normalisations de style, sans perte (relevant de FM-025, réécriture minimale) : `*`/`+` → `-`, `1)` → `1.`, titres soulignés → `#`, `***`/`___` → `---`, `__gras__` → `**gras**`, `_it_` → `*it*`, `<url>` → `[url](url)`, `~~~` → ```` ``` ````, code indenté → bloc clôturé, alignement des tableaux, listes « lâches » resserrées, `1. 1.` renumérotées, `a\` → `a  `.
+

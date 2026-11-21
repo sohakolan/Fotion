@@ -286,3 +286,10 @@ test('a toggle written <details open> (GitHub, Obsidian) is read and written bac
     assert.equal(editor.getMarkdown().trim(), input, input);
   }
 });
+
+test('HTML comments and block HTML are kept byte for byte, never dropped', () => {
+  for (const input of ['Avant\n\n<!-- commentaire\nsur deux lignes -->\n\nAprès', '<div align="center">\n  <img src="logo.png">\n</div>\n\nTexte', '<br>\n\nTexte', 'Texte\n\n<details>\n<summary>Dépliant</summary>\n\nCorps\n\n</details>']) {
+    const editor = new Editor({ extensions: editorExtensions(), content: input, contentType: 'markdown' });
+    assert.equal(editor.getMarkdown().trim(), input, input);
+  }
+});
