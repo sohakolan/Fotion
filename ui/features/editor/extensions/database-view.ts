@@ -614,10 +614,10 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
       };
 
       /** Lines of tab-separated cells written row by row from `rows[0]`, column by column from `columns[0]` (undefined: the name). */
-      function pasteCells(rows: Page[], columns: (Property | undefined)[], text: string) {
-        text.replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n').forEach((line, index) => {
-          const row = rows[index]; if (!row) return;
-          const values = { ...(row.values ?? {}) }; let title: string | undefined;
+      async function pasteCells(database: Page, rows: Page[], columns: (Property | undefined)[], text: string) {
+        for (const [index, line] of text.replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n').entries()) {
+          const row = rows[index];
+          const values: Record<string, unknown> = { ...(row?.values ?? {}) }; let title: string | undefined;
           line.split('\t').forEach((text, at) => {
             if (at >= columns.length) return;
             const property = columns[at];
@@ -626,10 +626,17 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
             if (value === null) return;
             if (value === undefined) delete values[property.id]; else values[property.id] = value;
           });
+          // Lines past the last row make new rows at the end of the database, in order (Notion).
+          if (!row) {
+            const fresh = host.pages().find(page => page.id === database.id) ?? database;
+            const made = await host.createRow(database.id, withIds(fresh, values), title ? { title } : undefined);
+            if (made) place(fresh, made.id);
+            continue;
+          }
           // One update per row: its cells change together.
           const patch = { ...(title !== undefined && title !== row.title ? { title } : {}), ...(JSON.stringify(values) !== JSON.stringify(row.values ?? {}) ? { values } : {}) };
           if (Object.keys(patch).length) host.update(row.id, patch);
-        });
+        }
       }
       /** `all` is every row the view keeps (filters, search), for the footer; `rows` the ones loaded. */
       function table(database: Page, properties: Property[], rows: Page[], all = rows) {
@@ -686,7 +693,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           const start = rows.findIndex(row => row.id === tr.dataset.row), column = [...tr.children].indexOf(cell);
           if (start < 0 || column < 0) return;
           event.preventDefault();
-          pasteCells(rows.slice(start), [undefined, ...properties].slice(column), text);
+          void pasteCells(database, rows.slice(start), [undefined, ...properties].slice(column), text);
         });
         body.addEventListener('copy', event => {
           const field = event.target as HTMLInputElement | null;

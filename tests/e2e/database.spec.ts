@@ -1257,7 +1257,7 @@ test('cells copied from a spreadsheet fill the table from the cell they are past
   const view = page.locator('.fm-database-view');
   await expect(view.getByLabel('Nom de la ligne')).toHaveCount(2);
   // Two lines × five columns, from the name of the first row; an unknown option and a word in a number are left out.
-  const tsv = 'Loyer\t800\thaute\tOui\t03/11/2026\r\nCourses\t1 250,5 €\tMoyenne\tnon\t2026-11-27\r\n';
+  const tsv = 'Loyer\t800\thaute\tOui\t03/11/2026\r\nCourses\t1 250,5 €\tMoyenne\tnon\t2026-11-27\r\nÉlectricité\t60\tBasse\tx\t\r\n';
   await view.getByLabel('Nom de la ligne').first().evaluate((input, text) => {
     const data = new DataTransfer(); data.setData('text/plain', text);
     input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
@@ -1268,11 +1268,15 @@ test('cells copied from a spreadsheet fill the table from the cell they are past
   const saved = await stored(page);
   expect(saved.find(p => p.id === a.id)!.values).toEqual({ prix: 800, prio: 'Haute', fait: true, quand: '2026-11-03' });
   expect(saved.find(p => p.id === b.id)!.values).toEqual({ prix: 1250.5, quand: '2026-11-27' });
+  // The third line had no row: it made one, at the end.
+  await expect(view.getByLabel('Nom de la ligne')).toHaveCount(3);
+  await expect(view.getByLabel('Nom de la ligne').nth(2)).toHaveValue('Électricité');
+  await expect.poll(async () => (await stored(page)).find(p => p.parent === database.id && p.title === 'Électricité')?.values).toEqual({ prix: 60, prio: 'Basse', fait: true });
   // Copy: the selected rows as tab-separated lines.
   await view.getByRole('checkbox', { name: 'Tout sélectionner' }).check();
   const copied = await view.locator('tbody').evaluate(body => {
     const data = new DataTransfer(); body.dispatchEvent(new ClipboardEvent('copy', { clipboardData: data, bubbles: true, cancelable: true }));
     return data.getData('text/plain');
   });
-  expect(copied).toBe('Loyer\t800\tHaute\tOui\t2026-11-03\nCourses\t1250.5\t\tNon\t2026-11-27');
+  expect(copied).toBe('Loyer\t800\tHaute\tOui\t2026-11-03\nCourses\t1250.5\t\tNon\t2026-11-27\nÉlectricité\t60\tBasse\tOui\t');
 });
