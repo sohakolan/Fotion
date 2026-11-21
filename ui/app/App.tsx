@@ -336,7 +336,20 @@ export default function App() {
     if (!changed) return;
     const kept = pages().filter(page => dirty.has(page.id) && !fetched.some(other => other.id === page.id));
     setPages([...fetched.map(page => dirty.has(page.id) ? before.get(page.id) ?? page : page), ...kept]);
-    const id = activeId(), was = before.get(id), now = fetched.find(page => page.id === id);
+    // A file renamed outside (Obsidian): one page gone and one new with the same text. The page is followed under
+    // its new name — still open if it was, its sub-pages (which name their parent by file) attached to it again.
+    const gone = [...before.values()].filter(page => !fetched.some(other => other.id === page.id) && !dirty.has(page.id));
+    const born = fetched.filter(page => !before.has(page.id));
+    for (const old of gone) {
+      const renamed = born.filter(page => page.content === old.content && (old.content.trim() || page.title === old.title));
+      if (renamed.length !== 1) continue;
+      const next = renamed[0].id;
+      for (const child of pages().filter(page => page.parent === old.id)) update({ parent: next }, child.id);
+      if (activeId() === old.id) { setActiveId(next); localStorage.setItem('fotion-active', next); showPageUrl(next); setHistory(list => list.map(id => id === old.id ? next : id)); }
+      const recentIds = recent().map(id => id === old.id ? next : id); setRecent(recentIds);
+      try { localStorage.setItem('fotion-recent', JSON.stringify(recentIds)); } catch { /* not kept this time */ }
+    }
+    const id = activeId(), was = before.get(id) ?? gone.find(page => page.id === id), now = fetched.find(page => page.id === id);
     if (id && !dirty.has(id) && was && now && was.content !== now.content) setEditorEpoch(n => n + 1);
     if (id && !now && !dirty.has(id)) { const next = visible()[0]; if (next) await navigate(next.id, false); else setActiveId(''); toast('La page ouverte a été supprimée ou renommée sur le disque.'); }
   }

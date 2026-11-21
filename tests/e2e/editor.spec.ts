@@ -2199,3 +2199,16 @@ test('a file edited on disk while Fotion stays in front shows its new text', asy
   writeFileSync(file, readFileSync(file, 'utf8').replace('Texte d’origine', 'Texte écrit par Obsidian'));
   await expect(page.locator('.prose')).toHaveText('Texte écrit par Obsidian');
 });
+
+test('a page renamed on disk by another app stays open under its new name, its sub-pages still under it', async ({ page }) => {
+  const tag = Date.now().toString(36);
+  const created = await createDocument(page, `Contenu unique ${tag}`, `Avant renommage ${tag}`);
+  const child = (await (await page.request.post('/api/pages', { data: { title: `Enfant ${tag}`, icon: '', parent: created.id, favorite: false, cover: '', content: '', trashed: false } })).json()) as { id: string };
+  await page.waitForTimeout(2000); // past the window where the server's own writes are ignored
+  const { readdirSync, existsSync, renameSync } = await import('node:fs'), { tmpdir } = await import('node:os'), { join } = await import('node:path');
+  const vault = readdirSync(tmpdir()).filter(name => name.startsWith('fotion-browser-test-')).map(name => join(tmpdir(), name)).find(dir => existsSync(join(dir, created.id)))!;
+  renameSync(join(vault, created.id), join(vault, `Renommée ${tag}.md`));
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe(`#${encodeURIComponent(`Renommée ${tag}.md`)}`);
+  await expect(page.locator('.prose')).toHaveText(`Contenu unique ${tag}`);
+  await expect.poll(async () => ((await (await page.request.get('/api/pages')).json()) as { id: string; parent: string | null }[]).find(p => p.id === child.id)?.parent).toBe(`Renommée ${tag}.md`);
+});
