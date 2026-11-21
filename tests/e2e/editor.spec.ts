@@ -1064,3 +1064,21 @@ test('the system appearance is followed live until a fixed one is chosen', async
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });
+
+test('a hidden sidebar floats in while the pointer is on the left edge, and can be pinned back', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue('Mon espace');
+  await page.getByRole('button', { name: 'Fermer la barre latérale' }).click();
+  const sidebar = page.getByRole('complementary', { name: 'Navigation principale' });
+  await expect(sidebar).toHaveCount(0);
+  await page.mouse.move(4, 400);
+  await expect(sidebar).toBeVisible();
+  await expect(sidebar).toHaveClass(/sidebar-peek/);
+  await page.mouse.move(900, 400);
+  await expect(sidebar).toHaveCount(0);
+  await page.mouse.move(4, 400);
+  await sidebar.getByRole('button', { name: 'Épingler la barre latérale' }).click();
+  await page.mouse.move(900, 400);
+  await expect(sidebar).toBeVisible();
+  await expect(sidebar).not.toHaveClass(/sidebar-peek/);
+});

@@ -839,3 +839,9 @@
   text-align: left;
   font-size: 14px;
 }
+
+/* Hidden sidebar: the left edge shows it as a floating panel until the pointer leaves it (Notion). */
+.sidebar-edge { position: fixed; left: 0; top: 0; bottom: 0; width: 12px; z-index: 40; }
+.sidebar.sidebar-peek { position: fixed; left: 0; top: 52px; bottom: 12px; z-index: 50; border-radius: 0 var(--radius-lg) var(--radius-lg) 0; box-shadow: var(--shadow); border-right: 0; }
+.sidebar.sidebar-peek .sidebar-resizer { display: none; }
+.sidebar.sidebar-peek .collapse-sidebar { opacity: 1; }

@@ -207,7 +207,7 @@ Références : [S02](NOTION_REFERENCE.md#s02), [S03](NOTION_REFERENCE.md#s03), [
 - [ ] **FN-154** [PARTIEL] Basculer entre thème clair et sombre.
 - [x] **FN-155** Suivre automatiquement le thème système : « Paramètre système » (choix par défaut, comme Notion) dans Paramètres → Apparence suit le système en direct ; Clair ou Sombre le fixent ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [ ] **FN-156** [PARTIEL] Redimensionner et masquer la barre latérale.
-- [ ] **FN-157** Afficher temporairement la barre latérale au survol quand elle est masquée.
+- [x] **FN-157** Afficher temporairement la barre latérale au survol quand elle est masquée : le bord gauche de la fenêtre (ou le bouton « Ouvrir la barre latérale ») la fait apparaître en panneau flottant, qui repart quand le pointeur le quitte ; » l’épingle ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [ ] **FN-158** Conserver les états d’arborescence et de défilement entre sessions.
 - [ ] **FN-159** Fournir un vrai accueil avec pages récentes, favoris et raccourcis utiles.
 - [ ] **FN-160** Afficher une bibliothèque globale et les sections proposées par la référence choisie.

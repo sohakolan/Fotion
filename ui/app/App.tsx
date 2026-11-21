@@ -32,6 +32,8 @@ export default function App() {
   const peek = () => pages().find(p => p.id === peekId() && !p.trashed);
   const [loading, setLoading] = createSignal(true);
   const [sidebar, setSidebar] = createSignal(window.innerWidth > 760);
+  /** Notion's floating sidebar: shown while the pointer is on the left edge or on it, when it is hidden. */
+  const [sidebarPeek, setSidebarPeek] = createSignal(false);
   const [expanded, setExpanded] = createSignal(new Set<string>(['projets.md']));
   const [modal, setModal] = createSignal<'search' | 'settings' | 'trash' | 'files' | 'help' | 'move' | 'versions' | null>(null);
   const [menu, setMenu] = createSignal<'more' | 'customize' | 'icon' | 'cover' | null>(null);
@@ -349,11 +351,12 @@ export default function App() {
 
   return <div class="app-shell">
     <input ref={importInput} type="file" accept=".md,.markdown,text/markdown" hidden onChange={importFile}/>
-    <Show when={sidebar()}>
-      <div class="mobile-sidebar-scrim" onClick={() => setSidebar(false)}/>
-      <aside class="sidebar" aria-label="Navigation principale" style={{ width: `${sidebarWidth()}px`, "--sidebar-width": `${sidebarWidth()}px` }}>
+    <Show when={!sidebar() && !sidebarPeek()}><div class="sidebar-edge" aria-hidden="true" onMouseEnter={() => setSidebarPeek(true)}/></Show>
+    <Show when={sidebar() || sidebarPeek()}>
+      <Show when={sidebar()}><div class="mobile-sidebar-scrim" onClick={() => setSidebar(false)}/></Show>
+      <aside class="sidebar" classList={{ 'sidebar-peek': !sidebar() }} onMouseLeave={() => setSidebarPeek(false)} aria-label="Navigation principale" style={{ width: `${sidebarWidth()}px`, "--sidebar-width": `${sidebarWidth()}px` }}>
         <div class="sidebar-resizer" role="separator" aria-label="Largeur de la barre latérale" aria-orientation="vertical" aria-valuemin={220} aria-valuemax={420} aria-valuenow={sidebarWidth()} tabIndex={0} onPointerDown={resizeSidebar} onKeyDown={e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); setSidebarWidth(w => Math.max(220, Math.min(420, w + (e.key === 'ArrowLeft' ? -10 : 10)))); preference('sidebar-width', String(sidebarWidth())); } }}/>
-        <div class="workspace"><button class="workspace-title" onClick={() => setModal('settings')}><span class="avatar">S</span><span>Espace de Sohane</span><ChevronDown size={13}/></button><button class="icon-button collapse-sidebar" aria-label="Fermer la barre latérale" onClick={() => setSidebar(false)}><ChevronsLeft size={17}/></button><button class="icon-button new-page-button" aria-label="Nouvelle page" title="Créer une page" onClick={() => void create()}><SquarePen size={17}/></button></div>
+        <div class="workspace"><button class="workspace-title" onClick={() => setModal('settings')}><span class="avatar">S</span><span>Espace de Sohane</span><ChevronDown size={13}/></button><button class="icon-button collapse-sidebar" aria-label={sidebar() ? 'Fermer la barre latérale' : 'Épingler la barre latérale'} onClick={() => { setSidebar(!sidebar()); setSidebarPeek(false); }}><Show when={sidebar()} fallback={<ChevronsRight size={17}/>}><ChevronsLeft size={17}/></Show></button><button class="icon-button new-page-button" aria-label="Nouvelle page" title="Créer une page" onClick={() => void create()}><SquarePen size={17}/></button></div>
         <nav class="primary-nav">
           <button onClick={openSearch}><Search size={18}/><span>Rechercher</span><kbd>⌘ P</kbd></button>
           <button onClick={() => { const home = visible().find(p => p.id === 'bienvenue.md') || visible()[0]; if (home) void navigate(home.id); }}><House size={18}/><span>Accueil</span></button>
@@ -377,7 +380,7 @@ export default function App() {
     </Show>
     <main class="main-panel">
       <header class="topbar">
-        <Show when={!sidebar()}><button class="icon-button" aria-label="Ouvrir la barre latérale" onClick={() => setSidebar(true)}><PanelLeft size={19}/></button></Show>
+        <Show when={!sidebar()}><button class="icon-button" aria-label="Ouvrir la barre latérale" onMouseEnter={() => setSidebarPeek(true)} onClick={() => { setSidebar(true); setSidebarPeek(false); }}><PanelLeft size={19}/></button></Show>
         <div class="history-buttons"><button class="icon-button" aria-label="Page précédente" disabled={historyIndex() <= 0} onClick={() => void back(-1)}><ArrowLeft size={16}/></button><button class="icon-button" aria-label="Page suivante" disabled={historyIndex() >= history().length - 1} onClick={() => void back(1)}><ArrowRight size={16}/></button></div>
         <div class="breadcrumb"><For each={breadcrumbs()}>{p => <><button onClick={() => void navigate(p.id)}>{p.icon || <FileText size={16}/>} <span>{p.title || 'Sans titre'}</span></button><span class="slash-divider">/</span></>}</For><span class="breadcrumb-current">{active()?.icon || <FileText size={16}/>}<span class="truncate">{active()?.title || 'Mon espace'}</span></span></div>
         <span class="private-indicator"><LockKeyhole size={12}/>Privé</span>
