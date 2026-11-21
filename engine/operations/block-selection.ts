@@ -1,7 +1,7 @@
 import { Fragment, Slice, type Node as ProseMirrorNode, type ResolvedPos } from '@tiptap/pm/model';
 import { Selection, SelectionRange, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
 import type { Mappable } from '@tiptap/pm/transform';
-import { blockAt } from './block-move';
+import { blockAt, type Block } from './block-move';
 
 /**
  * Notion's block selection: one or more whole sibling blocks, highlighted in blue. `anchor` and `head`
@@ -98,4 +98,21 @@ export function moveBlocks(state: EditorState, direction: -1 | 1): Transaction |
   tr.insert(insertAt, slice.content);
   const anchorOffset = selection.anchorBlock - selection.from, headOffset = selection.headBlock - selection.from;
   return tr.setSelection(BlockSelection.create(tr.doc, insertAt + anchorOffset, insertAt + headOffset) ?? tr.selection).scrollIntoView();
+}
+
+/**
+ * Drops the selected blocks before or after another block, in their original order (Notion's drag of a
+ * block selection). The target must be a sibling outside the selection; the moved blocks stay selected.
+ */
+export function moveSelectionTo(state: EditorState, target: Block, after: boolean): Transaction | null {
+  const selection = state.selection;
+  if (!(selection instanceof BlockSelection) || state.doc.nodeAt(target.pos) !== target.node) return null;
+  const $target = state.doc.resolve(target.pos);
+  if ($target.parent !== selection.$from.parent || (target.pos >= selection.from && target.pos < selection.to)) return null;
+  const size = selection.to - selection.from, slice = selection.content();
+  let insertAt = target.pos + (after ? target.node.nodeSize : 0);
+  if (insertAt > selection.from) insertAt -= size;
+  const tr = state.tr.delete(selection.from, selection.to).insert(insertAt, slice.content);
+  const anchorOffset = selection.anchorBlock - selection.from, headOffset = selection.headBlock - selection.from;
+  return tr.setSelection(BlockSelection.create(tr.doc, insertAt + anchorOffset, insertAt + headOffset) ?? tr.selection);
 }

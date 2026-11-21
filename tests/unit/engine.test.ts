@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { Editor } from '@tiptap/core';
-import { documentExtensions, convertToggle, countWords, countCharacters, previewText, looksLikeMarkdown, coverImage, slashCommands, searchSlashCommands, slashQuery, withRecentSlashCommands, PageIndex, recencyGroup, BlockSelection, blockRange, parseDatePhrase, dateSuggestions, formatDate, type SlashCommand } from '../../engine';
+import { documentExtensions, convertToggle, countWords, countCharacters, previewText, looksLikeMarkdown, coverImage, slashCommands, searchSlashCommands, slashQuery, withRecentSlashCommands, PageIndex, recencyGroup, BlockSelection, blockRange, moveSelectionTo, parseDatePhrase, dateSuggestions, formatDate, type SlashCommand } from '../../engine';
 const { JSDOM } = createRequire(import.meta.url)('jsdom');
 const dom = new JSDOM('<!doctype html><body></body>');
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, DOMParser: dom.window.DOMParser, Node: dom.window.Node, HTMLElement: dom.window.HTMLElement, getComputedStyle: dom.window.getComputedStyle });
@@ -333,4 +333,17 @@ test('coverImage reads imported and linked image covers, not built-in ones or un
   assert.equal(coverImage('attachments/abc-photo.jpg'), '/attachments/abc-photo.jpg');
   assert.equal(coverImage('https://exemple.fr/banniere.png'), 'https://exemple.fr/banniere.png');
   for (const value of ['landscape', 'sage', '', 'attachments/../secret', 'javascript:alert(1)', 'attachments/a b.png']) assert.equal(coverImage(value), undefined, value);
+});
+
+test('a block selection dropped before or after another block keeps its order and stays selected', () => {
+  const editor = new Editor({ extensions: documentExtensions(), content: 'A\n\nB\n\nC\n\nD\n\nE', contentType: 'markdown' });
+  const texts = () => editor.state.doc.content.content.map(node => node.textContent);
+  const at = (text: string) => { let found = -1; editor.state.doc.forEach((node, offset) => { if (node.textContent === text) found = offset; }); return { pos: found, node: editor.state.doc.nodeAt(found)! }; };
+  editor.view.dispatch(editor.state.tr.setSelection(BlockSelection.create(editor.state.doc, at('B').pos, at('C').pos)!));
+  editor.view.dispatch(moveSelectionTo(editor.state, at('E'), true)!);
+  assert.deepEqual(texts(), ['A', 'D', 'E', 'B', 'C']);
+  assert.deepEqual((editor.state.selection as BlockSelection).blocks().map(pos => editor.state.doc.nodeAt(pos)?.textContent), ['B', 'C']);
+  editor.view.dispatch(moveSelectionTo(editor.state, at('A'), false)!);
+  assert.deepEqual(texts(), ['B', 'C', 'A', 'D', 'E']);
+  assert.equal(moveSelectionTo(editor.state, at('B'), true), null, 'not onto itself');
 });

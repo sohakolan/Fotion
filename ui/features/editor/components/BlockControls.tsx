@@ -1,7 +1,7 @@
 import { createSignal, onMount, onCleanup, Show } from 'solid-js';
 import type { Editor } from '@tiptap/core';
 import { GripVertical, Plus } from 'lucide-solid';
-import { blockAt, moveBlockTransaction, type Block } from '../../../../engine';
+import { blockAt, moveBlockTransaction, moveSelectionTo, BlockSelection, type Block } from '../../../../engine';
 import { Tooltip, altKey } from '../../../kit';
 
 type PositionedBlock = Block & { element: HTMLElement; left: number; top: number };
@@ -15,6 +15,8 @@ export default function BlockControls(props: { editor: Editor; onMenu: (block: B
   let dragging = false, suppressClick = false;
   /** The sidebar page row under the pointer while dragging, if any. */
   let pageRow: HTMLElement | undefined;
+  /** The multi-block selection the dragged block belongs to, when there is one. */
+  let selected: BlockSelection | undefined;
   let frame = 0;
   let startDoc = props.editor.state.doc;
   const root = () => props.editor.view.dom;
@@ -63,7 +65,7 @@ export default function BlockControls(props: { editor: Editor; onMenu: (block: B
     source?.element.classList.remove('block-drag-source');
     document.body.classList.remove('block-dragging');
     pageRow?.classList.remove('block-drop-page'); pageRow = undefined;
-    source = undefined; target = undefined; dragging = false;
+    source = undefined; target = undefined; selected = undefined; dragging = false;
     setDrag(undefined); setLine(undefined); setHovered(undefined);
   }
   function start(event: PointerEvent) {
@@ -71,6 +73,8 @@ export default function BlockControls(props: { editor: Editor; onMenu: (block: B
     event.preventDefault();
     (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
     source = hovered(); startDoc = props.editor.state.doc;
+    const selection = props.editor.state.selection;
+    selected = selection instanceof BlockSelection && selection.blocks().length > 1 && source && selection.blocks().includes(source.pos) ? selection : undefined;
     startX = pointerX = event.clientX; startY = pointerY = event.clientY;
     suppressClick = false;
   }
@@ -108,7 +112,10 @@ export default function BlockControls(props: { editor: Editor; onMenu: (block: B
       // ⌥/Alt held on release copies the block into the page instead of moving it.
       if (dragging && source && pageRow && props.editor.state.doc === startDoc) props.onDropOnPage?.(source.pos, pageRow.dataset.pageId!, event.altKey);
       else if (dragging && source && target && props.editor.state.doc === startDoc) {
-        const tr = moveBlockTransaction(props.editor.state, source, target.block, target.after);
+        // A block of a multi-block selection carries the whole selection along, in its order. The selection
+        // seen when the drag started is set back first: the editor may have lost it with its focus.
+        if (selected) props.editor.view.dispatch(props.editor.state.tr.setSelection(selected));
+        const tr = selected ? moveSelectionTo(props.editor.state, target.block, target.after) : moveBlockTransaction(props.editor.state, source, target.block, target.after);
         if (tr) props.editor.view.dispatch(tr);
       }
       // Keep the hovered block for a simple click; a drag must never open the block menu.

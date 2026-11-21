@@ -132,7 +132,7 @@ Références : [S01](NOTION_REFERENCE.md#s01), [S04](NOTION_REFERENCE.md#s04), [
 - [x] **FN-096** Faire d’un déplacement une seule étape d’annulation.
 - [ ] **FN-097** [PARTIEL] Annuler un déplacement avec Échap, perte de focus et annulation de pointeur.
 - [ ] **FN-098** [PARTIEL] Défiler automatiquement à l’approche des bords.
-- [ ] **FN-099** Déplacer une sélection de plusieurs blocs dans l’ordre initial.
+- [x] **FN-099** Déplacer une sélection de plusieurs blocs dans l’ordre initial : glisser ⋮⋮ d’un bloc sélectionné emporte toute la sélection, déposée avant ou après un autre bloc, dans son ordre, et reste sélectionnée (`moveSelectionTo`, test unitaire ; [scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [ ] **FN-100** Déposer à l’intérieur d’une liste dépliante, citation, encadré ou colonne.
 - [ ] **FN-101** Ouvrir automatiquement une cible repliée après un survol prolongé.
 - [ ] **FN-102** Former des colonnes avec un dépôt à gauche/droite d’un bloc.
