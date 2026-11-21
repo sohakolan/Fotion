@@ -338,6 +338,21 @@ export default function App() {
         else assets.set(path, (await upload(file)).path);
       } catch (e) { failures.push(`${file.name} : ${(e as Error).message}`); }
     }
+    // Folders become pages holding their notes; a note named like its folder (`Notes.md` beside `Notes/`, as Notion
+    // exports) is that page. The chosen folder itself is the top page. Loose files stay at the top level.
+    const folders = new Map<string, string>();
+    const folderPage = async (dir: string): Promise<string> => {
+      const known = folders.get(dir) ?? [...imported].find(([path]) => path.replace(/\.(md|markdown|csv)$/i, '') === dir)?.[1].id;
+      if (known) { folders.set(dir, known); return known; }
+      const up = dir.includes('/') ? await folderPage(dir.slice(0, dir.lastIndexOf('/'))) : null;
+      const made = await api<Page>('/api/pages', 'POST', { ...blank, title: dir.split('/').pop()!, parent: up });
+      setPages(list => [...list, made]); folders.set(dir, made.id);
+      return made.id;
+    };
+    for (const [path, page] of imported) {
+      if (!path.includes('/')) continue;
+      try { const parent = await folderPage(path.slice(0, path.lastIndexOf('/'))); if (parent !== page.id) update({ parent }, page.id); } catch (e) { failures.push(`${path} : ${(e as Error).message}`); }
+    }
     // Each relative link, read from its own file's folder, leads to the imported page or attachment it named.
     for (const [from, page] of imported) {
       const before = pages().find(p => p.id === page.id)?.content ?? '';
@@ -349,7 +364,9 @@ export default function App() {
       });
       if (content !== before) update({ content }, page.id);
     }
-    const first = imported.values().next().value;
+    // A folder import opens its top page; loose files open the first one.
+    const tops = [...folders.keys()].filter(dir => !dir.includes('/'));
+    const first = tops.length === 1 ? { id: folders.get(tops[0])! } : imported.values().next().value;
     if (first) { await navigate(first.id); toast(imported.size > 1 ? `${imported.size} fichiers importés` : 'Fichier importé'); }
     // After opening the page: a save on the way would otherwise clear the message.
     if (failures.length) setError(failures.join(' · '));

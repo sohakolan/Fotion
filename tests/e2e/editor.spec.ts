@@ -1477,11 +1477,16 @@ test('a folder imports with its sub-folders, attachments and relative links', as
   writeFileSync(join(root, 'img', 'photo plage.png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'));
   await createDocument(page, 'Départ', 'Avant import de dossier');
   await page.getByLabel('Importer un dossier').setInputFiles(root);
-  // The import opens its first page once every file is in.
-  await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue(/du dossier$/);
+  // The import opens the folder's page once every file is in.
+  await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue('Carnet');
   await expect(page.locator('.save-status')).toHaveText('Enregistré');
   const pages = await (await page.request.get('/api/pages')).json() as { id: string; title: string; content: string }[];
   const day = pages.find(p => p.title === 'Jour du dossier')!, next = pages.find(p => p.title === 'Suite du dossier')!;
   expect(day.content).toMatch(/!\[Photo\]\(attachments\/[0-9a-f]{12}-photo plage\.png\)|!\[Photo\]\(attachments\/[0-9a-f]{12}-photo-plage\.png\)/);
   expect(day.content).toContain(`[la suite](./${encodeURIComponent(next.id)})`);
+  // Folders became pages: Carnet ▸ Notes ▸ the two notes.
+  const all = pages as unknown as { id: string; title: string; parent: string | null }[];
+  const carnet = all.find(p => p.title === 'Carnet')!, notes = all.find(p => p.title === 'Notes')!;
+  expect(notes.parent).toBe(carnet.id);
+  expect(all.filter(p => p.parent === notes.id).map(p => p.title).sort()).toEqual(['Jour du dossier', 'Suite du dossier']);
 });
