@@ -25,7 +25,8 @@ import { BlockMath, InlineMath } from './math';
 import { DirectiveBlock } from './directive-block';
 import { RawHtml } from './raw-html';
 import { RawInline, FootnoteDefinition } from './obsidian-marks';
+import { MarkdownText } from './markdown-text';
 
 export function documentExtensions(getPage: (id: string) => Pick<Page, 'title' | 'icon' | 'trashed'> | undefined = () => undefined) {
-  return [StarterKit.configure({ link: { openOnClick: false }, dropcursor: false, codeBlock: false }), Markdown.configure({ markedOptions: { gfm: true } }), TaskList, TaskItem.configure({ nested: true }), TableKit.configure({ table: false }), tableExtension(), imageExtension(), TableOfContents, Callout, Toggle, ToggleSummary, TextColor, CodeBlock, PageMention.configure({ getPage }), NotionShortcuts, Columns, Column, Indent, DateMention, LinkToPage, DatabaseView, ...mediaNodes, Breadcrumb, ButtonBlock, BlockMath, InlineMath, DirectiveBlock, RawHtml, RawInline, FootnoteDefinition];
+  return [StarterKit.configure({ link: { openOnClick: false }, dropcursor: false, codeBlock: false }), Markdown.configure({ markedOptions: { gfm: true } }), TaskList, TaskItem.configure({ nested: true }), TableKit.configure({ table: false }), tableExtension(), imageExtension(), TableOfContents, Callout, Toggle, ToggleSummary, TextColor, CodeBlock, PageMention.configure({ getPage }), NotionShortcuts, Columns, Column, Indent, DateMention, LinkToPage, DatabaseView, ...mediaNodes, Breadcrumb, ButtonBlock, BlockMath, InlineMath, DirectiveBlock, RawHtml, RawInline, FootnoteDefinition, MarkdownText];
 }

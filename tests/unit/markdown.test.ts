@@ -314,3 +314,17 @@ test('a titled callout copied as HTML keeps its title out of its body', () => {
   const copy = new Editor({ extensions: editorExtensions(), content: editor.getHTML() });
   assert.equal(copy.getMarkdown().trim(), '> [!WARNING] Attention\n> Corps');
 });
+
+test('text keeps &, < and > readable; entities are kept as written', () => {
+  const same = ['R&D et Q&A', 'a < b et c > d', 'x&nbsp;y &copy; 2026', '`a < b & c`'];
+  for (const input of same) {
+    const editor = new Editor({ extensions: editorExtensions(), content: input, contentType: 'markdown' });
+    assert.equal(editor.getMarkdown().trim(), input, input);
+  }
+  // Text that would read as markup is escaped, so the file reads back the same text.
+  const editor = new Editor({ extensions: editorExtensions(), content: '<p></p>' });
+  editor.commands.insertContent({ type: 'paragraph', content: [{ type: 'text', text: 'Tapé : &copy; <b> > fin' }] });
+  const written = editor.getMarkdown();
+  const reread = new Editor({ extensions: editorExtensions(), content: written, contentType: 'markdown' });
+  assert.equal(reread.state.doc.textContent, 'Tapé : &copy; <b> > fin', written);
+});

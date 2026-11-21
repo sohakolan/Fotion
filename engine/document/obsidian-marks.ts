@@ -2,9 +2,12 @@ import { Node } from '@tiptap/core';
 
 /**
  * Obsidian and GitHub syntax Fotion does not edit yet, kept exactly as written instead of being escaped or lost:
- * footnote references `[^1]`, wiki links `[[Page]]` / `[[Page|texte]]` (inline), footnote definitions `[^1]: …` (block).
+ * footnote references `[^1]`, wiki links `[[Page]]` / `[[Page|texte]]`, named HTML entities `&nbsp;` (inline),
+ * footnote definitions `[^1]: …` (block). `&amp;`, `&lt;`, `&gt;`, `&quot;` and numeric entities are read as their character.
  */
-const inline = /^(?:\[\^[^\]\s]+\]|\[\[[^\]\n]+\]\])/;
+const inline = /^(?:\[\^[^\]\s]+\]|\[\[[^\]\n]+\]\]|&(?!(?:amp|lt|gt|quot);)[a-zA-Z][a-zA-Z0-9]{1,31};)/;
+/** Characters of the named entities seen most in notes; others show as written. */
+const entities: Record<string, string> = { nbsp: '\u00a0', ensp: '\u2002', emsp: '\u2003', thinsp: '\u2009', shy: '\u00ad', copy: '©', reg: '®', trade: '™', hellip: '…', mdash: '—', ndash: '–', laquo: '«', raquo: '»', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', euro: '€', deg: '°', times: '×', divide: '÷', middot: '·', bull: '•', larr: '←', rarr: '→', uarr: '↑', darr: '↓', check: '✓', apos: "'" };
 
 export const RawInline = Node.create({
   name: 'rawInline', group: 'inline', inline: true, atom: true, selectable: true,
@@ -13,13 +16,14 @@ export const RawInline = Node.create({
   renderHTML: ({ node }) => {
     const raw: string = node.attrs.raw;
     // A footnote shows as its number in superscript; a wiki link as its text (alias after `|`).
+    if (raw.startsWith('&')) return ['span', { 'data-fotion-inline': raw, class: 'fotion-entity', title: raw }, entities[raw.slice(1, -1)] ?? raw];
     return raw.startsWith('[^')
       ? ['sup', { 'data-fotion-inline': raw, class: 'fotion-footnote-ref', title: `Note ${raw.slice(2, -1)}` }, raw.slice(2, -1)]
       : ['span', { 'data-fotion-inline': raw, class: 'fotion-wiki-link', title: raw }, raw.slice(2, -2).split('|').pop()!];
   },
   markdownTokenizer: {
     name: 'rawInline', level: 'inline',
-    start: source => source.search(/\[\^|\[\[/),
+    start: source => source.search(/\[\^|\[\[|&[a-zA-Z]/),
     tokenize(source) { const match = source.match(inline); return match ? { type: 'rawInline', raw: match[0] } : undefined; },
   },
   parseMarkdown: (token, helpers) => helpers.createNode('rawInline', { raw: token.raw }),
