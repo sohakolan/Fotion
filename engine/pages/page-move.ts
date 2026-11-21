@@ -21,3 +21,11 @@ export function planPageMove(pages: Page[], id: string, targetId: string | null,
   peers.splice(at, 0, page);
   return peers.map((p, i) => ({ id: p.id, parent, order: (i + 1) * 1024 }));
 }
+
+/** Every page under a page, at any depth (its sub-pages, theirs…, database rows included); safe against cycles. */
+export function descendantIds(pages: readonly Pick<Page, 'id' | 'parent'>[], id: string): string[] {
+  const out: string[] = [], seen = new Set([id]);
+  const walk = (parent: string) => { for (const page of pages) if (page.parent === parent && !seen.has(page.id)) { seen.add(page.id); out.push(page.id); walk(page.id); } };
+  walk(id);
+  return out;
+}

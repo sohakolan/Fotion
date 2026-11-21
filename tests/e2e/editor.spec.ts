@@ -1402,3 +1402,17 @@ test('a link to a page in the trash offers to restore it, then opens it', async 
   const stored = (await (await page.request.get('/api/pages')).json() as { id: string; trashed: boolean }[]).find(p => p.id === trashed.id)!;
   expect(stored.trashed).toBe(false);
 });
+
+test('a page goes to the trash with its sub-pages and comes back with them', async ({ page }) => {
+  const parent = await createDocument(page, 'Parent', 'Dossier jeté');
+  const child = (await (await page.request.post('/api/pages', { data: { title: 'Sous-page jetée', icon: '', parent: parent.id, favorite: false, cover: '', content: '', trashed: false } })).json()) as { id: string };
+  await page.reload();
+  const trashedOf = async () => Object.fromEntries((await (await page.request.get('/api/pages')).json() as { id: string; trashed: boolean }[]).filter(p => p.id === parent.id || p.id === child.id).map(p => [p.id === parent.id ? 'parent' : 'child', p.trashed]));
+  await page.getByRole('button', { name: 'Options de la page' }).click();
+  await page.getByRole('menuitem', { name: 'Supprimer', exact: true }).click();
+  await expect.poll(trashedOf).toEqual({ parent: true, child: true });
+  await page.goto(`/#${encodeURIComponent(parent.id)}`);
+  await page.getByRole('status').getByRole('button', { name: 'Restaurer' }).click();
+  await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue('Dossier jeté');
+  await expect.poll(trashedOf).toEqual({ parent: false, child: false });
+});

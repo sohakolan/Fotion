@@ -76,3 +76,11 @@ test('page drops reorder siblings, nest pages, return to root and reject cycles'
   assert.equal(root.at(-1)?.id, 'D');
   assert.ok(root.every(p => p.parent === null));
 });
+
+test('descendantIds lists a page subtree at any depth and survives a cycle', async () => {
+  const { descendantIds } = await import('../../engine/pages/page-move');
+  const pages = [{ id: 'a', parent: null }, { id: 'b', parent: 'a' }, { id: 'c', parent: 'b' }, { id: 'd', parent: 'a' }, { id: 'x', parent: null }, { id: 'y', parent: 'z' }, { id: 'z', parent: 'y' }];
+  assert.deepEqual(descendantIds(pages, 'a').sort(), ['b', 'c', 'd']);
+  assert.deepEqual(descendantIds(pages, 'x'), []);
+  assert.deepEqual(descendantIds(pages, 'y'), ['z']);
+});

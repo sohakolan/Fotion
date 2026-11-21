@@ -6,7 +6,7 @@ import { PageIndex, normalizeSearch, coverImage } from '../../engine';
 import { VersionHistory } from '../features/pages';
 import { DocumentEditor, PageProperties, upload } from '../features/editor';
 import type { Page, PageEdit } from '../../engine';
-import { byOrder, planPageMove, countWords, countCharacters, type PagePlacement } from '../../engine';
+import { byOrder, planPageMove, descendantIds, countWords, countCharacters, type PagePlacement } from '../../engine';
 import { Menu, MenuItem, MenuDivider, MenuFootnote, MenuLabel, Switch, EmojiPicker, modKey } from '../kit';
 import { SidebarSection, defaultSectionPrefs, type SectionPrefs } from '../features/sidebar';
 import { Home } from '../features/home';
@@ -177,7 +177,7 @@ export default function App() {
   async function navigate(id: string, record = true) {
     const target = pages().find(page => page.id === id);
     // A link to a page in the trash offers to bring it back (Notion), then opens it.
-    if (target?.trashed) { toast('Cette page est dans la corbeille.', { label: 'Restaurer', run: () => { update({ trashed: false }, id); void navigate(id, record); } }); return; }
+    if (target?.trashed) { toast('Cette page est dans la corbeille.', { label: 'Restaurer', run: () => { setTrashed(id, false); void navigate(id, record); } }); return; }
     if (!target) { toast('Cette page est introuvable dans le coffre.'); return; }
     // Opening a page always leaves Home, even the page that was open behind it.
     setHome(false);
@@ -294,9 +294,11 @@ export default function App() {
     } catch (e) { setError((e as Error).message); }
     input.value = '';
   }
+  /** A page goes to the trash with its whole subtree, and comes back with it (Notion). */
+  const setTrashed = (id: string, trashed: boolean) => { for (const each of [id, ...descendantIds(pages(), id)]) if (pages().find(p => p.id === each)?.trashed !== trashed) update({ trashed }, each); };
   async function trash(id = activeId()) {
     if (!pages().some(p => p.id === id)) return;
-    update({ trashed: true }, id);
+    setTrashed(id, true);
     setPageContext(undefined);
     if (!(await flush())) return;
     setMenu(null);
@@ -534,7 +536,7 @@ export default function App() {
         <div class="trash-list" role="list"><For each={trashed()}>{page => <div class="trash-row" role="listitem">
           <span class="trash-icon">{page.icon || <FileText size={16}/>}</span>
           <span class="trash-text"><strong>{page.title || 'Sans titre'}</strong><Show when={parentPath(page)}><small>{parentPath(page)}</small></Show></span>
-          <button class="icon-button" aria-label={`Restaurer ${page.title || 'Sans titre'}`} title="Restaurer" onClick={async () => { update({ trashed: false }, page.id); if (await flush()) toast('Page restaurée'); }}><Undo2 size={16}/></button>
+          <button class="icon-button" aria-label={`Restaurer ${page.title || 'Sans titre'}`} title="Restaurer" onClick={async () => { setTrashed(page.id, false); if (await flush()) toast('Page restaurée'); }}><Undo2 size={16}/></button>
           <button class="icon-button" aria-label={`Supprimer définitivement ${page.title || 'Sans titre'}`} title="Supprimer définitivement" onClick={() => setConfirmDelete(page.id)}><Trash2 size={16}/></button>
         </div>}</For>
         <Show when={!trashed().length}><div class="empty-trash"><Trash2 size={28}/><p>{trashQuery() ? 'Aucune page correspondante dans la corbeille.' : 'La corbeille est vide.'}</p></div></Show></div>
