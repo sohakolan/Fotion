@@ -1147,3 +1147,27 @@ test('a CSV file imports as a full-page database with typed properties', async (
   await expect(view.getByLabel('Prix de Pain')).toHaveValue('1.2');
   await expect(view.getByLabel('Fait de Pain')).toBeChecked();
 });
+
+test('a row opens in side or centre peek, the choice is remembered, the backdrop closes the centre peek', async ({ page }) => {
+  await createDocument(page, 'Base');
+  await slash(page, '/vue tableau', 'Vue tableau');
+  const view = page.locator('.fm-database-view');
+  await view.getByRole('button', { name: '+ Nouvelle page' }).click();
+  await view.getByLabel('Nom de la ligne').fill('Ligne aperçue'); await view.getByLabel('Nom de la ligne').press('Enter');
+  const open = async () => { await view.locator('.database-cell-title').first().hover(); await view.getByRole('button', { name: 'Ouvrir' }).click(); };
+  await open();
+  const peek = page.getByRole('complementary', { name: 'Aperçu de la page' });
+  await expect(peek).not.toHaveClass(/peek-center/);
+  await peek.getByRole('button', { name: 'Aperçu centré' }).click();
+  await expect(peek).toHaveClass(/peek-center/);
+  await expect(peek.getByLabel('Titre de la page', { exact: true })).toHaveValue('Ligne aperçue');
+  await page.screenshot({ path: test.info().outputPath('center-peek.png') });
+  await page.locator('.peek-backdrop').click({ position: { x: 5, y: 5 } });
+  await expect(peek).toHaveCount(0);
+  await page.reload();
+  await open();
+  await expect(peek).toHaveClass(/peek-center/);
+  await peek.getByRole('button', { name: 'Aperçu latéral' }).click();
+  await expect(peek).not.toHaveClass(/peek-center/);
+  await expect(page.locator('.peek-backdrop')).toHaveCount(0);
+});

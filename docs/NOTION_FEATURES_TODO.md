@@ -26,7 +26,7 @@ Références : [S01](NOTION_REFERENCE.md#s01), [S02](NOTION_REFERENCE.md#s02), [
 - [x] **FN-012** Ouvrir une page à partir d’une URL stable, y compris après rechargement direct.
 - [ ] **FN-013** [PARTIEL] Copier le lien d’une page ; conserver le contexte de navigation.
 - [ ] **FN-014** Ouvrir plusieurs pages en onglets et ouvrir un lien dans un nouvel onglet.
-- [ ] **FN-015** Ouvrir une page en panneau latéral, aperçu centré ou pleine page.
+- [x] **FN-015** Ouvrir une page en panneau latéral, aperçu centré ou pleine page : une ligne de base s’ouvre en aperçu ; sa barre propose la pleine page et la bascule aperçu latéral ↔ centré (fond assombri qui ferme au clic), choix gardé par navigateur ([scénario navigateur](../tests/e2e/database.spec.ts)).
 - [ ] **FN-016** [PARTIEL] Naviguer dans les ancêtres via le fil d’Ariane.
 - [ ] **FN-017** [PARTIEL] Revenir à la page précédente ou suivante en conservant position et sélection.
 - [ ] **FN-018** [PARTIEL] Afficher les pages récemment visitées et retrouver une page fermée : l’accueil liste les 12 dernières pages ouvertes ; la recherche vide les montre d’abord (« Visitées récemment »), puis les autres pages par date de modification ([scénario navigateur](../tests/e2e/editor.spec.ts)). Reste : rouvrir un onglet fermé (attend les onglets, FN-014).

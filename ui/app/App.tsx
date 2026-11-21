@@ -1,5 +1,5 @@
 import { createSignal, createMemo, createEffect, onMount, onCleanup, untrack, For, Show } from 'solid-js';
-import { Search, House, ChevronDown, ChevronRight, ChevronsLeft, PanelLeft, Plus, Settings, Trash2, Star, MoreHorizontal, LockKeyhole, Check, ArrowUpRight, X, Download, Copy, Undo2, FolderOpen, Upload, Smile, ImagePlus, RefreshCw, ArrowLeft, ArrowRight, CircleHelp, CheckCheck, SquarePen, Pencil, FileText, CornerUpRight, GripVertical, Link, Clock, ArrowDownLeft, SlidersHorizontal, ChevronsRight, Maximize2 } from 'lucide-solid';
+import { AppWindow, PanelRight, Search, House, ChevronDown, ChevronRight, ChevronsLeft, PanelLeft, Plus, Settings, Trash2, Star, MoreHorizontal, LockKeyhole, Check, ArrowUpRight, X, Download, Copy, Undo2, FolderOpen, Upload, Smile, ImagePlus, RefreshCw, ArrowLeft, ArrowRight, CircleHelp, CheckCheck, SquarePen, Pencil, FileText, CornerUpRight, GripVertical, Link, Clock, ArrowDownLeft, SlidersHorizontal, ChevronsRight, Maximize2 } from 'lucide-solid';
 import type { Editor } from '@tiptap/core';
 import { PageTitle } from '../features/pages';
 import { PageIndex, normalizeSearch, coverImage, pageHref, resolveImportLink, readZip, withoutNotionId, FotionMark } from '../../engine';
@@ -49,6 +49,9 @@ export default function App() {
   /** Home shows instead of a page; pages opened lately (newest first, 12 kept) feed its cards. */
   const [home, setHome] = createSignal(false);
   const [recent, setRecent] = createSignal<string[]>(stored('fotion-recent', []));
+  // Side or centre peek (Notion's « Ouvrir les pages en »), remembered per browser.
+  const [centerPeek, setCenterPeek] = createSignal(stored('fotion-center-peek', false));
+  const toggleCenterPeek = () => { const next = !centerPeek(); setCenterPeek(next); try { localStorage.setItem('fotion-center-peek', JSON.stringify(next)); } catch { /* Kept until reload. */ } };
   const rememberRecent = (id: string) => { const next = [id, ...recent().filter(other => other !== id)].slice(0, 12); setRecent(next); try { localStorage.setItem('fotion-recent', JSON.stringify(next)); } catch { /* not kept this time */ } };
   // The tree's unfolded pages and the sidebar's scroll come back in the next session (FN-158); storage may be off.
   const [expanded, setExpanded] = createSignal(new Set<string>(stored<string[]>('fotion-expanded', ['projets.md'])));
@@ -638,10 +641,12 @@ export default function App() {
         </Show>
         </Show>
       </div>
-      <Show when={peek() ? peekId() : undefined} keyed>{id => <aside class="peek" aria-label="Aperçu de la page" onKeyDown={event => { if (event.key === 'Escape' && !document.querySelector('.database-menu, .slash-menu, .kit-menu')) setPeekId(''); }}>
+      <Show when={peek() && centerPeek()}><div class="peek-backdrop" onClick={() => setPeekId('')}/></Show>
+      <Show when={peek() ? peekId() : undefined} keyed>{id => <aside class="peek" classList={{ 'peek-center': centerPeek() }} aria-label="Aperçu de la page" onKeyDown={event => { if (event.key === 'Escape' && !document.querySelector('.database-menu, .slash-menu, .kit-menu')) setPeekId(''); }}>
         <div class="peek-bar">
           <button class="icon-button" aria-label="Fermer l’aperçu" title="Fermer l’aperçu" onClick={() => setPeekId('')}><ChevronsRight size={18}/></button>
           <button class="icon-button" aria-label="Ouvrir en pleine page" title="Ouvrir en pleine page" onClick={() => { setPeekId(''); void navigate(id); }}><Maximize2 size={15}/></button>
+          <button class="icon-button" aria-label={centerPeek() ? 'Aperçu latéral' : 'Aperçu centré'} title={centerPeek() ? 'Aperçu latéral' : 'Aperçu centré'} aria-pressed={centerPeek()} onClick={toggleCenterPeek}>{centerPeek() ? <PanelRight size={16}/> : <AppWindow size={16}/>}</button>
         </div>
         <article class="document peek-document">
           <PageTitle inputRef={() => undefined} readOnly={!!peek()?.locked} value={peek()?.title || ''} font={peek()?.font || 'default'} onChange={title => update({ title }, id)} onEnter={() => undefined}/>
