@@ -19,7 +19,9 @@ const cleanExtras = (value: unknown): ImageExtras => {
 /** Width is the share of the content column and align comes from the reference controls. */
 export type ImageAttrs = { src: string; alt: string | null; width: number | null; align: 'left' | 'center' | 'right' };
 
-const imageLine = /^!\[([^\]]*)\]\(([^()\s]+)(?:\s+"([^"]*)")?\)(?: <!-- fotion:image ([^ ]+) -->)?(?=\n|$)/;
+// The alt text is written with \ [ ] escaped; it is read back with those escapes undone (they piled up at each save).
+const imageLine = /^!\[((?:\\.|[^\]\\]){0,1000})\]\(([^()\s]+)(?:\s+"([^"]*)")?\)(?: <!-- fotion:image ([^ ]+) -->)?(?=\n|$)/;
+const unescapeAlt = (alt: string) => alt.replace(/\\([\\[\]])/g, '$1');
 const inlineImage = /!\[([^\]]*)\]\(([^()\s]+)(?:\s+"([^"]*)")?\)/;
 
 export function imageExtension() {
@@ -74,7 +76,7 @@ export function imageExtension() {
         return {
           type: 'image',
           raw: match[0],
-          attrs: { src: match[2], alt: match[1] || null, width: extras.width ?? null, align: extras.align ?? null },
+          attrs: { src: match[2], alt: unescapeAlt(match[1]) || null, width: extras.width ?? null, align: extras.align ?? null },
           tokens: extras.caption ? [{ type: 'text', raw: extras.caption, text: extras.caption }] : [],
         };
       },

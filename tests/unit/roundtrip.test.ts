@@ -193,3 +193,11 @@ test('a footnote call or wiki link in a table cell survives, in a Markdown table
   const html = '<table data-fotion-table=""><tbody><tr><td><p>Voir <sup data-fotion-inline="[^1]" class="fotion-footnote-ref">1</sup> ici</p></td><td colspan="2"><p>x</p></td></tr></tbody></table>';
   assert.match(read(html).written, /\[\^1\]/);
 });
+
+test('an image alt text with [ ] or \\ stays the same through saves (escapes no longer pile up)', () => {
+  const editor = new Editor({ extensions: documentExtensions(), content: { type: 'doc', content: [{ type: 'image', attrs: { src: 'attachments/abc-a.png', alt: 'Plan [v2] \\ final' } }] } });
+  let written = editor.getMarkdown(); editor.destroy();
+  for (let save = 0; save < 3; save++) written = read(written).written;
+  const alt = (read(written).json.content![0].attrs as { alt: string }).alt;
+  assert.equal(alt, 'Plan [v2] \\ final', written);
+});

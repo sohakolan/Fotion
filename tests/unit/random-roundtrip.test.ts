@@ -84,6 +84,14 @@ test('random documents (FM-022): written once, they read back the same and writi
   assert.deepEqual(failures.slice(0, 3), []);
 });
 
+/** The deepest node where two documents part, before and after: what a failure report shows. */
+function firstDifference(a: unknown, b: unknown): string {
+  const x = a as { content?: unknown[] }, y = b as { content?: unknown[] };
+  const i = (x?.content ?? []).findIndex((node, k) => JSON.stringify(node) !== JSON.stringify(y?.content?.[k]));
+  if (i < 0 || !y?.content?.[i] || !(x.content![i] as { content?: unknown[] }).content) return `avant ${JSON.stringify(x?.content?.[i] ?? a).slice(0, 900)}\n    après ${JSON.stringify(y?.content?.[i] ?? b).slice(0, 900)}`;
+  return firstDifference(x.content![i], y.content[i]);
+}
+
 /** Adjacent text with the same marks as one node, as the editor keeps it; empty text dropped. */
 const normalize = (node: Record<string, unknown>): Record<string, unknown> => {
   const content = (node.content as Record<string, unknown>[] | undefined)?.map(normalize).reduce<Record<string, unknown>[]>((list, child) => {
@@ -136,6 +144,57 @@ test('random documents typed in the editor (FM-022): any text and marks are writ
       if (JSON.stringify(back) !== JSON.stringify(original)) {
         failures.push(`graine ${seed} : ${JSON.stringify(written).slice(0, 300)}`);
       }
+    } catch (error) { failures.push(`graine ${seed} : ${(error as Error).message}`); }
+  }
+  assert.deepEqual(failures.slice(0, 3), []);
+});
+
+test('random rich blocks typed in the editor (FM-022): callouts, toggles, columns, tables, mentions, colours, images, nesting', () => {
+  const letters = 'abcdeéèàçmnopqrstuvxyz';
+  const specials = ['*', '_', '#', '[', ']', '<', '>', '&', '`', '\\', '|', '~', '$', '!', ':', '"'];
+  const failures: string[] = [];
+  for (let seed = 1; seed <= 300; seed++) {
+    const r = random(seed * 104729);
+    const word = () => Array.from({ length: 1 + r.int(6) }, () => letters[r.int(letters.length)]).join('');
+    const phrase = () => Array.from({ length: 1 + r.int(3) }, () => r.int(4) === 0 ? r.pick(specials) : word()).join(' ');
+    const inline = (): object[] => {
+      const nodes: object[] = [];
+      for (let i = 0, n = 1 + r.int(4); i < n; i++) {
+        if (i) nodes.push({ type: 'text', text: ' ' });
+        nodes.push(r.pick([
+          () => ({ type: 'text', text: phrase() }),
+          () => ({ type: 'text', text: word(), marks: [{ type: r.pick(['bold', 'italic', 'strike', 'code', 'underline']) }] }),
+          () => ({ type: 'text', text: word(), marks: [{ type: 'textColor', attrs: { color: r.pick(['red', 'blue']), background: r.pick(['default', 'yellow']) } }] }),
+          () => ({ type: 'pageMention', attrs: { id: `page-${r.int(9)}.md`, label: phrase() } }),
+          () => ({ type: 'dateMention', attrs: { date: `2026-11-${10 + r.int(9)}`, reminder: false } }),
+        ])());
+      }
+      return nodes;
+    };
+    const paragraph = () => ({ type: 'paragraph', content: inline() });
+    const item = (type: string, depth: number): object => ({ type, ...(type === 'taskItem' ? { attrs: { checked: r.int(2) === 1 } } : {}), content: [paragraph(), ...(depth < 2 && r.int(3) === 0 ? [list(type === 'taskItem' ? 'taskList' : 'bulletList', depth + 1)] : [])] });
+    const list = (type: string, depth = 0): object => ({ type, content: Array.from({ length: 1 + r.int(2) }, () => item(type === 'taskList' ? 'taskItem' : 'listItem', depth)) });
+    const simple = () => r.pick([paragraph, paragraph, () => list('bulletList'), () => list('taskList')])();
+    const block = () => r.pick([
+      paragraph,
+      () => list(r.pick(['bulletList', 'taskList'])),
+      () => ({ type: 'callout', attrs: { icon: r.pick(['💡', '⚠️']), color: 'default', background: r.pick(['default', 'gray']) }, content: [simple()] }),
+      () => ({ type: 'toggle', content: [{ type: 'toggleSummary', attrs: { level: r.pick([0, 0, 2]) }, content: inline() }, simple()] }),
+      () => ({ type: 'columns', content: [{ type: 'column', content: [simple()] }, { type: 'column', content: [simple()] }] }),
+      () => ({ type: 'table', content: [0, 1].map(row => ({ type: 'tableRow', content: [0, 1].map(() => ({ type: row ? 'tableCell' : 'tableHeader', content: [{ type: 'paragraph', content: inline() }] })) })) }),
+      () => ({ type: 'image', attrs: { src: `attachments/abc-photo${r.int(3)}.png`, alt: phrase() } }),
+      () => ({ type: 'codeBlock', attrs: { language: null }, content: [{ type: 'text', text: `${word()} \`\`\` ${word()}` }] }),
+    ])();
+    // Two lists of the same kind side by side are one list in Markdown: a paragraph parts them.
+    const content: { type: string }[] = [];
+    for (let i = 0, n = 1 + r.int(3); i < n; i++) { const next = block() as { type: string }; if (content.length && content[content.length - 1].type === next.type && /List$/.test(next.type)) content.push(paragraph()); content.push(next); }
+    const doc = { type: 'doc', content };
+    try {
+      const editor = new Editor({ extensions: documentExtensions(), content: doc });
+      const original = normalize(editor.getJSON() as Record<string, unknown>), written = editor.getMarkdown();
+      editor.destroy();
+      const back = normalize(read(written).json as Record<string, unknown>);
+      if (JSON.stringify(back) !== JSON.stringify(original)) { failures.push(`graine ${seed} :\n    ${firstDifference(original, back)}`); }
     } catch (error) { failures.push(`graine ${seed} : ${(error as Error).message}`); }
   }
   assert.deepEqual(failures.slice(0, 3), []);
