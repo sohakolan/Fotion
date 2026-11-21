@@ -128,3 +128,9 @@ test('every block and mark is read, written and read back the same, and writing 
   assert.deepEqual(second.json, first.json);
   assert.equal(second.written, first.written);
 });
+
+test('a table saved with dir="auto" (an earlier version leaked it) is written back without it', () => {
+  const { written } = read('<table data-fotion-table=""><colgroup><col style="width: 100px;"></colgroup><tbody><tr><td colwidth="100"><p dir="auto">Cellule</p></td></tr></tbody></table>');
+  assert.match(written, /Cellule/);
+  assert.doesNotMatch(written, /dir=/);
+});
