@@ -226,6 +226,8 @@ export default function App() {
     setHome(false);
     if (id === activeId()) { setModal(null); return; }
     if (!(await flush())) return;
+    // Where the caret was in the page left, for « Précédent / Suivant » (FN-017).
+    const leaving = editor(); if (leaving && activeId()) { const { from, to } = leaving.state.selection; carets.set(activeId(), { from, to }); }
     setActiveId(id); setPeekId(''); setBacklinksOpen(false); setMenu(null); setModal(null);
     localStorage.setItem('fotion-active', id); showPageUrl(id);
     if (record) {
@@ -247,11 +249,21 @@ export default function App() {
       (at instanceof Element ? at : at.parentElement)?.scrollIntoView({ block: 'center' });
     })));
   }
+  const carets = new Map<string, { from: number; to: number }>();
   async function back(direction: number) {
     const index = historyIndex() + direction;
     if (index < 0 || index >= history().length) return;
-    await navigate(history()[index], false);
-    if (activeId() === history()[index]) setHistoryIndex(index);
+    const id = history()[index];
+    await navigate(id, false);
+    if (activeId() !== id) return;
+    setHistoryIndex(index);
+    // Back on a page, the caret is where it was left, after the reading position is set back (two frames), without scrolling.
+    const caret = carets.get(id);
+    if (caret) requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => {
+      const current = editor(); if (!current || activeId() !== id) return;
+      const size = current.state.doc.content.size;
+      if (caret.to <= size) current.chain().setTextSelection(caret).focus(undefined, { scrollIntoView: false }).run();
+    })));
   }
   async function create(parent: string | null = null, duplicate = false, sourceId = activeId()) {
     if (busy() || !(await flush())) return;

@@ -722,7 +722,8 @@ test('/moveto sends a numbered list item with its nested items, still numbered',
 test('media blocks: import files and images into the vault, external content waits for consent', async ({ page }) => {
   const created = await createDocument(page, 'Médias');
   const prose = page.getByRole('textbox', { name: 'Contenu de la page' });
-  const newLine = async () => { await page.locator('.prose > p').first().click(); await page.keyboard.press('ControlOrMeta+ArrowRight'); await page.keyboard.press('End'); await page.keyboard.press('Enter'); };
+  // ProseMirror places the caret a moment after the click: without the wait, End may act on the previous position.
+  const newLine = async () => { await page.locator('.prose > p').first().click(); await page.waitForTimeout(100); await page.keyboard.press('ControlOrMeta+ArrowRight'); await page.keyboard.press('End'); await page.keyboard.press('Enter'); };
   await newLine(); await page.keyboard.type('/fichier'); await page.keyboard.press('Enter');
   await page.getByRole('dialog', { name: 'Ajouter un fichier' }).getByLabel('Choisir un fichier').setInputFiles({ name: 'rapport.txt', mimeType: 'text/plain', buffer: Buffer.from('Bonjour') });
   await expect(page.locator('.prose .media-file')).toContainText('rapport.txt');
@@ -742,7 +743,8 @@ test('media blocks: import files and images into the vault, external content wai
   await page.getByRole('dialog', { name: 'Ajouter une vidéo' }).getByRole('tab', { name: 'Intégrer un lien' }).click();
   await page.getByRole('dialog', { name: 'Ajouter une vidéo' }).getByLabel('Lien').fill('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
   await page.getByRole('dialog', { name: 'Ajouter une vidéo' }).getByLabel('Lien').press('Enter');
-  await expect(page.locator('.prose .media-consent').last()).toHaveText('Afficher la vidéo de www.youtube.com');
+  // The video block itself waits for consent (its place among the other blocks does not matter here).
+  await expect(page.locator('.prose .fm-video .media-consent')).toHaveText('Afficher la vidéo de www.youtube.com');
   await page.screenshot({ path: test.info().outputPath('media.png') });
   await expect(page.locator('.save-status')).toHaveText('Enregistré');
   const content = (await (await page.request.get('/api/pages')).json()).find((p: { id: string }) => p.id === created.id).content as string;
@@ -1963,29 +1965,35 @@ test('undo right after a Markdown shortcut gives back the typed characters', asy
   await expect(page.locator('.prose > p').nth(1)).not.toContainText('suite');
 });
 
-test('typing in one paragraph of 120 000 characters does not block on every key', async ({ page }) => {
-  test.setTimeout(90_000);
-  await createDocument(page, Array.from({ length: 6000 }, (_, i) => `mot${i} **gras** et`).join(' '), 'Bloc très long');
+/**
+ * Long frames (over 100 ms) while typing 10 keys in the first paragraph of the open page. Measured against a tiny page
+ * just before, so a busy machine slows both alike; a regression adds one per key.
+ */
+async function slowKeys(page: import('@playwright/test').Page) {
   await page.locator('.prose > p').first().click({ position: { x: 5, y: 5 } }); await page.waitForTimeout(300);
   await page.evaluate(() => { const w = window as unknown as { long: number[] }; w.long = []; new PerformanceObserver(list => { for (const entry of list.getEntries()) w.long.push(entry.duration); }).observe({ type: 'longtask' }); });
   await page.keyboard.type('abcdefghij');
-  const long = await page.evaluate(() => (window as unknown as { long: number[] }).long.filter(duration => duration > 100).length);
-  expect(long).toBeLessThanOrEqual(2);
   await expect(page.locator('.prose > p').first()).toContainText('abcdefghij');
+  return page.evaluate(() => (window as unknown as { long: number[] }).long.filter(duration => duration > 100).length);
+}
+
+test('typing in one paragraph of 120 000 characters does not block on every key', async ({ page }) => {
+  test.setTimeout(90_000);
+  await createDocument(page, 'Court', 'Témoin court');
+  const baseline = await slowKeys(page);
+  await createDocument(page, Array.from({ length: 6000 }, (_, i) => `mot${i} **gras** et`).join(' '), 'Bloc très long');
+  expect(await slowKeys(page)).toBeLessThanOrEqual(baseline + 3);
 });
 
 test('typing on a page of 3 000 paragraphs does not block on every key', async ({ page }) => {
   test.setTimeout(90_000);
+  await createDocument(page, 'Court', 'Témoin court');
+  const baseline = await slowKeys(page);
+  // Before: ~160 ms of blocking on each key (the search index re-read the whole page).
   const content = Array.from({ length: 3000 }, (_, n) => `Paragraphe **${n}** avec un [lien](https://example.com/${n}) et du texte.`).join('\n\n');
   await createDocument(page, content, 'Très longue page');
   await page.locator('.prose > p').nth(2999).waitFor();
-  await page.locator('.prose > p').first().click(); await page.waitForTimeout(300);
-  await page.evaluate(() => { const w = window as unknown as { long: number[] }; w.long = []; new PerformanceObserver(list => { for (const entry of list.getEntries()) w.long.push(entry.duration); }).observe({ type: 'longtask' }); });
-  await page.keyboard.type('abcdefghij');
-  // Before: ~160 ms of blocking on each key (the search index re-read the whole page). Now at most the one re-index after.
-  const long = await page.evaluate(() => (window as unknown as { long: number[] }).long.filter(duration => duration > 100).length);
-  expect(long).toBeLessThanOrEqual(2);
-  await expect(page.locator('.prose > p').first()).toContainText('abcdefghij');
+  expect(await slowKeys(page)).toBeLessThanOrEqual(baseline + 3);
 });
 
 test('a vault that cannot be read says so and retries, instead of showing an empty workspace', async ({ page }) => {
@@ -2102,4 +2110,21 @@ test('IME composition, composed emoji and right-to-left text are typed and kept 
   await expect(page.locator('.prose p').nth(1)).toHaveText('Début日本 ');
   await expect(page.locator('.save-status')).toHaveText('Enregistré');
   expect(((await (await page.request.get('/api/pages')).json()) as { id: string; content: string }[]).find(p => p.id === created.id)!.content).toBe('مرحبا بالعالم\n\nDébut日本');
+});
+
+test('back to a page puts the caret where it was left, ready to type', async ({ page }) => {
+  const tag = Date.now().toString(36);
+  const other = (await (await page.request.post('/api/pages', { data: { title: `Ailleurs ${tag}`, icon: '', parent: null, favorite: false, cover: '', content: 'Autre page', trashed: false, order: -5 } })).json()) as { id: string };
+  await createDocument(page, 'Alpha bêta gamma', `Départ ${tag}`);
+  await page.locator('.prose p').click(); await page.waitForTimeout(100);
+  await page.keyboard.press('Home');
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
+  await page.getByRole('region', { name: 'Privé' }).locator('.page-row', { hasText: `Ailleurs ${tag}` }).click();
+  await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue(`Ailleurs ${tag}`);
+  await page.getByRole('button', { name: 'Page précédente' }).click();
+  await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue(`Départ ${tag}`);
+  await expect(page.getByRole('textbox', { name: 'Contenu de la page' })).toBeFocused();
+  await page.keyboard.type('X');
+  await expect(page.locator('.prose p')).toHaveText('AlphaX bêta gamma');
+  expect(other.id).toBeTruthy();
 });
