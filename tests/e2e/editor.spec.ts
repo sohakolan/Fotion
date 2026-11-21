@@ -1326,3 +1326,19 @@ test('a block dropped over a column goes to the end of that column', async ({ pa
   const content = (await (await page.request.get('/api/pages')).json() as { id: string; content: string }[]).find(p => p.id === created.id)!.content;
   expect(content.trim()).toBe('::::columns\n:::column\nGauche\n\nMobile\n:::\n:::column\nDroite\n:::\n::::');
 });
+
+test('modals keep Tab inside, close on Escape and give focus back to what opened them', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue('Mon espace');
+  const inside = () => page.evaluate(() => !!document.activeElement?.closest('.modal'));
+  const sidebar = page.getByRole('complementary', { name: 'Navigation principale' });
+  for (const opener of [page.getByRole('button', { name: 'Paramètres', exact: true }), page.getByRole('button', { name: 'Afficher l’aide', exact: true }), sidebar.getByRole('button', { name: /^Rechercher/ })]) {
+    const name = await opener.textContent();
+    await opener.focus(); await page.keyboard.press('Enter');
+    await expect(page.locator('.modal')).toBeVisible();
+    for (const key of ['Tab', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab']) { await page.keyboard.press(key); expect(await inside(), `${name} ${key}`).toBe(true); }
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.modal')).toHaveCount(0);
+    await expect(opener).toBeFocused();
+  }
+});

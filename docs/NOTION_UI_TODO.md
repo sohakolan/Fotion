@@ -402,8 +402,8 @@ Critères propres à Fotion : exigences de fiabilité/recette proposées, pas fo
 - [ ] **UI-286** Échap ferme uniquement la couche supérieure et restitue le focus.
 - [ ] **UI-287** Clic extérieur ferme la bonne couche sans exécuter un contrôle situé derrière.
 - [ ] **UI-288** Les menus imbriqués restent ouverts lors du passage du pointeur entre les couches.
-- [ ] **UI-289** Tab/Maj+Tab suivent un ordre logique et restent dans les fenêtres modales.
-- [ ] **UI-290** Le focus initial est pertinent ; le focus de retour est préservé après fermeture.
+- [ ] **UI-289** [PARTIEL] Tab/Maj+Tab suivent un ordre logique et restent dans les fenêtres modales (vérifié pour Paramètres, Aide et Recherche, [scénario navigateur](../tests/e2e/editor.spec.ts)) ; l’ordre logique de toute l’application reste à recetter.
+- [ ] **UI-290** [PARTIEL] Le focus initial est pertinent ; le focus de retour est préservé après fermeture (vérifié : Échap rend le focus au bouton qui a ouvert Paramètres, Aide ou Recherche) ; menus et popovers restent à recetter.
 - [ ] **UI-291** Les raccourcis n’interceptent pas les compositions IME ni les champs non concernés.
 - [ ] **UI-292** Les confirmations protègent les actions destructrices sans gêner les actions réversibles.
 - [ ] **UI-293** Les notifications temporaires ne masquent pas le contenu et restent annoncées correctement.
