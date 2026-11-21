@@ -291,7 +291,7 @@ Format FotionMark : [directive `::database-view`](FOTIONMARK_TODO.md#vues), FM-0
 - [ ] **FN-217** Groupes de filtres imbriqués ET/OU.
 - [ ] **FN-218** [PARTIEL] Tri multiple avec priorité et direction.
 - [ ] **FN-219** Groupement et sous-groupement avec ordre manuel ou calculé.
-- [ ] **FN-220** Masquer les groupes vides et déplier/replier les groupes.
+- [ ] **FN-220** [PARTIEL] Masquer les groupes vides et déplier/replier les groupes.
 - [ ] **FN-221** Rechercher uniquement dans la vue courante.
 - [ ] **FN-222** Conserver les paramètres propres à chaque vue.
 - [ ] **FN-223** Préremplir les valeurs d’une nouvelle entrée selon les filtres/groupes applicables.
@@ -730,3 +730,5 @@ Menu de ligne (21 novembre 2026) : au survol d’une ligne du tableau, « ⋯ »
 Format des nombres (21 novembre 2026) : menu de propriété → « Format du nombre » : Nombre, Nombre avec séparateurs, Pourcentage (0,5 → 50 %), Euro, Dollar. Le format s’applique aux cellules (la valeur brute revient pendant la saisie), à la liste, à la galerie et aux Somme/Moyenne/Min/Max du pied de tableau ; le fichier de la ligne garde un nombre YAML simple, le schéma porte `format`. Restent les autres devises, la précision et l’affichage en barre ou anneau (FN-184). Preuves : test unitaire FotionMark, [scénario navigateur](../tests/e2e/database.spec.ts).
 
 Réordonner les colonnes (21 novembre 2026) : glisser l’en-tête d’une colonne du tableau sur une autre la place à cet endroit, dans cette vue seulement (ordre écrit dans `properties` de la directive, absent quand c’est l’ordre du schéma). Désactivé sur une page verrouillée. Le menu d’en-tête propose aussi « Masquer dans la vue » (la colonne revient par Options de la vue → Propriétés). Reste le réordonnancement dans le menu « Propriétés » (FN-172 partiel). Preuve : [scénario navigateur](../tests/e2e/database.spec.ts).
+
+Groupes vides du Kanban (21 novembre 2026) : Options de la vue → « Masquer les groupes vides » (case cochable) ne garde que les colonnes qui ont des cartes ; écrit `hideEmpty=true` dans la directive. Reste le repli d’un groupe (FN-220 partiel). Preuve : [scénario navigateur](../tests/e2e/database.spec.ts).

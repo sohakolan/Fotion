@@ -105,6 +105,11 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
             button.addEventListener('click', () => { closePopover(); setAttributes({ groupBy: property.id }); });
             box.append(button);
           }
+          const hide = el('button', 'kit-menu-item'); hide.type = 'button'; hide.setAttribute('role', 'menuitemcheckbox');
+          const hidden = settings().hideEmpty === true; hide.setAttribute('aria-checked', String(hidden));
+          hide.append('Masquer les groupes vides', el('span', 'database-menu-check', hidden ? '✓' : ''));
+          hide.addEventListener('click', () => { closePopover(); setAttributes({ hideEmpty: hidden ? undefined : 'true' }); });
+          box.append(el('div', 'popover-divider'), hide);
         });
       }
       /** `properties` lists the visible ids in order; without it every property shows, in schema order. */
@@ -349,6 +354,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         const columns = [...(rows.some(row => !names.includes(valueOf(row))) ? [''] : []), ...names];
         for (const name of columns) {
           const cards = rows.filter(row => name ? valueOf(row) === name : !names.includes(valueOf(row)));
+          if (!cards.length && settings().hideEmpty === true) continue;
           const column = el('div', 'database-column'); column.dataset.group = name;
           const header = el('div', 'database-column-header');
           header.append(name ? pill(group, name) : el('span', 'database-tag', `Sans ${group.name.toLocaleLowerCase()}`), el('span', 'database-count', String(cards.length)));

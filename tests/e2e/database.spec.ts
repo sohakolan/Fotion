@@ -164,6 +164,16 @@ test('a board groups cards by status and dragging a card changes its value', asy
   const row = pages.find(p => p.parent === database.id)!;
   expect(row.values).toEqual({ status: 'En cours' });
 
+  // « Masquer les groupes vides » keeps only the columns that have cards; it is written as hideEmpty.
+  await view.getByRole('button', { name: 'Options de la vue' }).click();
+  await page.locator('.view-menu').getByRole('menuitemcheckbox', { name: 'Masquer les groupes vides' }).click();
+  await expect(view.locator('.database-column-header')).toHaveText(['En cours1']);
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  expect((await stored(page)).find(p => p.id === host.id)!.content).toContain('hideEmpty=true');
+  await view.getByRole('button', { name: 'Options de la vue' }).click();
+  await page.locator('.view-menu').getByRole('menuitemcheckbox', { name: 'Masquer les groupes vides' }).click();
+  await expect(view.locator('.database-column-header')).toHaveCount(3);
+
   // The view menu switches the layout; the choice is written in the directive.
   for (const [label, item] of [['Liste', '.database-list-item'], ['Galerie', '.database-gallery-item']]) {
     await view.getByRole('button', { name: 'Options de la vue' }).click();
