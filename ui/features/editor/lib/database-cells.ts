@@ -212,7 +212,13 @@ export function valueEditor(host: DatabaseHost, database: Page, row: Page, prope
   if (property.type === 'url') input.type = 'url';
   input.addEventListener('change', () => store(host, database, row, property, FotionMark.writeCell(property, input.value)));
   input.addEventListener('keydown', event => { if (event.key === 'Enter') input.blur(); if (event.key === 'Escape') { input.value = shown; input.blur(); } });
-  return input;
+  // A URL, e-mail or phone gets Notion's action: ↗ opens the site, the mail or the call.
+  const href = typeof value === 'string' ? FotionMark.contactHref(property.type, value) : undefined;
+  if (!href) return input;
+  const wrap = el('div', 'database-value-link'), link = el('a', 'database-link-action', '↗');
+  link.href = href; link.setAttribute('aria-label', `Ouvrir ${label}`);
+  if (property.type === 'url') { link.target = '_blank'; link.rel = 'noopener noreferrer'; }
+  wrap.append(input, link); return wrap;
 }
 
 /** Rewrites every row after a type change; values that cannot convert are left as they are. */

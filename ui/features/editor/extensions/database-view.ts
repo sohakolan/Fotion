@@ -560,7 +560,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         dom,
         update(updated) { if (updated.type !== current.type) return false; current = updated; render(); return true; },
         // Keys, clicks and card drags inside the view belong to its fields, not to the document.
-        stopEvent: event => !!(event.target as HTMLElement).closest?.('input, button, select, .database-card, .database-column, .database-calendar-day, .database-head, .database-list-item, .database-gallery-item'),
+        stopEvent: event => !!(event.target as HTMLElement).closest?.('input, button, select, .database-card, .database-column, .database-calendar-day, .database-head, .database-list-item, .database-gallery-item, .database-link-action'),
         ignoreMutation: () => true,
         destroy() { lock.disconnect(); editor.off('transaction', changed); dom.removeEventListener('focusout', refocusOut); closePopover(); },
       };

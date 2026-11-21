@@ -445,3 +445,14 @@ test('a gallery card shows the cover of its page, or the start of its content', 
   // Without a cover, the card previews the start of the page as plain text.
   await expect(view.locator('.database-gallery-item', { hasText: 'Notes' }).locator('.database-gallery-preview')).toHaveText('Départ\nPrendre le train de 8 h.', { useInnerText: true });
 });
+
+test('URL, e-mail and phone cells offer a link that opens them', async ({ page }) => {
+  const database = await post(page, { title: 'Contacts', database: { properties: [{ id: 'site', name: 'Site', type: 'url' }, { id: 'mail', name: 'E-mail', type: 'email' }, { id: 'tel', name: 'Téléphone', type: 'phone' }] } });
+  await post(page, { title: 'Alice', parent: database.id, values: { site: 'example.com', mail: 'alice@example.com', tel: '06 12 34 56 78' } });
+  await createDocument(page, `::database-view{src=${database.id}}`, 'Annuaire');
+  const view = page.locator('.fm-database-view');
+  await expect(view.getByRole('link', { name: 'Ouvrir Site de Alice' })).toHaveAttribute('href', 'https://example.com');
+  await expect(view.getByRole('link', { name: 'Ouvrir Site de Alice' })).toHaveAttribute('target', '_blank');
+  await expect(view.getByRole('link', { name: 'Ouvrir E-mail de Alice' })).toHaveAttribute('href', 'mailto:alice@example.com');
+  await expect(view.getByRole('link', { name: 'Ouvrir Téléphone de Alice' })).toHaveAttribute('href', 'tel:0612345678');
+});

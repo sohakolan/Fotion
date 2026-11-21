@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseDirective, parseAttributes, serializeAttributes, serializeContainer, serializeLeaf, directiveStart, parse, stringify, validate, readAttributes, writeAttributes, defineBlock, createRegistry, readDatabase, readCell, writeCell, newPropertyId, updateProperty, addProperty, newDatabase, reservedKeys, convertValue, optionNames, removeProperty, parseFilter, writeFilter, parseSort, writeSort, queryRows, parseCalc, writeCalc, calculate, calculationsFor, serializeLeaf as leaf, type Property } from '../../engine/fotionmark';
+import { parseDirective, parseAttributes, serializeAttributes, serializeContainer, serializeLeaf, directiveStart, parse, stringify, validate, readAttributes, writeAttributes, defineBlock, createRegistry, readDatabase, readCell, writeCell, newPropertyId, updateProperty, addProperty, newDatabase, reservedKeys, convertValue, optionNames, removeProperty, contactHref, parseFilter, writeFilter, parseSort, writeSort, queryRows, parseCalc, writeCalc, calculate, calculationsFor, serializeLeaf as leaf, type Property } from '../../engine/fotionmark';
 
 test('attributes accept bare, quoted and escaped values and round-trip', () => {
   const attributes = parseAttributes('{width=50% title="Deux mots" note=\'a "b"\' flag}');
@@ -206,4 +206,16 @@ test('number formats are read from the schema and only change how a number is sh
   assert.equal(nbsp(formatNumber(0.5, 'percent')), '50 %');
   assert.equal(nbsp(formatNumber(800, 'euro')), '800,00 €');
   assert.equal(nbsp(formatNumber(800, 'dollar')), '800,00 $US');
+});
+
+test('URL, e-mail and phone values open safe links only', () => {
+  assert.equal(contactHref('url', 'fotion.app/aide'), 'https://fotion.app/aide');
+  assert.equal(contactHref('url', 'http://example.com'), 'http://example.com');
+  assert.equal(contactHref('url', 'javascript:alert(1)'), undefined);
+  assert.equal(contactHref('url', 'pas une url'), undefined);
+  assert.equal(contactHref('email', 'moi@example.com'), 'mailto:moi@example.com');
+  assert.equal(contactHref('email', 'moi@'), undefined);
+  assert.equal(contactHref('phone', '+33 6 12 34 56 78'), 'tel:+33612345678');
+  assert.equal(contactHref('phone', 'demain'), undefined);
+  assert.equal(contactHref('text', 'https://example.com'), undefined);
 });

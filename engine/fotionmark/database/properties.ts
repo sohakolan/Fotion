@@ -76,6 +76,18 @@ export function formatNumber(value: number, format: NumberFormat = 'number'): st
   }
 }
 
+/**
+ * Link a URL, e-mail or phone value opens; undefined when the value is not one (never a `javascript:` or other scheme).
+ * A URL without scheme gets `https://`, as Notion does.
+ */
+export function contactHref(type: PropertyType, value: string): string | undefined {
+  const text = value.trim();
+  if (type === 'url') { const url = /^[a-z][a-z0-9+.-]*:/i.test(text) ? text : `https://${text}`; return /^https?:\/\/[^\s]+\.[^\s]+$/i.test(url) ? url : undefined; }
+  if (type === 'email') return /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(text) ? `mailto:${text}` : undefined;
+  if (type === 'phone') { const digits = text.replace(/[\s().-]/g, ''); return /^\+?\d{3,20}$/.test(digits) ? `tel:${digits}` : undefined; }
+  return undefined;
+}
+
 /** YAML value to store for a user input; undefined means « remove the key » (empty cell). */
 export function writeCell(property: Property, input: string | boolean | string[]): unknown {
   if (property.type === 'checkbox') return input === true ? true : undefined;
