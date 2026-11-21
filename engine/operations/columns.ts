@@ -20,3 +20,22 @@ export function removeColumn(state: EditorState, pos: number) {
   if (row.node.childCount > 2) return state.tr.delete(column.pos, column.pos + column.node.nodeSize);
   return state.tr.replaceWith(row.pos, row.pos + row.node.nodeSize, row.node.child(1 - column.index).content);
 }
+
+/**
+ * Notion's side drop: a block dropped on the left or right side of another one makes a row of two columns,
+ * the target and the dropped block side by side. Both must be top-level blocks; returns null otherwise.
+ */
+export function dropIntoColumns(state: EditorState, source: { pos: number }, target: { pos: number }, side: 'left' | 'right') {
+  const { columns, column } = state.schema.nodes;
+  const sourceNode = state.doc.nodeAt(source.pos), targetNode = state.doc.nodeAt(target.pos);
+  if (!columns || !column || !sourceNode || !targetNode || source.pos === target.pos) return null;
+  if (state.doc.resolve(source.pos).depth !== 0 || state.doc.resolve(target.pos).depth !== 0 || targetNode.type === columns) return null;
+  const pair = side === 'left' ? [sourceNode, targetNode] : [targetNode, sourceNode];
+  let row;
+  try { row = columns.create(null, pair.map(node => column.create(null, node))); } catch { return null; }
+  // The later position first, so the earlier one is still valid.
+  const tr = state.tr;
+  if (source.pos > target.pos) tr.delete(source.pos, source.pos + sourceNode.nodeSize).replaceWith(target.pos, target.pos + targetNode.nodeSize, row);
+  else tr.replaceWith(target.pos, target.pos + targetNode.nodeSize, row).delete(source.pos, source.pos + sourceNode.nodeSize);
+  return tr;
+}

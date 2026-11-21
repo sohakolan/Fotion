@@ -21,7 +21,7 @@ export { parseDatePhrase, dateSuggestions, formatDate, isDateValue, isoDay } fro
 export { indentBlock, outdentBlock, handlesTab } from './operations/indentation';
 export { detectLanguage } from './operations/language-detect';
 export { codeTab } from './operations/code-tab';
-export { columnAt, removeColumn } from './operations/columns';
+export { columnAt, removeColumn, dropIntoColumns } from './operations/columns';
 export { looksLikeMarkdown } from './operations/paste';
 export { readSources, writeWithSources, type SourceMap } from './document/source-preserve';
 export { DirectiveBlock } from './document/directive-block';

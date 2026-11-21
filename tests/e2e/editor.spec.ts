@@ -1277,3 +1277,20 @@ test('dragging a block of a multi-block selection moves the whole selection in i
   const pages = await (await page.request.get('/api/pages')).json() as { id: string; content: string }[];
   expect(pages.find(p => p.id === target.id)!.content.trim()).toBe('Début\n\nDeux\n\nTrois');
 });
+
+test('a block dropped on the right side of another one makes two columns', async ({ page }) => {
+  const created = await createDocument(page, 'Un\n\nDeux\n\nTrois');
+  const lines = page.locator('.prose > p');
+  await lines.nth(2).hover();
+  const grip = (await page.getByRole('button', { name: 'Déplacer ou modifier le bloc', exact: true }).boundingBox())!;
+  const first = (await lines.nth(0).boundingBox())!;
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2); await page.mouse.down();
+  await page.mouse.move(first.x + first.width - 20, first.y + first.height / 2, { steps: 12 });
+  await expect(page.locator('.block-drop-line.vertical')).toBeVisible();
+  await page.mouse.up();
+  await expect(page.locator('.prose .fm-column')).toHaveText(['Un', 'Trois']);
+  await expect(page.locator('.prose > p')).toHaveText(['Deux']);
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const content = (await (await page.request.get('/api/pages')).json() as { id: string; content: string }[]).find(p => p.id === created.id)!.content;
+  expect(content.trim()).toBe('::::columns\n:::column\nUn\n:::\n:::column\nTrois\n:::\n::::\n\nDeux');
+});

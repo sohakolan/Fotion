@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { getSchema } from '@tiptap/core';
 import { EditorState } from '@tiptap/pm/state';
 import { documentExtensions } from '../../engine';
-import { removeColumn, columnAt } from '../../engine/operations/columns';
+import { removeColumn, columnAt, dropIntoColumns } from '../../engine/operations/columns';
 const schema = getSchema(documentExtensions());
 const p = (text: string) => schema.nodes.paragraph.create(null, schema.text(text));
 const column = (...texts: string[]) => schema.nodes.column.create(null, texts.map(p));
@@ -30,4 +30,18 @@ test('outside columns there is nothing to remove', () => {
   const s = state(column('A'), column('B'));
   assert.equal(removeColumn(s, inside(s, 'Avant')), null);
   assert.equal(columnAt(s, inside(s, 'Après')), undefined);
+});
+
+test('a block dropped on the side of another one makes a row of two columns', () => {
+  const doc = () => EditorState.create({ schema, doc: schema.nodes.doc.create(null, [p('Un'), p('Deux'), p('Trois')]) });
+  const top = (s: EditorState, text: string) => { let found = -1; s.doc.forEach((node, offset) => { if (node.textContent === text) found = offset; }); return { pos: found }; };
+  let s = doc();
+  s = s.apply(dropIntoColumns(s, top(s, 'Trois'), top(s, 'Un'), 'right')!);
+  assert.deepEqual(texts(s), ['[2 colonnes]', 'Deux']);
+  assert.deepEqual([s.doc.child(0).child(0).textContent, s.doc.child(0).child(1).textContent], ['Un', 'Trois']);
+  s = doc();
+  s = s.apply(dropIntoColumns(s, top(s, 'Un'), top(s, 'Trois'), 'left')!);
+  assert.deepEqual(texts(s), ['Deux', '[2 colonnes]']);
+  assert.deepEqual([s.doc.child(1).child(0).textContent, s.doc.child(1).child(1).textContent], ['Un', 'Trois']);
+  assert.equal(dropIntoColumns(s, top(s, 'Deux'), top(s, 'Deux'), 'right'), null);
 });
