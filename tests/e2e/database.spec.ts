@@ -841,7 +841,7 @@ test('database templates are hidden from views and make new pages with their con
 });
 
 test('rows ticked in a table are duplicated or deleted together', async ({ page }) => {
-  const database = await post(page, { title: 'Courses', database: { properties: [] } });
+  const database = await post(page, { title: 'Courses', database: { properties: [{ id: 'rayon', name: 'Rayon', type: 'select', options: [{ name: 'Frais', color: 'green' }] }] } });
   for (const title of ['Pain', 'Lait', 'Œufs']) await post(page, { title, parent: database.id });
   await createDocument(page, `::database-view{src=${database.id} sort=title:asc}`, 'Liste');
   const view = page.locator('.fm-database-view');
@@ -855,6 +855,11 @@ test('rows ticked in a table are duplicated or deleted together', async ({ page 
 
   await view.getByRole('checkbox', { name: 'Tout sélectionner' }).check();
   await expect(view.getByRole('toolbar')).toContainText('5 sélectionnées');
+  // « Modifier »: one value for every ticked row.
+  await view.getByRole('toolbar').getByRole('button', { name: 'Modifier' }).click();
+  await page.locator('.bulk-menu').getByRole('button', { name: 'Rayon' }).click();
+  await page.locator('.bulk-menu').getByRole('button', { name: 'Frais' }).click();
+  await expect(view.getByLabel(/^Rayon de/)).toHaveText(Array(5).fill('Frais'));
   await view.getByRole('checkbox', { name: 'Sélectionner Œufs' }).uncheck();
   await view.getByRole('toolbar').getByRole('button', { name: 'Supprimer' }).click();
   await names().toEqual(['Œufs']);

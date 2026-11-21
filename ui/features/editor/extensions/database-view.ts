@@ -414,12 +414,37 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         const box = el('input', 'database-select'); box.type = 'checkbox'; box.checked = on; box.setAttribute('aria-label', label);
         box.addEventListener('change', () => { change(box.checked); render(); }); return box;
       };
+      /** Notion's « Modifier la propriété » on a selection: the property, then one value written in every ticked row. */
+      function bulkEdit(anchor: HTMLElement, database: Page, rows: Page[]) {
+        const editable = schemaOf(database).filter(p => !['edited', 'unique-id', 'rollup', 'relation', 'files'].includes(p.type));
+        openPopover(anchor, 'bulk-menu', function draw(box, chosen?: Property) {
+          box.replaceChildren();
+          const apply = (input: string | boolean | string[]) => {
+            if (!chosen) return;
+            for (const row of rows) { const fresh = host.pages().find(p => p.id === row.id); if (fresh) store(host, database, fresh, chosen, FotionMark.writeCell(chosen, input)); }
+            closePopover();
+          };
+          const option = (label: string, run: () => void) => { const b = el('button', 'kit-menu-item', label); b.type = 'button'; b.addEventListener('click', run); box.append(b); };
+          if (!chosen) {
+            box.append(el('div', 'popover-heading', `Modifier ${rows.length} ligne${rows.length > 1 ? 's' : ''}`));
+            for (const property of editable) { const b = el('button', 'kit-menu-item'); b.type = 'button'; b.append(propertyLabel(property)); b.setAttribute('aria-label', property.name); b.addEventListener('click', () => draw(box, property)); box.append(b); }
+            return;
+          }
+          box.append(el('div', 'popover-heading', chosen.name));
+          if (chosen.type === 'checkbox') { option('Coché', () => apply(true)); option('Non coché', () => apply(false)); return; }
+          if (chosen.type === 'select' || chosen.type === 'status' || chosen.type === 'multi-select') { chosen.options.forEach(o => option(o.name, () => apply(chosen.type === 'multi-select' ? [o.name] : o.name))); option('Vider', () => apply('')); return; }
+          const field = el('input', 'database-menu-input'); field.setAttribute('aria-label', `Nouvelle valeur de ${chosen.name}`); field.placeholder = chosen.type === 'date' ? 'AAAA-MM-JJ' : 'Valeur pour toutes les lignes…';
+          field.addEventListener('keydown', event => { if (event.key === 'Enter') { if (field.value.trim() && FotionMark.writeCell(chosen, field.value) === undefined) field.setAttribute('aria-invalid', 'true'); else apply(field.value); } });
+          box.append(field); requestAnimationFrame(() => field.focus());
+        });
+      }
       /** Notion's selection bar: how many, then the actions on all of them. */
       function selectionBar(database: Page, rows: Page[]) {
         const bar = el('div', 'database-selection'); bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Lignes sélectionnées');
         const picked = () => rows.filter(row => selected.has(row.id));
-        const action = (text: string, run: () => void, className = '') => { const b = el('button', `database-tool ${className}`, text); b.type = 'button'; b.addEventListener('click', run); bar.append(b); };
+        const action = (text: string, run: (button: HTMLElement) => void, className = '') => { const b = el('button', `database-tool ${className}`, text); b.type = 'button'; b.addEventListener('click', () => run(b)); bar.append(b); };
         bar.append(el('span', 'database-selection-count', `${selected.size} sélectionnée${selected.size > 1 ? 's' : ''}`));
+        action('Modifier', button => bulkEdit(button, database, picked()));
         action('Dupliquer', () => { const rows = picked(); selected.clear(); void Promise.all(rows.map(row => duplicate(database, row))); });
         action('Supprimer', () => { for (const row of picked()) host.update(row.id, { trashed: true }); selected.clear(); render(); }, 'database-menu-danger');
         action('Désélectionner', () => { selected.clear(); render(); });
