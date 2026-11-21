@@ -366,4 +366,12 @@ test('a table footer calculates a column on the shown rows; the row menu duplica
   await expect(view.locator('thead th')).toHaveText(['AaNom', '#Nombre', '☰Étiquettes', '+']);
   await expect(page.locator('.save-status')).toHaveText('Enregistré');
   expect((await stored(page)).find(p => p.id === host.id)!.content).toContain('properties=nombre,tags');
+
+  // « Masquer dans la vue » from the header menu hides the column in this view; the view menu shows it again.
+  await view.getByRole('button', { name: /Étiquettes$/ }).click();
+  await page.locator('.property-menu').getByRole('button', { name: 'Masquer dans la vue' }).click();
+  await expect(view.locator('thead th')).toHaveText(['AaNom', '#Nombre', '+']);
+  await view.getByRole('button', { name: 'Options de la vue' }).click();
+  await page.locator('.view-menu').getByRole('menuitemcheckbox', { name: 'Étiquettes' }).click();
+  await expect(view.locator('thead th')).toHaveText(['AaNom', '#Nombre', '☰Étiquettes', '+']);
 });

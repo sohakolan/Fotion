@@ -306,7 +306,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         for (const property of properties) {
           const th = el('th', 'database-head'), button = el('button'); button.type = 'button';
           button.append(el('span', 'database-type-icon', typeIcons[property.type]), property.name);
-          button.addEventListener('click', () => propertyMenu(button, host, database.id, property.id));
+          button.addEventListener('click', () => propertyMenu(button, host, database.id, property.id, () => toggleProperty(database, property.id)));
           th.draggable = editor.isEditable; th.dataset.property = property.id;
           th.addEventListener('dragstart', event => { event.dataTransfer?.setData('application/x-fotion-property', property.id); th.classList.add('dragging'); });
           th.addEventListener('dragend', () => th.classList.remove('dragging'));

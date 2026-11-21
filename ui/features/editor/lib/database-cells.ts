@@ -231,8 +231,8 @@ function changeType(host: DatabaseHost, database: Page, property: Property, type
   host.update(database.id, { database: FotionMark.updateProperty(database.database, property.id, { type, ...(choice(type) ? { options } : {}) }) });
 }
 
-/** Notion's property menu: name, type (with conversion) and deletion. */
-export function propertyMenu(anchor: HTMLElement, host: DatabaseHost, databaseId: string, propertyId: string) {
+/** Notion's property menu: name, type (with conversion), « Masquer dans la vue » when opened from a view, and deletion. */
+export function propertyMenu(anchor: HTMLElement, host: DatabaseHost, databaseId: string, propertyId: string, onHide?: () => void) {
   openPopover(anchor, 'property-menu', box => {
     const { database, property } = fresh({ host, database: databaseId, property: propertyId });
     if (!database || !property) return;
@@ -256,6 +256,7 @@ export function propertyMenu(anchor: HTMLElement, host: DatabaseHost, databaseId
       }
     }
     box.append(el('div', 'popover-divider'));
+    if (onHide) box.append(item('Masquer dans la vue', () => { closePopover(); onHide(); }));
     box.append(item('Supprimer la propriété', () => { const { database: db } = fresh({ host, database: databaseId, property: propertyId }); if (db) host.update(db.id, { database: FotionMark.removeProperty(db.database, propertyId) }); closePopover(); }, 'database-menu-danger'));
   });
 }
