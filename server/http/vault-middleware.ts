@@ -78,11 +78,15 @@ export function vaultMiddleware(vault: Vault) {
       if (url.pathname === '/api/pages' && req.method === 'GET') { res.end(JSON.stringify(vault.list())); return; }
       if (!['POST', 'PUT', 'DELETE'].includes(req.method || '') || (!/^\/api\/(?:pages(?:\/[^/]+)?|import)$/.test(url.pathname) && !(req.method === 'POST' && restore))) throw new VaultError(404, 'Route introuvable.');
       if (!req.headers['content-type']?.startsWith('application/json')) throw new VaultError(415, 'Un contenu JSON est requis.');
-      let body = '';
+      // Sized for the vault's own limit, 2 million characters of up to 4 bytes each, plus the JSON around them; the
+      // vault then says plainly if the text itself is too long. Bytes are added up as they come.
+      const chunks: Buffer[] = []; let size = 0;
       for await (const chunk of req) {
-        body += chunk;
-        if (Buffer.byteLength(body) > 2_100_000) throw new VaultError(413, 'Document trop volumineux.');
+        size += (chunk as Buffer).length;
+        if (size > 9_000_000) throw new VaultError(413, 'Page trop volumineuse : 2 millions de caractères au plus. Découpez-la en sous-pages.');
+        chunks.push(chunk as Buffer);
       }
+      const body = Buffer.concat(chunks).toString('utf8');
       let data;
       try { data = JSON.parse(body); } catch { throw new VaultError(400, 'JSON invalide.'); }
       if (!data || typeof data !== 'object' || Array.isArray(data)) throw new VaultError(400, 'Objet JSON requis.');

@@ -418,3 +418,17 @@ test('the preview transport reads a real HTTP answer: status, headers, body cut 
     } finally { transport.get = real; }
   } finally { server.close(); }
 });
+
+test('the API accepts a page as long as the vault does, in any script, and refuses a longer one with a clear message', async t => {
+  const vault = fixture(t);
+  const server = createServer((req, res) => void vaultMiddleware(vault)(req, res, () => { res.statusCode = 404; res.end(); }));
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const port = (server.address() as { port: number }).port;
+  const post = (content: string) => fetch(`http://127.0.0.1:${port}/api/pages`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...blank, content }) });
+  // A million Japanese characters is 3 MB of UTF-8: it was refused at 2.1 MB.
+  assert.equal((await post('日本'.repeat(500_000))).status, 200);
+  const tooLong = await post('x'.repeat(2_100_000));
+  assert.equal(tooLong.status, 413);
+  assert.match((await tooLong.json()).error, /2 millions de caractères/);
+});
