@@ -190,16 +190,22 @@ test('link previews refuse local and private addresses', async () => {
 });
 
 test('a link preview checks every redirect before following it: a public page cannot send it to a private one', async () => {
-  const { linkPreview } = await import('../../server/http/link-preview');
-  const real = globalThis.fetch, requested: string[] = [];
-  globalThis.fetch = (async (input: URL | string) => {
-    requested.push(String(input));
-    return new Response('', { status: 302, headers: { location: 'http://127.0.0.1:5175/api/pages' } });
-  }) as typeof fetch;
+  const { linkPreview, transport } = await import('../../server/http/link-preview');
+  const real = transport.get, requested: string[] = [];
+  transport.get = async (url: URL) => { requested.push(url.href); return { status: 302, headers: { location: 'http://127.0.0.1:5175/api/pages' }, text: '' }; };
   try {
     await assert.rejects(linkPreview('http://93.184.216.34/'), (e: VaultError) => e.status === 400);
     assert.deepEqual(requested, ['http://93.184.216.34/']);
-  } finally { globalThis.fetch = real; }
+  } finally { transport.get = real; }
+});
+
+test('a name that resolves to a private address is refused at connection time (DNS rebinding included)', async () => {
+  const { linkPreview, publicLookup } = await import('../../server/http/link-preview');
+  await assert.rejects(linkPreview('http://localhost.:5175/'), (e: VaultError) => e.status === 400);
+  // The connection's own resolution: a name the system resolves to 127.0.0.1 is refused there, whatever an earlier
+  // lookup answered — what a rebinding name relies on.
+  const refused = await new Promise<string | undefined>(resolve => publicLookup('localhost', {}, error => resolve((error as { code?: string } | null)?.code)));
+  assert.equal(refused, 'EPRIVATE');
 });
 test('database rows store values as YAML keys, empty cells remove them and foreign keys keep saving', t => {
   const vault = fixture(t);
