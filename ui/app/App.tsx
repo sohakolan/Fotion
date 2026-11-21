@@ -41,6 +41,8 @@ export default function App() {
   const [peekId, setPeekId] = createSignal('');
   const peek = () => pages().find(p => p.id === peekId() && !p.trashed);
   const [loading, setLoading] = createSignal(true);
+  // The vault could not be read: say so (and offer to retry) rather than show an empty workspace to fill.
+  const [loadFailed, setLoadFailed] = createSignal('');
   const [sidebar, setSidebar] = createSignal(window.innerWidth > 760);
   /** Notion's floating sidebar: shown while the pointer is on the left edge or on it, when it is hidden. */
   /** A preference kept in this browser, or the fallback when storage is off or holds something unreadable. */
@@ -282,6 +284,7 @@ export default function App() {
     return true;
   }
   async function load() {
+    setLoading(true); setLoadFailed('');
     try {
       const fetched = await api<Page[]>('/api/pages');
       let recovered: Page[] = [];
@@ -301,7 +304,7 @@ export default function App() {
       if (linked && first?.id !== linked) toast('La page de ce lien est introuvable ou dans la corbeille.');
       if (first) { setActiveId(first.id); setHistory([first.id]); setHistoryIndex(0); showPageUrl(first.id); }
       if (dirty.size) { setStatus('pending'); toast('Un brouillon non enregistré a été récupéré.'); void flush(); }
-    } catch (e) { setError((e as Error).message); }
+    } catch (e) { setLoadFailed((e as Error).message || 'Erreur inconnue'); }
     finally { setLoading(false); }
   }
   createEffect(() => { document.title = `${active()?.title || 'Sans titre'} — Fotion`; });
@@ -668,6 +671,7 @@ export default function App() {
             <button onClick={async () => { setTrashed(activeId(), false); if (await flush()) toast('Page restaurée'); }}>Restaurer la page</button>
             <button onClick={() => { setTrashQuery(''); setModal('trash'); setConfirmDelete(activeId()); }}>Supprimer définitivement</button>
           </div></Show>
+          <Show when={!loadFailed()} fallback={<div class="empty-workspace" role="alert"><span>⚠️</span><h1>Impossible d’ouvrir votre espace.</h1><p>Les pages n’ont pas pu être lues ({loadFailed()}). Rien n’a été modifié sur le disque.</p><button class="primary-button" onClick={() => void load()}>Réessayer</button></div>}>
           <Show when={active()} fallback={<div class="empty-workspace"><span>📝</span><h1>Une page blanche, mille possibilités.</h1><p>Créez votre première page pour commencer.</p><button class="primary-button" onClick={() => void create()}>Créer une page</button></div>}>
             <Show when={active()?.cover}><div class={`page-cover ${coverImage(active()!.cover) ? 'cover-image' : `cover-${active()?.cover}`}`}><Show when={active()?.cover === 'landscape'}><img src="/landscape.svg" alt="Paysage illustré de montagnes et de forêts"/></Show><Show when={coverImage(active()!.cover)}>{image => <img src={image()} alt="" referrerPolicy="no-referrer"/>}</Show><button class="cover-change" onClick={e => openAppearance('cover', e.currentTarget)}>Changer la couverture</button></div></Show>
             <article class="document" classList={{ 'with-cover': !!active()?.cover, 'full-width': wide(), 'small-text': small(), 'serif-font': font() === 'serif', 'mono-font': font() === 'mono' }}>
@@ -681,6 +685,7 @@ export default function App() {
               <Show when={!active()?.trashed}><button class="new-subpage" onClick={() => void create(activeId())}><Plus size={15}/>Ajouter une sous-page</button></Show>
 
             </article>
+          </Show>
           </Show>
         </Show>
         </Show>

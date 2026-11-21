@@ -1987,3 +1987,16 @@ test('typing on a page of 3 000 paragraphs does not block on every key', async (
   expect(long).toBeLessThanOrEqual(2);
   await expect(page.locator('.prose > p').first()).toContainText('abcdefghij');
 });
+
+test('a vault that cannot be read says so and retries, instead of showing an empty workspace', async ({ page }) => {
+  let fail = true;
+  await page.route('**/api/pages', route => fail && route.request().method() === 'GET' ? route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Disque indisponible' }) }) : route.fallback());
+  await page.goto('/');
+  const alert = page.getByRole('alert').filter({ hasText: 'Impossible d’ouvrir votre espace.' });
+  await expect(alert).toBeVisible();
+  await expect(page.getByText('Une page blanche, mille possibilités.')).toHaveCount(0);
+  fail = false;
+  await alert.getByRole('button', { name: 'Réessayer' }).click();
+  await expect(alert).toHaveCount(0);
+  await expect(page.getByLabel('Titre de la page', { exact: true })).not.toHaveValue('');
+});
