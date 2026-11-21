@@ -2032,6 +2032,10 @@ test('restoring a version shows its progress, blocks closing meanwhile, then bri
   await expect(dialog).toHaveCount(0);
   await expect(page.locator('.prose')).toHaveText('Version un');
   await expect(page.getByRole('status')).toContainText('Version restaurée');
+  // The text it replaced is not lost: it is in the history and can be brought back in turn.
+  const versions = await (await page.request.get(`/api/pages/${created.id}/history`)).json() as { version: string }[];
+  const texts = await Promise.all(versions.map(async v => ((await (await page.request.get(`/api/pages/${created.id}/history/${v.version}`)).json()) as { page: { content: string } }).page.content));
+  expect(texts.map(t => t.trim())).toContain('Version deux');
 });
 
 test('undo in the title takes back the last run of typing, redo brings it back, and the page text is untouched', async ({ page }) => {

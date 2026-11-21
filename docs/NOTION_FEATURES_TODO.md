@@ -398,7 +398,7 @@ Format FotionMark : [interopérabilité](FOTIONMARK_TODO.md#11-interopérabilit�
 - [ ] **FN-296** Définir la rétention et demander confirmation avant effacement définitif.
 - [ ] **FN-297** [PARTIEL] Conserver les versions précédentes des fichiers.
 - [ ] **FN-298** [PARTIEL] Parcourir et comparer les versions dans l’interface.
-- [ ] **FN-299** [PARTIEL] Restaurer une version sans détruire la version courante.
+- [x] **FN-299** Restaurer une version sans détruire la version courante : la version remplacée est sauvegardée dans l’historique avant la restauration et peut être restaurée à son tour ([scénario navigateur](../tests/e2e/editor.spec.ts) qui la relit dans l’historique).
 - [ ] **FN-300** [PARTIEL] Distinguer historique d’édition, sauvegarde de fichier et historique de synchronisation.
 
 ## 16. Contrat Markdown et fiabilité locale — P0, adaptation Fotion
