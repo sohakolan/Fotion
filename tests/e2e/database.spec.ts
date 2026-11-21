@@ -1017,4 +1017,17 @@ test('duplicating a database copies its schema and pages into a new database sho
   expect(pages.find(p => p.parent === copy.id && p.title === 'Cadrage')!.content.trim()).toBe('Notes');
   expect(pages.filter(p => p.parent === database.id)).toHaveLength(3);
   expect(pages.find(p => p.id === host.id)!.content).toContain(`::database-view{src=${database.id}}\n\n::database-view{src=${copy.id}}`);
+  // A description under the title, stored in the schema, removed when emptied.
+  await views.first().getByRole('button', { name: 'Options de la vue' }).click();
+  await page.locator('.view-menu').getByRole('button', { name: 'Ajouter une description' }).click();
+  const description = views.first().getByLabel('Description de la base de données');
+  await expect(description).toBeFocused();
+  await description.fill('Étapes clés du projet'); await description.press('Enter');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  expect((await stored(page)).find(p => p.id === database.id)!.database).toMatchObject({ description: 'Étapes clés du projet' });
+  await page.reload();
+  await expect(views.first().getByLabel('Description de la base de données')).toHaveValue('Étapes clés du projet');
+  await views.first().getByLabel('Description de la base de données').fill(''); await page.keyboard.press('Enter');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  expect((await stored(page)).find(p => p.id === database.id)!.database).not.toHaveProperty('description');
 });

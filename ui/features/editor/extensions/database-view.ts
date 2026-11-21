@@ -58,6 +58,8 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
       const shiftDay = (iso: string, days: number) => { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10); };
       /** Pages loaded beyond the view's limit with « Charger plus »; not saved, like Notion. */
       let extra = 0;
+      /** « Ajouter une description » shows an empty description field until it loses focus. */
+      let describing = false;
       /** View settings live in the directive: `layout`, `groupBy`, `filter`, `sort`. Defaults are never written. */
       const setAttributes = (patch: Record<string, string | undefined>) => {
         const pos = getPos(); if (typeof pos !== 'number' || !editor.isEditable) return;
@@ -91,6 +93,11 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
 
       function viewMenu(anchor: HTMLElement, database: Page) {
         openPopover(anchor, 'view-menu', box => {
+          if (editor.isEditable && typeof database.database?.description !== 'string') {
+            const describe = el('button', 'kit-menu-item', 'Ajouter une description'); describe.type = 'button';
+            describe.addEventListener('click', () => { closePopover(); describing = true; render(); });
+            box.append(describe);
+          }
           if (editor.isEditable && database.id !== host.pageId()) {
             const copy = el('button', 'kit-menu-item', 'Dupliquer la base'); copy.type = 'button';
             copy.addEventListener('click', () => { closePopover(); void duplicateDatabase(database); });
@@ -913,6 +920,19 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           title.addEventListener('change', () => host.update(database.id, { title: title.value }));
           title.addEventListener('keydown', event => { if (event.key === 'Enter') title.blur(); });
           dom.append(title);
+        }
+        // Notion's database description, under the title (`database.description`); an emptied one is removed.
+        const description = typeof database.database?.description === 'string' ? database.database.description : '';
+        if (description || describing) {
+          const field = el('input', 'database-description'); field.value = description; field.placeholder = 'Ajouter une description…'; field.setAttribute('aria-label', 'Description de la base de données');
+          field.addEventListener('change', () => {
+            const { description: _, ...rest } = database.database ?? {};
+            host.update(database.id, { database: field.value.trim() ? { ...rest, description: field.value.trim() } : rest });
+          });
+          field.addEventListener('keydown', event => { if (event.key === 'Enter') field.blur(); });
+          field.addEventListener('blur', () => { describing = false; });
+          dom.append(field);
+          if (describing) requestAnimationFrame(() => field.focus());
         }
         const layout = layouts.find(([id]) => id === settings().layout) ?? layouts[0];
         const tabs = el('div', 'database-tabs'), tab = el('button', 'database-tab'); tab.type = 'button';
