@@ -4,7 +4,7 @@ import { el, freeze, schemaOf, calcLabels, rollupText, typeIcons, pill, valueEdi
 
 export type { DatabaseHost } from '../lib/database-cells';
 type Property = FotionMark.Property;
-const layouts = [['table', 'Tableau', '⊞'], ['board', 'Kanban', '▥'], ['list', 'Liste', '☰'], ['gallery', 'Galerie', '▦'], ['calendar', 'Calendrier', '▤'], ['chart', 'Graphique', '▮'], ['feed', 'Flux', '≣']] as const;
+const layouts = [['table', 'Tableau', '⊞'], ['board', 'Kanban', '▥'], ['list', 'Liste', '☰'], ['gallery', 'Galerie', '▦'], ['calendar', 'Calendrier', '▤'], ['chart', 'Graphique', '▮'], ['feed', 'Flux', '≣'], ['form', 'Formulaire', '✎']] as const;
 const groupable = (property: Property) => property.type === 'select' || property.type === 'status';
 const titleProperty: Property = { id: 'title', name: 'Nom', type: 'text', options: [] };
 const operatorLabels: Record<FotionMark.Operator, string> = { '=': 'Est', '!=': 'N’est pas', '<': 'Inférieur à', '>': 'Supérieur à', '<=': 'Inférieur ou égal à', '>=': 'Supérieur ou égal à', contains: 'Contient', 'not contains': 'Ne contient pas', 'is empty': 'Est vide', 'is not empty': 'N’est pas vide' };
@@ -60,6 +60,10 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
       let extra = 0;
       /** « Ajouter une description » shows an empty description field until it loses focus. */
       let describing = false;
+      /** The form's last message survives the re-render its own page creation causes. */
+      let formNotice = '';
+      /** Answers being filled in: the view re-renders when focus leaves it, the answers must not go with it. */
+      let formDraft: Record<string, string | boolean | string[]> = {};
       /** View settings live in the directive: `layout`, `groupBy`, `filter`, `sort`. Defaults are never written. */
       const setAttributes = (patch: Record<string, string | undefined>) => {
         const pos = getPos(); if (typeof pos !== 'number' || !editor.isEditable) return;
@@ -772,6 +776,57 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         return wrap;
       }
 
+      /**
+       * Notion's form: one question per visible property (computed ones aside), « Envoyer » makes a page of the answers.
+       * Each answer is checked by its type before anything is written; an unreadable one stops the sending.
+       */
+      function form(database: Page, properties: Property[]) {
+        const wrap = el('form', 'database-form'); wrap.noValidate = true;
+        const field = (label: string, input: HTMLElement) => { const row = el('label', 'database-form-field'); row.append(el('span', 'database-form-label', label), input); wrap.append(row); };
+        // Every answer is kept in the draft as it is given, and given back when the form is drawn again.
+        const keep = <T extends HTMLInputElement | HTMLSelectElement>(input: T, key: string, read: (input: T) => string | boolean | string[]) => { const save = () => { formDraft[key] = read(input); }; input.addEventListener('input', save); input.addEventListener('change', save); return input; };
+        const title = keep(el('input', 'database-menu-input'), 'title', input => input.value); title.name = 'title'; title.value = String(formDraft.title ?? ''); field('Nom', title);
+        const answers: [Property, () => string | boolean | string[]][] = [];
+        for (const property of properties.filter(p => !['edited', 'unique-id', 'rollup', 'relation', 'files'].includes(p.type))) {
+          const draft = formDraft[property.id];
+          if (property.type === 'checkbox') { const box = keep(el('input'), property.id, input => input.checked); box.type = 'checkbox'; box.checked = draft === true; field(property.name, box); answers.push([property, () => box.checked]); continue; }
+          if (property.type === 'multi-select') {
+            const group = el('div', 'database-form-choices'), boxes: HTMLInputElement[] = [];
+            for (const o of property.options) { const choice = el('label'), box = keep(el('input'), property.id, () => boxes.filter(b => b.checked).map(b => b.value)); box.type = 'checkbox'; box.value = o.name; box.checked = Array.isArray(draft) && draft.includes(o.name); choice.append(box, o.name); group.append(choice); boxes.push(box); }
+            field(property.name, group); answers.push([property, () => boxes.filter(b => b.checked).map(b => b.value)]); continue;
+          }
+          if (property.type === 'select' || property.type === 'status') {
+            const choice = keep(el('select', 'database-menu-input'), property.id, input => input.value); choice.append(new Option('—', ''), ...property.options.map(o => new Option(o.name, o.name))); choice.value = typeof draft === 'string' ? draft : '';
+            field(property.name, choice); answers.push([property, () => choice.value]); continue;
+          }
+          const input = keep(el('input', 'database-menu-input'), property.id, field => field.value);
+          input.value = typeof draft === 'string' ? draft : '';
+          input.type = ({ number: 'text', date: 'date', url: 'url', email: 'email', phone: 'tel' } as Record<string, string>)[property.type] ?? 'text';
+          if (property.type === 'number') input.inputMode = 'decimal';
+          field(property.name, input); answers.push([property, () => input.value]);
+        }
+        const status = el('p', 'database-form-status', formNotice); status.setAttribute('role', 'status');
+        const send = el('button', 'database-tool active', 'Envoyer'); send.type = 'submit';
+        wrap.append(send, status);
+        wrap.addEventListener('submit', event => {
+          event.preventDefault();
+          const values: Record<string, unknown> = {};
+          for (const [property, read] of answers) {
+            const answer = read();
+            if (answer === '' || answer === false || (Array.isArray(answer) && !answer.length)) continue;
+            const stored = FotionMark.writeCell(property, answer);
+            if (stored === undefined) { formNotice = status.textContent = `Réponse invalide pour « ${property.name} ».`; return; }
+            values[property.id] = stored;
+          }
+          const filled = withIds(database, values);
+          void host.createRow(database.id, Object.keys(filled).length ? filled : undefined, { title: title.value.trim() }).then(created => {
+            if (!created) return;
+            formNotice = 'Réponse enregistrée.'; formDraft = {}; place(database, created.id); wrap.reset(); status.textContent = formNotice;
+          });
+        });
+        return wrap;
+      }
+
       /** Notion's feed: pages one under the other, each with its title, values and the start of its content. */
       function feed(database: Page, properties: Property[], rows: Page[]) {
         const wrap = el('div', 'database-feed');
@@ -970,7 +1025,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           // Table, list and gallery load `limit` pages, then « Charger plus » adds as many again.
           const paged = layout[0] === 'table' || layout[0] === 'list' || layout[0] === 'gallery' || layout[0] === 'feed';
           const limit = Number(settings().limit) + extra, loaded = paged ? shown.slice(0, limit) : shown;
-          content.replaceChildren(layout[0] === 'board' ? board(database, properties, shown) : layout[0] === 'table' ? table(database, properties, loaded, shown) : layout[0] === 'calendar' ? calendar(database, properties, shown) : layout[0] === 'chart' ? chart(database, shown) : layout[0] === 'feed' ? feed(database, properties, loaded) : pages(database, properties, loaded, layout[0]));
+          content.replaceChildren(layout[0] === 'board' ? board(database, properties, shown) : layout[0] === 'table' ? table(database, properties, loaded, shown) : layout[0] === 'calendar' ? calendar(database, properties, shown) : layout[0] === 'chart' ? chart(database, shown) : layout[0] === 'feed' ? feed(database, properties, loaded) : layout[0] === 'form' ? form(database, properties) : pages(database, properties, loaded, layout[0]));
           if (loaded.length < shown.length) {
             const more = el('button', 'database-load-more', `Charger plus (${shown.length - loaded.length} restantes)`); more.type = 'button';
             more.addEventListener('click', () => { extra += Number(settings().limit); body(); });
@@ -992,7 +1047,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         dom,
         update(updated) { if (updated.type !== current.type) return false; current = updated; render(); return true; },
         // Keys, clicks and card drags inside the view belong to its fields, not to the document.
-        stopEvent: event => !!(event.target as HTMLElement).closest?.('input, textarea, button, select, .database-table tr, .database-card, .database-column, .database-calendar-day, .database-head, .database-list-item, .database-gallery-item, .database-feed-item, .database-link-action, .database-file'),
+        stopEvent: event => !!(event.target as HTMLElement).closest?.('input, textarea, button, select, .database-table tr, .database-card, .database-column, .database-calendar-day, .database-head, .database-list-item, .database-gallery-item, .database-feed-item, .database-form, .database-link-action, .database-file'),
         ignoreMutation: () => true,
         destroy() { lock.disconnect(); editor.off('transaction', changed); dom.removeEventListener('focusout', refocusOut); closePopover(); },
       };

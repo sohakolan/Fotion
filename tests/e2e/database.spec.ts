@@ -1043,3 +1043,32 @@ test('duplicating a database copies its schema and pages into a new database sho
   await expect(page.locator('.save-status')).toHaveText('Enregistré');
   expect((await stored(page)).find(p => p.id === database.id)!.database).not.toHaveProperty('description');
 });
+
+test('a form view collects an answer as a new page of the database', async ({ page }) => {
+  const database = await post(page, { title: 'Inscriptions', database: { properties: [
+    { id: 'age', name: 'Âge', type: 'number' }, { id: 'atelier', name: 'Atelier', type: 'select', options: [{ name: 'Poterie', color: 'brown' }, { name: 'Dessin', color: 'blue' }] },
+    { id: 'repas', name: 'Repas', type: 'checkbox' }, { id: 'jour', name: 'Jour', type: 'date' }, { id: 'ref', name: 'ID', type: 'unique-id', prefix: 'INS' },
+  ] } });
+  await createDocument(page, `::database-view{src=${database.id} layout=form}`, 'Formulaire d’inscription');
+  const form = page.locator('.database-form');
+  await expect(form.locator('.database-form-label')).toHaveText(['Nom', 'Âge', 'Atelier', 'Repas', 'Jour']);
+  await form.getByLabel('Âge').fill('douze');
+  await form.getByRole('button', { name: 'Envoyer' }).click();
+  await expect(form.getByRole('status')).toHaveText('Réponse invalide pour « Âge ».');
+  await form.getByLabel('Nom').fill('Camille');
+  await form.getByLabel('Âge').fill('12');
+  await form.getByLabel('Atelier').selectOption('Dessin');
+  await form.getByLabel('Repas').check();
+  await form.getByLabel('Jour').fill('2026-12-05');
+  // Clicking elsewhere redraws the view: the answers given so far stay.
+  await page.getByLabel('Titre de la page', { exact: true }).click();
+  await expect(form.getByLabel('Nom')).toHaveValue('Camille');
+  await expect(form.getByLabel('Atelier')).toHaveValue('Dessin');
+  await expect(form.getByLabel('Repas')).toBeChecked();
+  await form.getByRole('button', { name: 'Envoyer' }).click();
+  await expect(form.getByRole('status')).toHaveText('Réponse enregistrée.');
+  await expect(form.getByLabel('Nom')).toHaveValue('');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const answer = (await stored(page)).find(p => p.parent === database.id)!;
+  expect(answer).toMatchObject({ title: 'Camille', values: { age: 12, atelier: 'Dessin', repas: true, jour: '2026-12-05', ref: 1 } });
+});

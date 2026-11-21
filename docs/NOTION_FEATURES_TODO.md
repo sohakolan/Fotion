@@ -283,7 +283,7 @@ Format FotionMark : [directive `::database-view`](FOTIONMARK_TODO.md#vues), FM-0
 - [ ] **FN-209** Vue chronologie : plages, échelles, regroupement et déplacement de dates.
 - [ ] **FN-210** [PARTIEL] Vue graphique : barres, lignes, anneaux et variantes documentées.
 - [ ] **FN-211** Graphiques : axes, agrégations, couleurs, légendes et export selon référence.
-- [ ] **FN-212** Vue formulaire : construction et collecte des réponses.
+- [ ] **FN-212** [PARTIEL] Vue formulaire : construction et collecte des réponses.
 - [ ] **FN-213** [PARTIEL] Vue fil : cartes empilées, contenu et réactions selon droits disponibles.
 - [ ] **FN-214** Vue carte : propriété de lieu, marqueurs, regroupement et ouverture d’une entrée.
 - [ ] **FN-215** Mode tableau de bord et composition de vues lorsque disponible dans la version retenue — à confirmer visuellement.
@@ -770,3 +770,5 @@ Vue liée (21 novembre 2026) : `/vue liée` (« Vue liée de base de données »
 Dupliquer une base (21 novembre 2026) : Options d’une vue en ligne → « Dupliquer la base » : nouvelle base « … (copie) » à côté de l’originale (même parent), même schéma, copie de chaque page (titre, icône, contenu, valeurs, modèles compris) dans le même ordre manuel ; une vue vers la copie est insérée sous la vue actuelle avec les mêmes réglages (sauf le modèle par défaut). Une relation réciproque devient à sens unique dans la copie. « Ajouter une description » (Options de la vue) affiche un champ sous le titre ; le texte est écrit dans `database.description`, vidé il disparaît. Reste le déplacement d’une base (FN-171 partiel). Preuve : [scénario navigateur](../tests/e2e/database.spec.ts).
 
 Vue flux (21 novembre 2026) : Options de la vue → Flux (`layout=feed`) : les pages l’une sous l’autre, chacune avec son icône, son titre (ouvre l’aperçu), ses valeurs visibles et le début de son contenu (12 lignes au plus, en texte brut) ; filtres, tris, recherche, limite de chargement, menu au clic droit et ordre manuel s’appliquent. Restent les réactions et commentaires, qui dépendent de la collaboration (FN-213 partiel). Preuve : [scénario navigateur](../tests/e2e/database.spec.ts).
+
+Vue formulaire (21 novembre 2026) : Options de la vue → Formulaire (`layout=form`) : Nom puis une question par propriété visible (texte, nombre, liste, cases à cocher multiples, case, date, URL, e-mail, téléphone ; les propriétés calculées, relations et fichiers sont omises) ; « Envoyer » vérifie chaque réponse selon son type (« Réponse invalide pour … » sinon), crée une page de la base (ID attribué, ajoutée à la fin) et vide le formulaire ; les réponses en cours survivent au redessin de la vue. Restent les questions obligatoires, les libellés personnalisés et le partage public, qui dépend de la publication (FN-212 partiel). Preuve : [scénario navigateur](../tests/e2e/database.spec.ts).

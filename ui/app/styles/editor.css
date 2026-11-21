@@ -2363,3 +2363,12 @@ textarea.database-wrap { display: block; resize: none; height: auto; min-height:
 .database-feed-item { padding: 12px 14px; border-radius: var(--radius-lg); box-shadow: var(--shadow-card, 0 0 0 1px var(--line)); background: var(--panel); }
 .database-feed-title { font-size: 16px; font-weight: 600; }
 .database-feed-text { margin: 8px 0 0; white-space: pre-line; color: var(--text); font-size: 14px; line-height: 1.55; max-height: 12lh; overflow: hidden; }
+
+/* Database form: one question per visible property, then « Envoyer ». */
+.database-form { display: flex; flex-direction: column; gap: 12px; max-width: 480px; padding: 16px 0; }
+.database-form-field { display: flex; flex-direction: column; gap: 4px; }
+.database-form-label { font-size: 13px; font-weight: 500; color: var(--text); }
+.database-form-choices { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 14px; }
+.database-form-choices label { display: inline-flex; align-items: center; gap: 6px; }
+.database-form .database-tool { align-self: flex-start; }
+.database-form-status { margin: 0; font-size: 13px; color: var(--muted); }
