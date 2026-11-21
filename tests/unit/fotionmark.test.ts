@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseDirective, parseAttributes, serializeAttributes, serializeContainer, serializeLeaf, directiveStart, parse, stringify, validate, readAttributes, writeAttributes, defineBlock, createRegistry, readDatabase, readCell, writeCell, newPropertyId, updateProperty, addProperty, newDatabase, reservedKeys, convertValue, optionNames, removeProperty, contactHref, assignUniqueIds, formatUniqueId, numberShare, parseFilter, filterJoin, writeFilter, parseSort, writeSort, queryRows, rowCell, parseCalc, writeCalc, calculate, calculationsFor, serializeLeaf as leaf, type Property } from '../../engine/fotionmark';
+import { parseDirective, parseAttributes, serializeAttributes, serializeContainer, serializeLeaf, directiveStart, parse, stringify, validate, readAttributes, writeAttributes, defineBlock, createRegistry, readDatabase, readCell, writeCell, newPropertyId, updateProperty, addProperty, newDatabase, reservedKeys, convertValue, optionNames, removeProperty, contactHref, assignUniqueIds, formatUniqueId, numberShare, parseFilter, filterJoin, writeFilter, resolveDay, parseSort, writeSort, queryRows, rowCell, parseCalc, writeCalc, calculate, calculationsFor, serializeLeaf as leaf, type Property } from '../../engine/fotionmark';
 
 test('attributes accept bare, quoted and escaped values and round-trip', () => {
   const attributes = parseAttributes('{width=50% title="Deux mots" note=\'a "b"\' flag}');
@@ -269,4 +269,14 @@ test('filter rules joined by or keep rows matching any rule; a rule being writte
   assert.deepEqual(titles(text), ['A', 'B']);
   assert.deepEqual(titles('status = Terminé and prix > 10'), []);
   assert.deepEqual(queryRows(rows, properties, { filter: [{ property: 'status', op: '=', value: 'Terminé' }, { property: 'prix', op: '>' }], join: 'or' }).map(r => r.title), ['A']);
+});
+
+test('relative dates in a filter resolve from today, across month and year ends', () => {
+  assert.equal(resolveDay('yesterday', '2026-03-01'), '2026-02-28');
+  assert.equal(resolveDay('next-week', '2026-12-28'), '2027-01-04');
+  assert.equal(resolveDay('last-month', '2026-11-21'), '2026-10-21');
+  assert.equal(resolveDay('2026-05-05', '2026-11-21'), '2026-05-05');
+  const due: Property = { id: 'due', name: 'Échéance', type: 'date', options: [] };
+  const rows = [{ title: 'passé', values: { due: '2026-11-10' } }, { title: 'bientôt', values: { due: '2026-11-25' } }, { title: 'loin', values: { due: '2026-12-30' } }];
+  assert.deepEqual(queryRows(rows, [due], { today: '2026-11-21', filter: parseFilter('due > today and due <= next-week') }).map(r => r.title), ['bientôt']);
 });

@@ -2292,3 +2292,4 @@ h3) {
 .database-resize:hover, .database-resize:active { background: var(--blue); opacity: .5; }
 .database-chip-join { align-self: center; font-size: 12px; color: var(--muted); }
 .database-rule-grip { cursor: grab; color: var(--muted); font-size: 12px; letter-spacing: -2px; padding: 0 2px; }
+.database-filter-date { display: flex; flex-direction: column; gap: 4px; }

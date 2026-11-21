@@ -588,3 +588,28 @@ test('a number can show as a bar or a ring filled to value / divideBy', async ({
   await expect(view.locator('th[data-property="avancement"]')).toHaveAttribute('style', `width: ${saved}px;`);
   expect((await view.locator('th[data-property="avancement"]').boundingBox())!.width).toBeGreaterThan(box.width + 80);
 });
+
+test('a date filter can use a relative date that follows the calendar', async ({ page }) => {
+  const day = (offset: number) => { const d = new Date(); d.setDate(d.getDate() + offset); return d.toLocaleDateString('sv-SE'); };
+  const database = await post(page, { title: 'Échéancier', database: { properties: [{ id: 'due', name: 'Échéance', type: 'date' }] } });
+  for (const [title, offset] of [['Hier', -1], ['Aujourd’hui', 0], ['Plus tard', 10]] as const) await post(page, { title, parent: database.id, values: { due: day(offset) } });
+  const host = await createDocument(page, `::database-view{src=${database.id} sort=due:asc}`, 'À venir');
+  const view = page.locator('.fm-database-view');
+  const names = () => expect.poll(() => view.getByLabel('Nom de la ligne').evaluateAll(inputs => inputs.map(input => (input as HTMLInputElement).value)));
+  await view.getByRole('button', { name: 'Filtrer' }).click();
+  await page.locator('.filter-menu').getByRole('button', { name: 'Échéance' }).click();
+  const menu = page.locator('.filter-rule-menu');
+  await menu.getByRole('button', { name: 'Condition du filtre' }).click();
+  await menu.getByRole('option', { name: 'Est le ou après' }).click();
+  await menu.getByRole('button', { name: 'Date du filtre' }).click();
+  await menu.getByRole('option', { name: 'Aujourd’hui' }).click();
+  await names().toEqual(['Aujourd’hui', 'Plus tard']);
+  await expect(menu.getByLabel('Valeur du filtre')).toBeHidden();
+  await menu.getByRole('button', { name: 'Date du filtre' }).click();
+  await menu.getByRole('option', { name: 'Dans une semaine' }).click();
+  await names().toEqual(['Plus tard']);
+  await page.keyboard.press('Escape');
+  await expect(view.locator('.database-filter-chip')).toHaveText('Échéance: dans une semaine');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  expect((await stored(page)).find(p => p.id === host.id)!.content).toContain('filter="due >= next-week"');
+});

@@ -15,6 +15,7 @@ const calcLabels: Record<FotionMark.Calculation, readonly [string, string]> = {
   'percent-not-empty': ['Pourcentage de non-vides', 'Non vides'], sum: ['Somme', 'Somme'], average: ['Moyenne', 'Moyenne'], min: ['Min', 'Min'], max: ['Max', 'Max'],
   checked: ['Cochées', 'Cochées'], unchecked: ['Non cochées', 'Non cochées'], 'percent-checked': ['Pourcentage de cochées', 'Cochées'],
 };
+const relativeDateLabels = [['today', 'Aujourd’hui'], ['yesterday', 'Hier'], ['tomorrow', 'Demain'], ['last-week', 'Il y a une semaine'], ['next-week', 'Dans une semaine'], ['last-month', 'Il y a un mois'], ['next-month', 'Dans un mois'], ['exact', 'Date exacte']] as const;
 const dateLabels: Partial<Record<FotionMark.Operator, string>> = { '<': 'Est avant', '>': 'Est après', '<=': 'Est le ou avant', '>=': 'Est le ou après' };
 /** Notion's small dropdown inside a menu: the current choice with ⌄, the choices listed under it, ✓ on the chosen one. */
 const select = (label: string, choices: readonly (readonly [string, string])[], value: string, onChange: (value: string) => void) => {
@@ -256,10 +257,21 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
             const input = el('input', 'database-menu-input'); input.setAttribute('aria-label', 'Valeur du filtre'); input.placeholder = 'Saisir une valeur…';
             if (dated) input.type = 'date';
             if (property.type === 'number') input.inputMode = 'decimal';
-            input.value = rule.value === 'today' ? new Date().toISOString().slice(0, 10) : rule.value ?? '';
+            const relative = (FotionMark.relativeDates as readonly string[]).includes(rule.value ?? '');
+            input.value = relative ? '' : rule.value ?? '';
             input.addEventListener('input', () => change({ value: input.value }));
             input.addEventListener('keydown', event => { if (event.key === 'Enter') closePopover(); });
             value = input;
+            // Notion's relative dates (kept as words, so the filter follows the calendar), or an exact date.
+            if (dated) {
+              const wrap = el('div', 'database-filter-date');
+              input.hidden = relative;
+              wrap.append(select('Date du filtre', relativeDateLabels, relative ? rule.value! : 'exact', choice => {
+                input.hidden = choice !== 'exact';
+                if (choice === 'exact') { input.focus(); change({ value: input.value }); } else change({ value: choice });
+              }), input);
+              value = wrap;
+            }
           }
           value.hidden = rule.op.startsWith('is ');
           box.append(value, el('div', 'popover-divider'));
@@ -298,7 +310,8 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           if (index && join() === 'or') chips.append(el('span', 'database-chip-join', 'ou'));
           const property = propertyOf(database, rule.property);
           const chip = el('button', `database-chip database-filter-chip${rule.value || rule.op.startsWith('is ') ? ' active' : ''}`); chip.type = 'button';
-          const condition = rule.op.startsWith('is ') ? `: ${operatorLabels[rule.op].toLocaleLowerCase()}` : rule.value ? `: ${property?.type === 'checkbox' ? (rule.value === 'true' ? 'coché' : 'non coché') : rule.value}` : '';
+          const shownValue = property?.type === 'checkbox' ? (rule.value === 'true' ? 'coché' : 'non coché') : relativeDateLabels.find(([id]) => id === rule.value)?.[1].toLocaleLowerCase() ?? rule.value;
+          const condition = rule.op.startsWith('is ') ? `: ${operatorLabels[rule.op].toLocaleLowerCase()}` : rule.value ? `: ${shownValue}` : '';
           chip.textContent = `${property?.name ?? rule.property}${condition}`;
           chip.addEventListener('click', () => filterMenu(chip, database, index)); chips.append(chip);
         });

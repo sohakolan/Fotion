@@ -77,6 +77,24 @@ export const rowCell = (row: QueryRow, property: Property): CellValue => propert
 const cell = rowCell;
 const fold = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('fr');
 
+/** Notion's relative dates for a date filter, as words in the expression (`due < next-week`). */
+export const relativeDates = ['today', 'yesterday', 'tomorrow', 'last-week', 'next-week', 'last-month', 'next-month'] as const;
+/** The day a filter value stands for: a relative word from `today`, or the value itself. */
+export function resolveDay(value: string, today: string): string {
+  const [y, m, d] = today.split('-').map(Number);
+  const shift = (days: number, months = 0) => new Date(Date.UTC(y, m - 1 + months, d + days)).toISOString().slice(0, 10);
+  switch (value) {
+    case 'today': return today;
+    case 'yesterday': return shift(-1);
+    case 'tomorrow': return shift(1);
+    case 'last-week': return shift(-7);
+    case 'next-week': return shift(7);
+    case 'last-month': return shift(0, -1);
+    case 'next-month': return shift(0, 1);
+    default: return value;
+  }
+}
+
 function matches(value: CellValue, rule: FilterRule, property: Property, today: string): boolean {
   const empty = value === null || (Array.isArray(value) && !value.length);
   if (rule.op === 'is empty') return empty;
@@ -84,7 +102,7 @@ function matches(value: CellValue, rule: FilterRule, property: Property, today: 
   // A rule still being written (no value yet) shows every row, as in Notion.
   if (!rule.value) return true;
   const dated = property.type === 'date' || property.type === 'edited';
-  const wanted = dated && rule.value === 'today' ? today : rule.value ?? '';
+  const wanted = dated ? resolveDay(rule.value ?? '', today) : rule.value ?? '';
   if (property.type === 'checkbox') return (value === true) === (wanted === 'true');
   if (Array.isArray(value) || property.type === 'multi-select') {
     const has = (value as string[] | null ?? []).some(item => fold(item) === fold(wanted));
