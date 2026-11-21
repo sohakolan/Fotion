@@ -2025,3 +2025,23 @@ test('restoring a version shows its progress, blocks closing meanwhile, then bri
   await expect(page.locator('.prose')).toHaveText('Version un');
   await expect(page.getByRole('status')).toContainText('Version restaurée');
 });
+
+test('undo in the title takes back the last run of typing, redo brings it back, and the page text is untouched', async ({ page }) => {
+  await createDocument(page, 'Texte', 'Titre initial');
+  const title = page.getByLabel('Titre de la page', { exact: true });
+  await title.click(); await page.keyboard.press('End');
+  await page.keyboard.type(' modifié');
+  await page.waitForTimeout(900);
+  await page.keyboard.type(' encore');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(title).toHaveValue('Titre initial modifié');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(title).toHaveValue('Titre initial');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(title).toHaveValue('Titre initial');
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect(title).toHaveValue('Titre initial modifié');
+  await expect(page.locator('.prose')).toHaveText('Texte');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  expect(((await (await page.request.get('/api/pages')).json()) as { title: string }[]).some(p => p.title === 'Titre initial modifié')).toBe(true);
+});
