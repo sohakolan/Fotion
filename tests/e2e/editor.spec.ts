@@ -1009,3 +1009,14 @@ test('Enter and Shift+Enter in headings, paragraphs, quotes and code blocks', as
   expect(content).toMatch(/> Citation(\\|  )\n> seconde ligne/);
   expect(content).toContain('```\ncode\nligne 2\n```');
 });
+
+test('Enter in a task and in a callout', async ({ page }) => {
+  const created = await createDocument(page, '- [ ] tâche\n\n> [!NOTE]\n> encadré');
+  const at = async (locator: ReturnType<typeof page.locator>) => { await locator.click(); await page.waitForTimeout(100); await page.keyboard.press('End'); await page.waitForTimeout(50); };
+  await at(page.locator('.prose li p', { hasText: 'tâche' })); await page.keyboard.press('Enter'); await page.keyboard.type('autre tâche');
+  await at(page.locator('.prose aside p').first()); await page.keyboard.press('Enter'); await page.keyboard.type('dans l’encadré');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const content = (await (await page.request.get('/api/pages')).json() as { id: string; content: string }[]).find(p => p.id === created.id)!.content;
+  expect(content).toContain('- [ ] tâche\n- [ ] autre tâche');
+  expect(content).toMatch(/> encadré\n>\s*\n> dans l’encadré/);
+});

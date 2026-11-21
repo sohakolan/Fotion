@@ -278,3 +278,11 @@ test('table headers, widths, spans and rich cells survive Markdown without a syn
   assert.deepEqual(editor.getJSON(), before);
   editor.destroy();
 });
+
+test('a toggle written <details open> (GitHub, Obsidian) is read and written back unchanged', () => {
+  for (const input of ['<details open>\n<summary>Dépliant</summary>\n\nCorps\n\n</details>', '<details class="x">\n<summary><h2>Titre</h2></summary>\n\nCorps\n\n</details>', '<details>\n<summary>Simple</summary>\n\nCorps\n\n</details>']) {
+    const editor = new Editor({ extensions: editorExtensions(), content: input, contentType: 'markdown' });
+    assert.equal(editor.getJSON().content?.[0].type, 'toggle', input);
+    assert.equal(editor.getMarkdown().trim(), input, input);
+  }
+});
