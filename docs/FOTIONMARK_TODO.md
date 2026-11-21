@@ -123,7 +123,7 @@ Le plus gros chantier de parité. **Aucune interface avant que FM-053 à FM-058 
 ### Modèles
 
 - [x] **FM-076** Modèles = pages dont `parent` est la base et qui portent `template: true` ; exclues des vues (FN-243, FN-244).
-- [ ] **FM-077** Modèle par défaut par base et par vue ; variables `@aujourd’hui`, `@moi` (FN-245, FN-248).
+- [ ] **FM-077** [PARTIEL] Modèle par défaut par base et par vue ; variables `@aujourd’hui`, `@moi` (FN-245, FN-248).
 - [ ] **FM-078** Modèles récurrents : règle stockée dans le modèle, création idempotente (FN-247).
 
 ## 08. Formules — P2

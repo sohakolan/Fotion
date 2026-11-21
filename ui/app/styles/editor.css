@@ -2317,3 +2317,4 @@ textarea.database-wrap { display: block; resize: none; height: auto; min-height:
 .database-readonly .database-files-edit { display: none; }
 .database-file-image { text-decoration: none; }
 .database-file-thumb { display: block; height: 24px; max-width: 48px; object-fit: cover; border-radius: 3px; box-shadow: 0 0 0 1px var(--line); }
+.database-template-banner { margin: 0 0 8px; padding: 6px 10px; border-radius: var(--radius); background: var(--hover); color: var(--muted); font-size: 13px; }

@@ -826,4 +826,16 @@ test('database templates are hidden from views and make new pages with their con
   // The editor may end the copied content with a newline once the page opens.
   expect(row.content.trimEnd()).toBe('## Ordre du jour\n\n- [ ] Point 1');
   expect(pages.filter(p => p.template)).toHaveLength(2);
+
+  // A template opened with ✎ shows Notion's banner; ★ makes it the view's default for « + Nouvelle page ».
+  await page.getByRole('button', { name: 'Fermer l’aperçu' }).click();
+  await view.getByRole('button', { name: 'Modèles' }).click();
+  await page.locator('.templates-menu').getByRole('button', { name: 'Modifier le modèle Compte rendu' }).click();
+  await expect(page.getByRole('note')).toHaveText('Vous modifiez un modèle de Réunions');
+  await page.getByRole('button', { name: 'Fermer l’aperçu' }).click();
+  await view.getByRole('button', { name: 'Modèles' }).click();
+  await page.locator('.templates-menu').getByRole('button', { name: 'Définir comme modèle par défaut : Compte rendu' }).click();
+  await view.getByRole('button', { name: '+ Nouvelle page' }).click();
+  await expect(view.getByLabel('Nom de la ligne')).toHaveCount(2);
+  await expect(view.getByLabel('Nom de la ligne').nth(1)).toHaveValue('Compte rendu');
 });

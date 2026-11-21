@@ -360,6 +360,9 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         return assigned.values.get('') ?? values;
       };
       const newRow = async (database: Page, values?: Record<string, unknown>) => {
+        // The view's default template, when it still exists, makes the page (its values under the column's or the filter's).
+        const preset = host.pages().find(p => p.id === settings().template && p.parent === database.id && p.template && !p.trashed);
+        if (preset) return fromTemplate(database, preset, values);
         const merged = withIds(database, { ...filterValues(database), ...values });
         const created = await host.createRow(database.id, Object.keys(merged).length ? merged : undefined);
         if (created) requestAnimationFrame(() => dom.querySelector<HTMLInputElement>(`[data-row="${CSS.escape(created.id)}"] .database-title-input`)?.focus());
@@ -381,7 +384,11 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
             use.addEventListener('click', () => { closePopover(); void fromTemplate(database, template); });
             const edit = el('button', 'database-rule-remove', '✎'); edit.type = 'button'; edit.setAttribute('aria-label', `Modifier le modèle ${template.title || 'Sans titre'}`);
             edit.addEventListener('click', () => { closePopover(); host.open(template.id); });
-            line.append(use, edit); box.append(line);
+            const isDefault = settings().template === template.id;
+            const preset = el('button', `database-rule-remove${isDefault ? ' active' : ''}`, isDefault ? '★' : '☆'); preset.type = 'button';
+            preset.setAttribute('aria-label', `${isDefault ? 'Retirer' : 'Définir'} comme modèle par défaut : ${template.title || 'Sans titre'}`); preset.setAttribute('aria-pressed', String(isDefault));
+            preset.addEventListener('click', () => { closePopover(); setAttributes({ template: isDefault ? undefined : template.id }); });
+            line.append(use, preset, edit); box.append(line);
           }
           const add = el('button', 'kit-menu-item', '+ Nouveau modèle'); add.type = 'button';
           add.addEventListener('click', () => { closePopover(); void host.createRow(database.id, undefined, { template: true }).then(page => { if (page) host.open(page.id); }); });
@@ -389,9 +396,9 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         });
       }
       /** A page from a template: its title, icon, content and values (filters and new IDs on top, never its IDs). */
-      async function fromTemplate(database: Page, template: Page) {
+      async function fromTemplate(database: Page, template: Page, extra?: Record<string, unknown>) {
         const kept = Object.fromEntries(Object.entries(template.values ?? {}).filter(([key]) => schemaOf(database).find(p => p.id === key)?.type !== 'unique-id'));
-        const values = withIds(database, { ...kept, ...filterValues(database) });
+        const values = withIds(database, { ...kept, ...filterValues(database), ...extra });
         const created = await host.createRow(database.id, Object.keys(values).length ? values : undefined, { title: template.title, icon: template.icon, content: template.content });
         if (created) host.open(created.id);
       }

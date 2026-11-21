@@ -541,6 +541,8 @@ export function renderProperties(container: HTMLElement, host: DatabaseHost, row
   container.replaceChildren();
   const database = databaseOf(row, host.pages());
   if (!database) return;
+  // Notion's banner on a template: what is typed here goes into every page made from it.
+  if (row.template) { const banner = el('div', 'database-template-banner', `Vous modifiez un modèle de ${database.title || 'Sans titre'}`); banner.setAttribute('role', 'note'); container.append(banner); }
   for (const property of schemaOf(database)) {
     const line = el('div', 'page-property');
     const name = el('button', 'page-property-name'); name.type = 'button';
