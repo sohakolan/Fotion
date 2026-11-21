@@ -173,7 +173,8 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
   const [choice, setChoice] = createSignal(0);
   const [selection, setSelection] = createSignal<{ x: number; y: number }>();
   const [revision, setRevision] = createSignal(0);
-  const [blockMenu, setBlockMenu] = createSignal<{ x: number; y: number; pos: number }>();
+  /** `blocks`: every selected block when the menu opens on a block selection of several (Notion converts them together). */
+  const [blockMenu, setBlockMenu] = createSignal<{ x: number; y: number; pos: number; blocks?: number[] }>();
   const filteredBlocks = () => searchSlashCommands(blockQuery(), blocks);
   const [recents, setRecents] = createSignal<string[]>(recentSlashIds());
   const options = createMemo(() => {
@@ -348,6 +349,8 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
   function canTransform(label: string) {
     const pos = blockMenu()?.pos; if (pos === undefined) return false;
     const target = conversionTarget(label);
+    // Toggles keep a block's body: they convert one block at a time.
+    if (blockMenu()?.blocks) return !target && !blockMenu()!.blocks!.some(at => editor.state.doc.nodeAt(at)?.type.name === 'toggle');
     return target ? !!convertToggle(editor.state, pos, target) : editor.state.doc.nodeAt(pos)?.type.name !== 'toggle';
   }
   function transformBlock(label: string, action: (chain: ChainedCommands) => ChainedCommands) {
@@ -357,6 +360,11 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
       const tr = convertToggle(editor.state, pos, target);
       if (!tr) return;
       editor.view.dispatch(tr); editor.commands.focus();
+    } else if (blockMenu()?.blocks) {
+      // Several blocks: a text selection from the first to the last, converted in one command (lists join, as in Notion).
+      const blocks = blockMenu()!.blocks!, last = blocks[blocks.length - 1], end = last + editor.state.doc.nodeAt(last)!.nodeSize;
+      editor.commands.setTextSelection({ from: TextSelection.near(editor.state.doc.resolve(blocks[0] + 1)).from, to: TextSelection.near(editor.state.doc.resolve(end - 1), -1).to });
+      action(editor.chain().focus().clearNodes()).run();
     } else { selectBlock(pos); action(editor.chain().focus().clearNodes()).run(); }
     closeBlockMenu();
   }
@@ -368,7 +376,9 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
   function openBlockMenu(block: Block, x: number, y: number) {
     setSelection(undefined); setSlash(undefined); setTransform(false); setBlockQuery('');
     requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.kit-menu-search input')?.focus());
-    setBlockMenu({ pos: block.pos, x: Math.max(8, Math.min(x, window.innerWidth - 260)), y: Math.max(8, Math.min(y, window.innerHeight - 330)) });
+    const selection = editor.state.selection, selected = selection instanceof BlockSelection ? selection.blocks() : [];
+    const blocks = selected.length > 1 && selected.includes(block.pos) ? selected : undefined;
+    setBlockMenu({ pos: block.pos, blocks, x: Math.max(8, Math.min(x, window.innerWidth - 260)), y: Math.max(8, Math.min(y, window.innerHeight - 330)) });
   }
   function insertBelow(block: Block, above = false) {
     const at = above ? block.pos : block.pos + block.node.nodeSize;
@@ -598,7 +608,7 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
       <Show when={!transform()} fallback={<>
         <MenuItem icon={<ChevronRight size={14} class="back-chevron"/>} onClick={() => { setTransform(false); setBlockQuery(''); }}>Transformer en</MenuItem>
         <MenuDivider/>
-        <div class="transform-options"><For each={filteredBlocks().filter(b => !['Séparateur', 'Tableau', 'Table des matières', 'Page', 'Image'].includes(b.label) && !b.id.startsWith('columns'))}>{item => <MenuItem icon={item.icon()} disabled={!canTransform(item.label)} title={!canTransform(item.label) ? 'Conversion indisponible pour préserver la structure du bloc.' : undefined} onClick={() => transformBlock(item.label, item.action)}>{item.label}</MenuItem>}</For></div>
+        <div class="transform-options"><For each={filteredBlocks().filter(b => !['Séparateur', 'Tableau', 'Table des matières', 'Page', 'Image'].includes(b.label) && !b.id.startsWith('columns'))}>{item => <MenuItem icon={item.icon()} disabled={!canTransform(item.label)} title={!canTransform(item.label) ? (blockMenu()?.blocks ? 'Cette conversion se fait un bloc à la fois.' : 'Conversion indisponible pour préserver la structure du bloc.') : undefined} onClick={() => transformBlock(item.label, item.action)}>{item.label}</MenuItem>}</For></div>
       </>}>
         <MenuItem icon={<Trash2 size={16}/>} onClick={() => { const node = editor.state.doc.nodeAt(position().pos); if (node) editor.chain().focus().deleteRange({ from: position().pos, to: position().pos + node.nodeSize }).run(); closeBlockMenu(); }}>Supprimer</MenuItem>
         {/* The handle holds the whole row of columns: one item per column, named by its first words. */}

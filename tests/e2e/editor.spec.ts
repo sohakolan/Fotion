@@ -804,3 +804,23 @@ test('the page menu counts words and characters of the page and of the selection
   await page.keyboard.press('Escape');
   await expect(editor).toBeVisible();
 });
+
+test('« Transformer en » converts every selected block at once and explains what it cannot do', async ({ page }) => {
+  const created = await createDocument(page, 'Un\n\nDeux\n\nTrois\n\nQuatre');
+  const lines = page.locator('.prose > p');
+  await lines.nth(0).click();
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.anchorNode?.textContent)).toBe('Un');
+  await page.keyboard.press('Escape'); await page.keyboard.press('Shift+ArrowDown'); await page.keyboard.press('Shift+ArrowDown');
+  await expect(page.locator('.prose .block-selected')).toHaveText(['Un', 'Deux', 'Trois']);
+  await page.keyboard.press('ControlOrMeta+/');
+  const menu = page.locator('.block-menu');
+  await menu.getByRole('menuitem', { name: 'Transformer en' }).click();
+  await expect(menu.getByRole('menuitem', { name: 'Liste dépliante' })).toBeDisabled();
+  await expect(menu.getByRole('menuitem', { name: 'Liste dépliante' })).toHaveAttribute('title', 'Cette conversion se fait un bloc à la fois.');
+  await menu.getByRole('menuitem', { name: 'Liste à puces' }).click();
+  await expect(page.locator('.prose > ul > li')).toHaveText(['Un', 'Deux', 'Trois']);
+  await expect(page.locator('.prose > p')).toHaveText(['Quatre']);
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const content = (await (await page.request.get('/api/pages')).json() as { id: string; content: string }[]).find(p => p.id === created.id)!.content;
+  expect(content.trim()).toBe('- Un\n- Deux\n- Trois\n\nQuatre');
+});
