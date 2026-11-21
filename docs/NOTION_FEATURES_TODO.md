@@ -58,7 +58,7 @@ Références : [S01](NOTION_REFERENCE.md#s01), [S05](NOTION_REFERENCE.md#s05).
 - [ ] **FN-039** [PARTIEL] Annuler et rétablir les éditions de l’éditeur.
 - [ ] **FN-040** Conserver un historique cohérent pour les changements de titre et de propriétés de page.
 - [x] **FN-041** Regrouper la saisie et les actions en unités d’annulation compréhensibles : la frappe se regroupe ; toute modification des blocs (nouvelle ligne, conversion, fusion, commande /) est sa propre étape, séparée de la frappe d’avant et d’après — avant, une demi-seconde de saisie rapide fusionnait ligne, conversion et texte en une seule annulation (`UndoUnits`, détection par les étapes sans parcourir le document ; test unitaire et [scénario navigateur](../tests/e2e/editor.spec.ts)). ⌘/Ctrl+Z juste après un raccourci Markdown (`**gras**`, `# `) rend les caractères tapés au lieu de les effacer (même scénario).
-- [ ] **FN-042** Gérer une page très longue, un bloc très long et des milliers de blocs sans figer la saisie.
+- [ ] **FN-042** [PARTIEL] Gérer une page très longue, un bloc très long et des milliers de blocs sans figer la saisie : sur une page de 3 000 paragraphes, la frappe bloquait ~160 ms par touche (l’index de recherche relisait toute la page) ; l’index attend une pause de 300 ms (immédiat à l’ouverture de la recherche) et la frappe ne bloque plus ([scénario navigateur](../tests/e2e/editor.spec.ts) mesurant les tâches longues). Restent : l’ouverture d’une telle page (~3 s), l’enregistrement (Markdown de toute la page à chaque modification) et un bloc très long.
 - [ ] **FN-043** Afficher un état utilisable pendant le chargement, la restauration ou une erreur de document.
 
 ## 03. Mise en forme et commandes — P0

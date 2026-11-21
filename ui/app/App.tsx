@@ -116,7 +116,12 @@ export default function App() {
   // A database's rows are shown by its views, not as sub-pages in the sidebar (as in Notion).
   const children = (id: string) => visible().some(p => p.id === id && p.database) ? [] : visible().filter(p => p.parent === id);
   const pageIndex = new PageIndex();
-  const indexed = createMemo(() => { pageIndex.update(pages()); return pages(); });
+  // Re-reading a long page for the index costs ~150 ms: done after a pause in typing, not on every key (FN-042).
+  // Opening the search indexes at once, so what was just typed is found.
+  const [indexed, setIndexed] = createSignal<Page[]>([]);
+  let indexTimer: ReturnType<typeof setTimeout> | undefined;
+  const indexNow = () => { clearTimeout(indexTimer); const list = untrack(pages); pageIndex.update(list); setIndexed(list); };
+  createEffect(() => { pages(); clearTimeout(indexTimer); indexTimer = setTimeout(indexNow, untrack(indexed).length ? 300 : 0); });
   const searchResults = createMemo(() => pageIndex.search(indexed(), query()));
   const [trashQuery, setTrashQuery] = createSignal('');
   const [confirmDelete, setConfirmDelete] = createSignal('');
@@ -505,7 +510,7 @@ export default function App() {
   }
   function preference(name: string, value: string) { localStorage.setItem(`fotion-${name}`, value); }
   function applyTheme(value: string) { setTheme(value); preference('theme', value); document.documentElement.dataset.theme = value === 'system' ? (systemDark.matches ? 'dark' : 'light') : value; }
-  function openSearch() { setModal('search'); }
+  function openSearch() { indexNow(); setModal('search'); }
   createEffect(() => {
     if (!modal()) return;
     const previous = document.activeElement as HTMLElement | null;

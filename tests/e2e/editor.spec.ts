@@ -1960,3 +1960,17 @@ test('undo right after a Markdown shortcut gives back the typed characters', asy
   await page.keyboard.press('ControlOrMeta+z');
   await expect(page.locator('.prose > p').nth(1)).not.toContainText('suite');
 });
+
+test('typing on a page of 3 000 paragraphs does not block on every key', async ({ page }) => {
+  test.setTimeout(90_000);
+  const content = Array.from({ length: 3000 }, (_, n) => `Paragraphe **${n}** avec un [lien](https://example.com/${n}) et du texte.`).join('\n\n');
+  await createDocument(page, content, 'Très longue page');
+  await page.locator('.prose > p').nth(2999).waitFor();
+  await page.locator('.prose > p').first().click(); await page.waitForTimeout(300);
+  await page.evaluate(() => { const w = window as unknown as { long: number[] }; w.long = []; new PerformanceObserver(list => { for (const entry of list.getEntries()) w.long.push(entry.duration); }).observe({ type: 'longtask' }); });
+  await page.keyboard.type('abcdefghij');
+  // Before: ~160 ms of blocking on each key (the search index re-read the whole page). Now at most the one re-index after.
+  const long = await page.evaluate(() => (window as unknown as { long: number[] }).long.filter(duration => duration > 100).length);
+  expect(long).toBeLessThanOrEqual(2);
+  await expect(page.locator('.prose > p').first()).toContainText('abcdefghij');
+});
