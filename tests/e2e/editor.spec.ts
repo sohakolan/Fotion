@@ -1362,3 +1362,19 @@ test('a click outside a menu only closes it; Escape closes it and gives focus ba
   await expect(page.locator('.kit-menu')).toHaveCount(0);
   await expect(options).toBeFocused();
 });
+
+test('Escape on the block menu gives the caret back to the text', async ({ page }) => {
+  const created = await createDocument(page, 'Bonjour');
+  await page.locator('.prose p').first().click(); await page.waitForTimeout(100);
+  await page.keyboard.press('End'); await page.waitForTimeout(50);
+  await page.keyboard.press('ControlOrMeta+/');
+  await expect(page.locator('.block-menu')).toBeVisible();
+  await page.locator('.block-menu').getByRole('menuitem', { name: 'Transformer en' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.block-menu')).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: 'Contenu de la page' })).toBeFocused();
+  await page.keyboard.type(' !');
+  await expect(page.locator('.prose p').first()).toHaveText('Bonjour !');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  expect(created.id).toBeTruthy();
+});
