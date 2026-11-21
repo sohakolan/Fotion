@@ -54,7 +54,7 @@ Références : [S01](NOTION_REFERENCE.md#s01), [S05](NOTION_REFERENCE.md#s05).
 - [ ] **FN-035** [PARTIEL] Transformer un collage Markdown en blocs, sans interpréter les exemples de code comme des commandes.
 - [ ] **FN-036** Gérer correctement IME, composition, accents, emoji, caractères combinés et RTL.
 - [ ] **FN-037** Conserver la position du curseur après une sauvegarde, un déplacement ou une conversion.
-- [ ] **FN-038** Continuer une liste, sortir d’une liste vide, indenter et désindenter avec Tab/Maj+Tab.
+- [x] **FN-038** Continuer une liste, sortir d’une liste vide, indenter et désindenter avec Tab/Maj+Tab ([scénario navigateur](../tests/e2e/editor.spec.ts), Markdown enregistré vérifié).
 - [ ] **FN-039** [PARTIEL] Annuler et rétablir les éditions de l’éditeur.
 - [ ] **FN-040** Conserver un historique cohérent pour les changements de titre et de propriétés de page.
 - [ ] **FN-041** Regrouper la saisie et les actions en unités d’annulation compréhensibles.

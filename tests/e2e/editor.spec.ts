@@ -973,3 +973,19 @@ test('pasted FotionMark directives become their blocks', async ({ page }) => {
   await expect(page.locator('.prose .fm-column')).toHaveText(['Gauche', 'Droite']);
   await expect(page.locator('.prose .fm-column').first()).toHaveAttribute('style', /flex: 0 0 30%/);
 });
+
+test('lists continue with Enter, end on an empty item, indent with Tab and outdent with Shift+Tab', async ({ page }) => {
+  const created = await createDocument(page, '- un');
+  await page.locator('.prose li').first().click();
+  await page.waitForTimeout(100);
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter'); await page.keyboard.type('deux');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter'); await page.keyboard.type('trois');
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
+  await page.keyboard.type('après');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const content = (await (await page.request.get('/api/pages')).json() as { id: string; content: string }[]).find(p => p.id === created.id)!.content;
+  expect(content.trim()).toBe('- un\n  - deux\n- trois\n\naprès');
+});
