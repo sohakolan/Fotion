@@ -912,3 +912,29 @@ test('a rich paste keeps the styles, ⌘/Ctrl+Maj+V pastes plain text', async ({
   await expect(page.locator('.prose > p').nth(4)).toHaveText('Ligne deux');
   await expect(page.locator('.prose em')).toHaveCount(2);
 });
+
+test('pastes from Google Docs, Word and web pages keep their structure without their noise', async ({ page }) => {
+  const created = await createDocument(page, 'Début');
+  const pasteHtml = async (html: string) => {
+    await page.locator('.prose > *').last().click();
+    await page.waitForTimeout(100);
+    await page.keyboard.press('End'); await page.keyboard.press('Enter');
+    await page.evaluate(markup => {
+      const data = new DataTransfer(); data.setData('text/html', markup); data.setData('text/plain', 'x');
+      document.querySelector('.prose')!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    }, html);
+  };
+  // Google Docs: a <b> with font-weight:normal wraps everything; real bold is a styled span.
+  await pasteHtml('<meta charset="utf-8"><b style="font-weight:normal;" id="docs-internal-guid-1234"><p dir="ltr"><span style="font-weight:400">Texte normal </span><span style="font-weight:700">vraiment gras</span></p></b>');
+  // Word: mso classes, <o:p> and a styled heading.
+  await pasteHtml('<p class="MsoNormal"><span style="mso-bidi-font-weight:bold">Paragraphe Word<o:p></o:p></span></p><h2 class="MsoHeading2">Titre Word</h2>');
+  // A web page: scripts and styles are dropped, the list stays.
+  await pasteHtml('<style>p{color:red}</style><script>alert(1)</script><ul><li>Élément web</li></ul>');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const content = (await (await page.request.get('/api/pages')).json() as { id: string; content: string }[]).find(p => p.id === created.id)!.content;
+  expect(content).toContain('Texte normal **vraiment gras**');
+  expect(content).toContain('Paragraphe Word');
+  expect(content).toContain('## Titre Word');
+  expect(content).toContain('- Élément web');
+  expect(content).not.toMatch(/alert|color:red|<o:p>|mso/);
+});

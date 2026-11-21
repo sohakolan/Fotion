@@ -50,7 +50,7 @@ Références : [S01](NOTION_REFERENCE.md#s01), [S05](NOTION_REFERENCE.md#s05).
 - [ ] **FN-031** [PARTIEL] Couper, copier, coller et dupliquer une sélection multibloc.
 - [ ] **FN-032** [PARTIEL] Conserver un presse-papiers structuré entre pages et fenêtres de Fotion.
 - [ ] **FN-033** [PARTIEL] Coller du texte brut sans styles, et conserver les styles lors du collage riche.
-- [ ] **FN-034** Normaliser les collages issus de Word, Google Docs, Notion et pages web.
+- [ ] **FN-034** [PARTIEL] Normaliser les collages issus de Word, Google Docs, Notion et pages web.
 - [ ] **FN-035** Transformer un collage Markdown en blocs, sans interpréter les exemples de code comme des commandes.
 - [ ] **FN-036** Gérer correctement IME, composition, accents, emoji, caractères combinés et RTL.
 - [ ] **FN-037** Conserver la position du curseur après une sauvegarde, un déplacement ou une conversion.
@@ -780,3 +780,5 @@ Conversion de plusieurs blocs (21 novembre 2026) : avec plusieurs blocs sélecti
 Presse-papiers multibloc (21 novembre 2026) : une sélection de plusieurs blocs se copie (⌘/Ctrl+C), se coupe (⌘/Ctrl+X) et se colle (⌘/Ctrl+V) comme des blocs, titres compris ; le comportement existait (sélection de blocs de ProseMirror), il est désormais couvert par un scénario navigateur. La ligne vide sur laquelle on colle est remplacée ; un titre en fin de page est toujours suivi d’une ligne vide pour écrire. Entre deux pages de Fotion, les blocs collés gardent leur structure (encadré, tâche) et s’enregistrent dans le Markdown de la page de destination. Restent la vérification entre deux fenêtres et le collage vers d’autres applications (FN-031, FN-032 partiels). Preuve : [scénario navigateur](../tests/e2e/editor.spec.ts).
 
 Collage brut (21 novembre 2026) : ⌘/Ctrl+V garde le gras et l’italique d’un texte copié dans Fotion ; ⌘/Ctrl+Maj+V colle le texte du presse-papiers sans aucune mise en forme ni lecture Markdown (`*une*` reste tel quel), une ligne par paragraphe ; si le navigateur refuse l’accès au presse-papiers, un message propose ⌘/Ctrl+V. Reste le collage enrichi venant d’autres applications (FN-033, FN-034 partiels). Preuve : [scénario navigateur](../tests/e2e/editor.spec.ts).
+
+Collages externes (21 novembre 2026) : vérifiés par un scénario navigateur avec du HTML type — Google Docs (le `<b style="font-weight:normal">` englobant n’ajoute pas de gras, le vrai gras reste), Word (classes `Mso…`, `<o:p>` écartés, titre conservé), page web (`<script>`, `<style>` écartés, liste conservée). Le comportement vient de Tiptap et ProseMirror, sans code propre à Fotion. Restent les tableaux et couleurs collés depuis ces sources, et Notion lui-même (FN-034 partiel). Preuve : [scénario navigateur](../tests/e2e/editor.spec.ts).
