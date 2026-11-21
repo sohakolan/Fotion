@@ -20,7 +20,7 @@ Références : [S01](NOTION_REFERENCE.md#s01), [S02](NOTION_REFERENCE.md#s02), [
 - [ ] **FN-006** [PARTIEL] Réordonner les pages et déplacer une page vers un autre parent.
 - [x] **FN-007** Refuser une relation parent-enfant cyclique, y compris à travers plusieurs niveaux.
 - [ ] **FN-008** [PARTIEL] Déplacer une page à la racine depuis une sous-page.
-- [ ] **FN-009** [PARTIEL] Dupliquer une page ; compléter la duplication récursive de ses descendants et médias.
+- [ ] **FN-009** [PARTIEL] Dupliquer une page ; compléter la duplication récursive de ses descendants et médias : la copie emporte ses sous-pages à tous les niveaux (lignes de base comprises), chacune sous la copie de son parent ; les pages de la corbeille ne sont pas copiées ; les médias restent partagés (mêmes fichiers `attachments/`) ([scénario navigateur](../tests/e2e/editor.spec.ts)). Restent les liens internes vers les sous-pages, qui pointent encore vers les originaux (FN-179).
 - [ ] **FN-010** [PARTIEL] Mettre une page en favori et la retirer des favoris.
 - [ ] **FN-011** Réordonner les favoris indépendamment de l’arborescence.
 - [x] **FN-012** Ouvrir une page à partir d’une URL stable, y compris après rechargement direct.

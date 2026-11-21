@@ -1424,3 +1424,23 @@ test('a page goes to the trash with its sub-pages and comes back with them', asy
   await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue('Dossier jeté');
   await expect.poll(trashedOf).toEqual({ parent: false, child: false });
 });
+
+test('duplicating a page copies its sub-pages, keeping their structure', async ({ page }) => {
+  const parent = await createDocument(page, 'Racine', 'Classeur à copier');
+  const post = async (data: Record<string, unknown>) => (await (await page.request.post('/api/pages', { data: { icon: '', favorite: false, cover: '', content: '', trashed: false, ...data } })).json()) as { id: string };
+  const child = await post({ title: 'Chapitre', parent: parent.id, content: 'Texte du chapitre' });
+  await post({ title: 'Section', parent: child.id });
+  await post({ title: 'Brouillon jeté', parent: parent.id, trashed: true });
+  await page.reload();
+  await page.getByRole('button', { name: 'Options de la page' }).click();
+  await page.getByRole('menuitem', { name: 'Dupliquer' }).click();
+  await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue('Classeur à copier (copie)');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const pages = await (await page.request.get('/api/pages')).json() as { id: string; title: string; parent: string | null; content: string; trashed: boolean }[];
+  const copy = pages.find(p => p.title === 'Classeur à copier (copie)')!;
+  const chapters = pages.filter(p => p.parent === copy.id);
+  expect(chapters.map(p => p.title)).toEqual(['Chapitre']);
+  expect(chapters[0].content.trim()).toBe('Texte du chapitre');
+  expect(pages.filter(p => p.parent === chapters[0].id).map(p => p.title)).toEqual(['Section']);
+  expect(pages.filter(p => p.parent === parent.id).map(p => p.title).sort()).toEqual(['Brouillon jeté', 'Chapitre']);
+});

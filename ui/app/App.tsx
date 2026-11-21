@@ -204,7 +204,18 @@ export default function App() {
     try {
       const source = duplicate ? pages().find(p => p.id === sourceId) : undefined;
       const page = await api<Page>('/api/pages', 'POST', source ? { ...source, title: `${source.title} (copie)`, favorite: false } : { ...blank, parent, order: Math.max(0, ...visible().filter(p => p.parent === parent).map(p => p.order ?? 0)) + 1024 });
-      setPages(list => [...list, page]);
+      const created = [page];
+      // A duplicate takes its sub-pages along, at every depth (database rows included), each under its parent's copy.
+      if (source) {
+        const copies = new Map([[source.id, page.id]]);
+        for (const id of descendantIds(pages(), source.id)) {
+          const child = pages().find(p => p.id === id);
+          if (!child || child.trashed || !copies.has(child.parent ?? '')) continue;
+          const copy = await api<Page>('/api/pages', 'POST', { ...child, parent: copies.get(child.parent!)!, favorite: false });
+          copies.set(child.id, copy.id); created.push(copy);
+        }
+      }
+      setPages(list => [...list, ...created]);
       if (parent) setExpanded(s => new Set([...s, parent]));
       await navigate(page.id);
       requestAnimationFrame(() => { titleInput?.focus(); titleInput?.select(); });
