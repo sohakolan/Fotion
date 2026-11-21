@@ -12,7 +12,8 @@
     "test:ui": "npm run build && node scripts/check-ui.mjs",
     "test:browser": "npm run build && playwright test",
     "check:architecture": "node scripts/check-architecture.mjs",
-    "bench": "node --expose-gc --import tsx scripts/bench.ts"
+    "bench": "node --expose-gc --import tsx scripts/bench.ts",
+    "fotionmark:check": "tsx scripts/fotionmark-check.ts"
   },
   "dependencies": {
     "@tiptap/core": "latest",

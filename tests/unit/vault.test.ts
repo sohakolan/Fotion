@@ -303,3 +303,22 @@ test('a page written by a Windows editor (BOM, CRLF, tabs) keeps its front matte
   assert.match(written, /title: Windows/);
   assert.match(written, /Ligne\tavec tab {2}\n- un/);
 });
+
+test('fotionmark:check lists each page problem with its file, line and a French message', async t => {
+  const { checkVault } = await import('../../server/storage/fotionmark-check');
+  const vault = fixture(t);
+  writeFileSync(join(vault.root, 'a-valide.md'), '---\ntitle: Valide\n---\n\n::video{src="https://www.youtube.com/watch?v=x"}\n\n:::columns\n:::column\nA\n:::\n:::column\nB\n:::\n:::\n');
+  writeFileSync(join(vault.root, 'b-attribut.md'), '---\ntitle: Attribut\n---\n\nTexte\n\n::embed{height=9999 url=https://example.com}\n');
+  writeFileSync(join(vault.root, 'c-place.md'), '---\ntitle: Place\n---\n\n:::column\nSeule\n:::\n');
+  writeFileSync(join(vault.root, 'd-ouvert.md'), '---\ntitle: Ouvert\n---\n\nAvant\n\n:::indent\nJamais fermé\n');
+  writeFileSync(join(vault.root, 'e-yaml.md'), '---\n- pas un objet\n---\n\nTexte\n');
+  const findings = checkVault(vault.root);
+  assert.deepEqual(findings.map(f => [f.file, f.line, f.severity]), [
+    ['b-attribut.md', 7, 'error'],
+    ['c-place.md', 5, 'error'],
+    ['d-ouvert.md', 7, 'error'],
+    ['e-yaml.md', 1, 'error'],
+  ]);
+  assert.match(findings[2].message, /« indent » non fermé/);
+  assert.match(findings[3].message, /YAML/);
+});

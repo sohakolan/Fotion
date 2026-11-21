@@ -159,7 +159,7 @@ Le plus gros chantier de parité. **Aucune interface avant que FM-053 à FM-058 
 
 ## 12. Outillage et spécification — P1
 
-- [ ] **FM-098** Commande `npm run fotionmark:check` : valide un coffre entier et liste les diagnostics par fichier.
+- [x] **FM-098** Commande `npm run fotionmark:check [dossier]` (défaut : `FOTION_VAULT`, sinon `vault/`) : valide chaque page d’un coffre — en-tête YAML lisible, blocs connus aux attributs et enfants valides, conteneurs fermés — et liste `fichier:ligne  erreur|avertissement  message` en français ; code de sortie 1 s’il y a une erreur ; lecture seule (`checkVault`, [test du coffre](../tests/unit/vault.test.ts)). La ligne est celle où s’ouvre le bloc ; les positions exactes restent FM-024.
 - [ ] **FM-099** Spécification publiée par version, avec grammaire et exemples exécutés comme tests.
 - [ ] **FM-100** Budget de performance : 5 000 blocs analysés et réécrits sous un seuil mesuré, suivi dans [PERFORMANCE.md](PERFORMANCE.md).
 
