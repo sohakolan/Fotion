@@ -778,3 +778,16 @@ test('dragging the gap between two columns resizes them and writes their widths'
   await page.reload();
   await expect(columns.first()).toHaveAttribute('style', `flex: 0 0 ${a}%;`);
 });
+
+test('a block menu inside a column removes the column; the last one gives its blocks the whole width', async ({ page }) => {
+  const created = await createDocument(page, '::::columns\n:::column\nGauche\n:::\n:::column\nDroite\n:::\n::::');
+  await page.locator('.prose .fm-column p', { hasText: 'Gauche' }).hover();
+  await page.getByRole('button', { name: 'Déplacer ou modifier le bloc', exact: true }).click();
+  await expect(page.locator('.block-menu').getByRole('menuitem', { name: /^Supprimer la colonne/ })).toHaveCount(2);
+  await page.locator('.block-menu').getByRole('menuitem', { name: 'Supprimer la colonne 1' }).click();
+  await expect(page.locator('.prose .fm-columns')).toHaveCount(0);
+  await expect(page.locator('.prose > p', { hasText: 'Droite' })).toBeVisible();
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const content = (await (await page.request.get('/api/pages')).json() as { id: string; content: string }[]).find(p => p.id === created.id)!.content;
+  expect(content.trim()).toBe('Droite');
+});

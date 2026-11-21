@@ -14,7 +14,7 @@ import BlockControls from './BlockControls';
 import SelectionRectangle from './SelectionRectangle';
 import MediaDialog, { upload, mediaKindOf, type MediaKind, type MediaResult } from './MediaDialog';
 import { Menu, MenuItem, MenuDivider, MenuSearch, EmojiPicker, Switch, modKey } from '../../../kit';
-import { blockAt, moveBlockTransaction, isListItem, caretPosition, BlockSelection, blockRange, type Block } from '../../../../engine';
+import { blockAt, moveBlockTransaction, isListItem, caretPosition, BlockSelection, blockRange, removeColumn, type Block } from '../../../../engine';
 import { Bold, Italic, Underline, Strikethrough, Code, Link, ChevronDown, ChevronRight, Trash2, Copy, Type, Search, Check, Plus, ImagePlus, X, Repeat2, PaintRoller, AtSign, Smile, CalendarDays, AlarmClock, CornerUpRight, ArrowUpRight, Video, Music, FileType, Paperclip, Bookmark, Globe, ChevronsRight, MousePointerClick, Sigma, Radical, Heading1, Heading2, Heading3, List, ListOrdered, SquareCheckBig, ListCollapse, FileText, MessageSquareText, Quote, Table, Minus, Image as ImageIcon, CodeXml, TableOfContents, Columns2, Columns3, Columns4 , Database as DatabaseIcon, SquareKanban, LayoutGrid, Calendar, ChartColumn } from 'lucide-solid';
 
 
@@ -601,6 +601,11 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
         <div class="transform-options"><For each={filteredBlocks().filter(b => !['Séparateur', 'Tableau', 'Table des matières', 'Page', 'Image'].includes(b.label) && !b.id.startsWith('columns'))}>{item => <MenuItem icon={item.icon()} disabled={!canTransform(item.label)} title={!canTransform(item.label) ? 'Conversion indisponible pour préserver la structure du bloc.' : undefined} onClick={() => transformBlock(item.label, item.action)}>{item.label}</MenuItem>}</For></div>
       </>}>
         <MenuItem icon={<Trash2 size={16}/>} onClick={() => { const node = editor.state.doc.nodeAt(position().pos); if (node) editor.chain().focus().deleteRange({ from: position().pos, to: position().pos + node.nodeSize }).run(); closeBlockMenu(); }}>Supprimer</MenuItem>
+        {/* The handle holds the whole row of columns: one item per column, named by its first words. */}
+        <Show when={editor.state.doc.nodeAt(position().pos)?.type.name === 'columns' ? editor.state.doc.nodeAt(position().pos) : undefined}>{row => {
+          const starts: number[] = []; row().forEach((_, offset) => starts.push(position().pos + 1 + offset));
+          return <For each={starts}>{(start, index) => <MenuItem icon={<Columns2 size={16}/>} title={editor.state.doc.nodeAt(start)?.textContent.slice(0, 60)} onClick={() => { const tr = removeColumn(editor.state, start + 1); if (tr) editor.view.dispatch(tr); closeBlockMenu(); editor.commands.focus(); }}>{`Supprimer la colonne ${index() + 1}`}</MenuItem>}</For>;
+        }}</Show>
         <MenuItem icon={<Copy size={16}/>} shortcut={`${modKey}+D`} onClick={() => { duplicateBlock(position().pos); closeBlockMenu(); }}>Dupliquer</MenuItem>
         <MenuItem icon={<Repeat2 size={16}/>} submenu onClick={() => setTransform(true)}>Transformer en</MenuItem>
         <Show when={editor.state.doc.nodeAt(position().pos)?.type.name === 'callout'}><MenuDivider/><MenuItem icon={<PaintRoller size={16}/>} submenu onClick={() => {

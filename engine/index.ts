@@ -21,6 +21,7 @@ export { parseDatePhrase, dateSuggestions, formatDate, isDateValue, isoDay } fro
 export { indentBlock, outdentBlock, handlesTab } from './operations/indentation';
 export { detectLanguage } from './operations/language-detect';
 export { codeTab } from './operations/code-tab';
+export { columnAt, removeColumn } from './operations/columns';
 export { DirectiveBlock } from './document/directive-block';
 export * as FotionMark from './fotionmark';
 export { CodeBlock } from './document/code-block';

@@ -1,0 +1,33 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { getSchema } from '@tiptap/core';
+import { EditorState } from '@tiptap/pm/state';
+import { documentExtensions } from '../../engine';
+import { removeColumn, columnAt } from '../../engine/operations/columns';
+const schema = getSchema(documentExtensions());
+const p = (text: string) => schema.nodes.paragraph.create(null, schema.text(text));
+const column = (...texts: string[]) => schema.nodes.column.create(null, texts.map(p));
+const state = (...columns: ReturnType<typeof column>[]) => EditorState.create({ schema, doc: schema.nodes.doc.create(null, [p('Avant'), schema.nodes.columns.create(null, columns), p('Après')]) });
+const texts = (s: EditorState) => { const out: string[] = []; s.doc.forEach(node => out.push(node.type.name === 'columns' ? `[${node.childCount} colonnes]` : node.textContent)); return out; };
+const inside = (s: EditorState, text: string) => { let found = -1; s.doc.descendants((node, pos) => { if (found < 0 && node.isText && node.text === text) found = pos; }); return found; };
+
+test('removing one of three columns keeps a row of two', () => {
+  const s = state(column('A'), column('B'), column('C'));
+  const next = s.apply(removeColumn(s, inside(s, 'B'))!);
+  assert.deepEqual(texts(next), ['Avant', '[2 colonnes]', 'Après']);
+  assert.equal(next.doc.child(1).textContent, 'AC');
+});
+
+test('removing one of two columns gives the other one’s blocks the whole width', () => {
+  for (const [target, kept] of [['A1', ['B1', 'B2']], ['B2', ['A1']]] as const) {
+    const s = state(column('A1'), column('B1', 'B2'));
+    const next = s.apply(removeColumn(s, inside(s, target))!);
+    assert.deepEqual(texts(next), ['Avant', ...kept, 'Après'], target);
+  }
+});
+
+test('outside columns there is nothing to remove', () => {
+  const s = state(column('A'), column('B'));
+  assert.equal(removeColumn(s, inside(s, 'Avant')), null);
+  assert.equal(columnAt(s, inside(s, 'Après')), undefined);
+});
