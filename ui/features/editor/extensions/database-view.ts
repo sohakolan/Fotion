@@ -419,7 +419,12 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
             if (property.type === 'select' || property.type === 'multi-select' || property.type === 'status') FotionMark.optionNames(value).forEach(n => values.append(pill(property, n)));
             else values.append(el('span', 'database-item-value', property.type === 'checkbox' ? `☑ ${property.name}` : typeof value === 'number' ? FotionMark.formatNumber(value, property.format) : String(value)));
           }
-          if (kind === 'gallery') item.append(el('div', 'database-gallery-preview'));
+          if (kind === 'gallery') {
+            // The page cover fills the preview, as Notion's « Couverture de la page ».
+            const preview = el('div', `database-gallery-preview${row.cover ? ` cover-${row.cover}` : ''}`);
+            if (row.cover === 'landscape') { const img = el('img'); img.src = '/landscape.svg'; img.alt = ''; preview.append(img); }
+            item.append(preview);
+          }
           item.append(title, values); wrap.append(item);
         }
         const button = el('button', 'database-new-row', '+ Nouvelle page'); button.type = 'button';
