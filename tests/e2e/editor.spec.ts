@@ -1159,7 +1159,8 @@ test('Home greets, shows the pages opened lately and opens them', async ({ page 
 test('Home lists the coming week of database dates, soonest first', async ({ page }) => {
   const day = (offset: number) => { const d = new Date(); d.setDate(d.getDate() + offset); return d.toLocaleDateString('sv-SE'); };
   const post = async (data: Record<string, unknown>) => (await (await page.request.post('/api/pages', { data: { icon: '', parent: null, favorite: false, cover: '', content: '', trashed: false, ...data } })).json()) as { id: string };
-  const database = await post({ title: 'Échéances accueil', database: { properties: [{ id: 'due', name: 'Échéance', type: 'date' }] } });
+  const database = await post({ title: 'Échéances accueil', database: { properties: [{ id: 'due', name: 'Échéance', type: 'date' }, { id: 'status', name: 'Statut', type: 'status' }] } });
+  await post({ title: 'Trop fini', parent: database.id, values: { due: day(2), status: 'Terminé' } });
   await post({ title: 'Rendu demain', parent: database.id, values: { due: day(1) } });
   await post({ title: 'Réunion du jour', parent: database.id, values: { due: `${day(0)}T09:30` } });
   await post({ title: 'Trop tard', parent: database.id, values: { due: day(-2) } });

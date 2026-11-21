@@ -17,8 +17,10 @@ export default function Home(props: { pages: Page[]; recent: string[]; onOpen: (
   const upcoming = () => {
     const today = day(0), end = day(7), found: { page: Page; date: string; property: string }[] = [];
     for (const database of props.pages.filter(page => !page.trashed && FotionMark.readDatabase(page.database))) {
-      const dates = FotionMark.readDatabase(database.database)!.properties.filter(property => property.type === 'date');
-      for (const row of props.pages.filter(page => page.parent === database.id && !page.trashed && !page.template)) for (const property of dates) {
+      const properties = FotionMark.readDatabase(database.database)!.properties, dates = properties.filter(property => property.type === 'date');
+      // A page whose status is in the « Terminé » group is done: it is not coming any more.
+      const done = (row: Page) => properties.some(property => property.type === 'status' && property.options.find(option => option.name === FotionMark.readCell(property, row.values?.[property.id]))?.group === 'done');
+      for (const row of props.pages.filter(page => page.parent === database.id && !page.trashed && !page.template && !done(page))) for (const property of dates) {
         const value = FotionMark.readCell(property, row.values?.[property.id]);
         if (typeof value === 'string' && value.slice(0, 10) >= today && value.slice(0, 10) <= end) found.push({ page: row, date: value, property: property.name });
       }
