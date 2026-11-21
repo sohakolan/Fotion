@@ -21,6 +21,7 @@ async function slash(page: Page, command: string, label: string) {
   await expect(page.locator('.slash-menu .chosen')).toContainText(label);
   await page.keyboard.press('Enter');
 }
+const post = async (page: Page, data: Record<string, unknown>) => (await (await page.request.post('/api/pages', { data: { icon: '', parent: null, favorite: false, cover: '', content: '', trashed: false, ...data } })).json()) as Stored;
 const stored = async (page: Page) => (await (await page.request.get('/api/pages')).json()) as Stored[];
 
 test('an inline table database stores rows as pages and survives a reload', async ({ page }) => {
@@ -333,6 +334,14 @@ test('a calendar places pages on their date, creates one on a day and moves it b
   await expect(view.locator(`.database-calendar-day[data-day="${eleventh}"]`)).toHaveCount(0);
   await view.getByRole('button', { name: 'Aujourd’hui' }).click();
   await expect(view.locator(`.database-calendar-day[data-day="${eleventh}"] .database-calendar-card`)).toHaveCount(1);
+
+  // A page without a date is listed under « Sans date » and opens from there.
+  await expect(view.getByRole('button', { name: /^Sans date/ })).toHaveCount(0);
+  await post(page, { title: 'Plus tard', parent: database.id });
+  await page.reload();
+  await view.getByRole('button', { name: 'Sans date 1' }).click();
+  await page.locator('.undated-menu').getByRole('button', { name: /Plus tard/ }).click();
+  await expect(page.getByRole('complementary', { name: 'Aperçu de la page' })).toBeVisible();
 });
 
 test('a table footer calculates a column on the shown rows; the row menu duplicates and deletes rows', async ({ page }) => {

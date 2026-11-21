@@ -445,7 +445,21 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           const b = el('button', 'database-calendar-nav', text); b.type = 'button'; b.setAttribute('aria-label', label);
           b.addEventListener('click', () => { month = delta ? stepMonth(month, delta) : localToday().slice(0, 7); render(); }); return b;
         };
-        head.append(el('span', 'database-calendar-month', monthNames(month)), navigation('Mois précédent', '‹', -1), navigation('Aujourd’hui', 'Aujourd’hui', 0), navigation('Mois suivant', '›', 1));
+        head.append(el('span', 'database-calendar-month', monthNames(month)));
+        // Notion's « Pas de date »: pages the calendar cannot place, listed on demand; each one opens.
+        const undated = rows.filter(row => !dayOf(row));
+        if (undated.length) {
+          const button = el('button', 'database-calendar-nav', `Sans date ${undated.length}`); button.type = 'button';
+          button.addEventListener('click', () => openPopover(button, 'undated-menu', box => {
+            box.append(el('div', 'popover-heading', 'Pages sans date'));
+            for (const row of undated) {
+              const item = el('button', 'kit-menu-item', `${row.icon || '📄'} ${row.title || 'Sans titre'}`); item.type = 'button';
+              item.addEventListener('click', () => { closePopover(); host.open(row.id); }); box.append(item);
+            }
+          }));
+          head.append(button);
+        }
+        head.append(navigation('Mois précédent', '‹', -1), navigation('Aujourd’hui', 'Aujourd’hui', 0), navigation('Mois suivant', '›', 1));
         const grid = el('div', 'database-calendar-grid');
         grid.append(...['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'].map(day => el('div', 'database-calendar-weekday', day)));
         const days = monthDays(month), today = localToday();
