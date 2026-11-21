@@ -829,8 +829,7 @@ test('a selection of several blocks is copied, cut and pasted as blocks', async 
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await createDocument(page, 'Un\n\n## Deux\n\nTrois\n\nQuatre');
   const editor = page.locator('.prose');
-  // Blocks with text, in order: the empty line a paste lands on may or may not stay, depending on the editor.
-  const blocks = () => expect.poll(async () => (await editor.locator('> *').allTextContents()).filter(Boolean));
+  const blocks = () => expect.poll(async () => await editor.locator('> *').allTextContents());
   await page.locator('.prose > p', { hasText: 'Un' }).click();
   await expect.poll(() => page.evaluate(() => window.getSelection()?.anchorNode?.textContent)).toBe('Un');
   await page.keyboard.press('Escape'); await page.keyboard.press('Shift+ArrowDown');
@@ -842,7 +841,8 @@ test('a selection of several blocks is copied, cut and pasted as blocks', async 
   await page.waitForTimeout(100);
   await page.keyboard.press('End'); await page.keyboard.press('Enter');
   await page.keyboard.press('ControlOrMeta+v');
-  await blocks().toEqual(['Un', 'Deux', 'Trois', 'Quatre', 'Un', 'Deux']);
+  // A heading ending the page is always followed by an empty line to type in (trailing paragraph).
+  await blocks().toEqual(['Un', 'Deux', 'Trois', 'Quatre', 'Un', 'Deux', '']);
   await expect(editor.locator('> h2')).toHaveCount(2);
 
   // Cut: the blocks leave, then come back where they are pasted.
@@ -850,10 +850,10 @@ test('a selection of several blocks is copied, cut and pasted as blocks', async 
   await expect.poll(() => page.evaluate(() => window.getSelection()?.anchorNode?.textContent)).toBe('Trois');
   await page.keyboard.press('Escape');
   await page.keyboard.press('ControlOrMeta+x');
-  await blocks().toEqual(['Un', 'Deux', 'Quatre', 'Un', 'Deux']);
+  await blocks().toEqual(['Un', 'Deux', 'Quatre', 'Un', 'Deux', '']);
+  // Pasted on the empty line that ends the page.
   await page.locator('.prose > *').last().click();
   await page.waitForTimeout(100);
-  await page.keyboard.press('End'); await page.keyboard.press('Enter');
   await page.keyboard.press('ControlOrMeta+v');
   await blocks().toEqual(['Un', 'Deux', 'Quatre', 'Un', 'Deux', 'Trois']);
 });
