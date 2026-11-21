@@ -2267,3 +2267,13 @@ h3) {
 .database-value-link:hover .database-link-action, .database-link-action:focus-visible { opacity: 1; }
 .page-property .database-value-link > .database-input { height: 34px; }
 .database-value-computed { display: flex; align-items: center; min-height: 32px; padding: 0 8px; color: var(--muted); white-space: nowrap; }
+
+/* Date picker: time field beside the date, « Inclure l'heure » switch. */
+.date-picker-fields { display: flex; gap: 4px; }
+.date-picker-fields .database-menu-input { flex: 1; min-width: 0; }
+.date-picker-time { flex: 0 0 96px !important; }
+.date-picker-toggle { justify-content: space-between; }
+.date-picker-switch { width: 26px; height: 14px; border-radius: 7px; background: var(--line); position: relative; flex: none; margin-left: auto; }
+.date-picker-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.date-picker-switch.on { background: var(--blue); }
+.date-picker-switch.on::after { transform: translateX(12px); }

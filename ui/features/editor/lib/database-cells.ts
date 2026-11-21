@@ -136,16 +136,30 @@ export function monthDays(month: string) {
 /** Notion's date menu: typed date, month grid (Monday first, today and the chosen day marked), « Effacer ». */
 export function datePicker(anchor: HTMLElement, target: Target) {
   openPopover(anchor, 'date-picker', box => {
-    const current = () => { const { row, property } = fresh(target); const value = property && FotionMark.readCell(property, row?.values?.[property.id]); return typeof value === 'string' ? value.slice(0, 10) : ''; };
-    const set = (day: string) => { const { database, row, property } = fresh(target); if (database && row && property) store(target.host, database, row, property, FotionMark.writeCell(property, day)); };
+    const stored = () => { const { row, property } = fresh(target); const value = property && FotionMark.readCell(property, row?.values?.[property.id]); return typeof value === 'string' ? value : ''; };
+    const current = () => stored().slice(0, 10);
+    // « Inclure l'heure »: the value becomes `2026-11-20T14:30` (local time); picking a day keeps the time.
+    let withTime = stored().length > 10, time = stored().slice(11, 16) || '09:00';
+    const set = (day: string) => { const { database, row, property } = fresh(target); if (database && row && property) store(target.host, database, row, property, FotionMark.writeCell(property, day && withTime ? `${day}T${time}` : day)); };
     let month = (current() || localToday()).slice(0, 7);
     const field = el('input', 'database-menu-input'); field.setAttribute('aria-label', 'Date'); field.placeholder = 'AAAA-MM-JJ'; field.value = current();
+    const clock = el('input', 'database-menu-input date-picker-time'); clock.type = 'time'; clock.setAttribute('aria-label', 'Heure'); clock.value = time; clock.hidden = !withTime;
+    clock.addEventListener('change', () => { if (!clock.value) return; time = clock.value; set(current() || localToday()); });
+    const fields = el('div', 'date-picker-fields'); fields.append(field, clock);
+    const toggle = el('button', 'kit-menu-item date-picker-toggle'); toggle.type = 'button'; toggle.setAttribute('role', 'switch');
+    const drawToggle = () => { toggle.setAttribute('aria-checked', String(withTime)); toggle.replaceChildren('Inclure l’heure', el('span', `date-picker-switch${withTime ? ' on' : ''}`)); };
+    toggle.addEventListener('click', () => { withTime = !withTime; clock.hidden = !withTime; drawToggle(); if (current()) set(current()); });
+    drawToggle();
     field.addEventListener('keydown', event => {
       if (event.key !== 'Enter') return;
       event.preventDefault();
       const { property } = fresh(target); const day = field.value.trim();
       if (!day) { set(''); closePopover(); return; }
-      if (property && FotionMark.writeCell(property, day) !== undefined) { set(day); closePopover(); } else field.setAttribute('aria-invalid', 'true');
+      if (property && FotionMark.writeCell(property, day) !== undefined) {
+        // A typed time (`2026-11-20T14:30`) is kept as typed.
+        if (day.length > 10) { withTime = true; time = day.slice(11, 16); }
+        set(day.slice(0, 10)); closePopover();
+      } else field.setAttribute('aria-invalid', 'true');
     });
     const head = el('div', 'date-picker-head'), grid = el('div', 'date-picker-grid');
     const step = (delta: number) => { month = stepMonth(month, delta); draw(); };
@@ -165,7 +179,7 @@ export function datePicker(anchor: HTMLElement, target: Target) {
     }
     const clear = el('button', 'kit-menu-item', 'Effacer'); clear.type = 'button';
     clear.addEventListener('click', () => { set(''); closePopover(); });
-    box.append(field, head, grid, el('div', 'popover-divider'), clear); draw();
+    box.append(fields, head, grid, el('div', 'popover-divider'), toggle, clear); draw();
   });
 }
 
@@ -195,7 +209,7 @@ export function valueEditor(host: DatabaseHost, database: Page, row: Page, prope
     return tags;
   }
   if (property.type === 'date') {
-    const button = el('button', 'database-value database-date', typeof value === 'string' ? formatDay(value) : ''); button.type = 'button'; button.setAttribute('aria-label', label);
+    const button = el('button', 'database-value database-date', typeof value === 'string' ? `${formatDay(value)}${value.length > 10 ? ` ${value.slice(11, 16)}` : ''}` : ''); button.type = 'button'; button.setAttribute('aria-label', label);
     if (value === null && options.placeholder) button.append(el('span', 'database-empty', options.placeholder));
     button.addEventListener('click', () => datePicker(button, { host, database: database.id, row: row.id, property: property.id }));
     return button;

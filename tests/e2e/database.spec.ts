@@ -55,6 +55,21 @@ test('an inline table database stores rows as pages and survives a reload', asyn
   await dates.getByRole('button', { name: '20 novembre 2026' }).click();
   await expect(dates).toHaveCount(0);
   await expect(view.getByLabel('Date de Lancement')).toHaveText('20 novembre 2026');
+  // « Inclure l'heure » adds a time to the value; picking another day keeps it; switching it off drops it.
+  await view.getByLabel('Date de Lancement').click();
+  await dates.getByRole('switch', { name: 'Inclure l’heure' }).click();
+  await expect(view.getByLabel('Date de Lancement')).toHaveText('20 novembre 2026 09:00');
+  await dates.getByLabel('Heure').fill('14:30');
+  await expect(view.getByLabel('Date de Lancement')).toHaveText('20 novembre 2026 14:30');
+  await dates.getByRole('button', { name: '21 novembre 2026' }).click();
+  await expect(view.getByLabel('Date de Lancement')).toHaveText('21 novembre 2026 14:30');
+  await view.getByLabel('Date de Lancement').click();
+  await dates.getByRole('switch', { name: 'Inclure l’heure' }).click();
+  await page.keyboard.press('Escape');
+  await expect(view.getByLabel('Date de Lancement')).toHaveText('21 novembre 2026');
+  await view.getByLabel('Date de Lancement').click();
+  await dates.getByRole('button', { name: '20 novembre 2026' }).click();
+  await expect(view.getByLabel('Date de Lancement')).toHaveText('20 novembre 2026');
 
   // Notion's option menu: type to create, Enter to add, × to remove.
   await view.getByLabel('Étiquettes de Lancement').click();
