@@ -115,7 +115,8 @@ export default function App() {
   const searchResults = createMemo(() => pageIndex.search(indexed(), query()));
   const [trashQuery, setTrashQuery] = createSignal('');
   const [confirmDelete, setConfirmDelete] = createSignal('');
-  const trashed = createMemo(() => { const q = normalizeSearch(trashQuery().trim()); return pages().filter(p => p.trashed && normalizeSearch(p.title || 'Sans titre').includes(q)).sort((a, b) => b.updated.localeCompare(a.updated)); });
+  // Only the top of each thrown-away subtree is listed: its sub-pages leave and come back with it (a search finds them all).
+  const trashed = createMemo(() => { const q = normalizeSearch(trashQuery().trim()); const thrown = (id: string | null) => !!id && !!pages().find(p => p.id === id)?.trashed; return pages().filter(p => p.trashed && (q !== '' || !thrown(p.parent)) && normalizeSearch(p.title || 'Sans titre').includes(q)).sort((a, b) => b.updated.localeCompare(a.updated)); });
   function openTrash() { setTrashQuery(''); setConfirmDelete(''); setModal('trash'); }
   async function removeForever(id: string) {
     if (!(await flush())) return;
@@ -295,7 +296,12 @@ export default function App() {
     input.value = '';
   }
   /** A page goes to the trash with its whole subtree, and comes back with it (Notion). */
-  const setTrashed = (id: string, trashed: boolean) => { for (const each of [id, ...descendantIds(pages(), id)]) if (pages().find(p => p.id === each)?.trashed !== trashed) update({ trashed }, each); };
+  const setTrashed = (id: string, trashed: boolean) => {
+    // A sub-page brought back alone while its parent stays in the trash goes to the top level, not under a thrown page.
+    const parent = pages().find(p => p.id === id)?.parent;
+    if (!trashed && parent && pages().find(p => p.id === parent)?.trashed) update({ parent: null }, id);
+    for (const each of [id, ...descendantIds(pages(), id)]) if (pages().find(p => p.id === each)?.trashed !== trashed) update({ trashed }, each);
+  };
   async function trash(id = activeId()) {
     if (!pages().some(p => p.id === id)) return;
     setTrashed(id, true);

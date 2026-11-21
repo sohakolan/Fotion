@@ -1411,6 +1411,14 @@ test('a page goes to the trash with its sub-pages and comes back with them', asy
   await page.getByRole('button', { name: 'Options de la page' }).click();
   await page.getByRole('menuitem', { name: 'Supprimer', exact: true }).click();
   await expect.poll(trashedOf).toEqual({ parent: true, child: true });
+  // The trash lists the top of the subtree only; a search still finds the sub-page.
+  await page.getByRole('button', { name: 'Corbeille', exact: true }).click();
+  const list = page.locator('.trash-list');
+  await expect(list.getByText('Dossier jeté')).toBeVisible();
+  await expect(list.getByText('Sous-page jetée')).toHaveCount(0);
+  await page.locator('.modal input').first().fill('Sous-page jetée');
+  await expect(list.getByText('Sous-page jetée')).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.goto(`/#${encodeURIComponent(parent.id)}`);
   await page.getByRole('status').getByRole('button', { name: 'Restaurer' }).click();
   await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue('Dossier jeté');
