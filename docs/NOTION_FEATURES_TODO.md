@@ -394,7 +394,7 @@ Format FotionMark : [interopérabilité](FOTIONMARK_TODO.md#11-interopérabilit�
 - [ ] **FN-292** [PARTIEL] Préserver les liens internes et les noms d’assets lors des exports : liens internes en chemins relatifs et noms des pièces jointes conservés dans l’export ZIP ; un réimport retrouve les mêmes noms de fichiers ; l’espace entier s’exporte de la même façon (FN-291).
 - [ ] **FN-293** [PARTIEL] Mettre une page à la corbeille et la restaurer.
 - [ ] **FN-294** Rechercher, filtrer et prévisualiser les éléments supprimés.
-- [ ] **FN-295** Restaurer à l’emplacement d’origine ou choisir un nouvel emplacement.
+- [x] **FN-295** Restaurer à l’emplacement d’origine ou choisir un nouvel emplacement : « Restaurer » remet la page sous son parent (à la racine s’il n’existe plus) ; « Restaurer ailleurs… » la restaure puis ouvre « Déplacer vers » pour choisir sa place ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [ ] **FN-296** Définir la rétention et demander confirmation avant effacement définitif.
 - [ ] **FN-297** [PARTIEL] Conserver les versions précédentes des fichiers.
 - [ ] **FN-298** [PARTIEL] Parcourir et comparer les versions dans l’interface.

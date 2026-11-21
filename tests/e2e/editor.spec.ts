@@ -1784,3 +1784,18 @@ test('a search result found in the text opens at its words, selected and in view
   await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe(`aiguille${tag}`);
   await expect(page.locator('.prose p', { hasText: `aiguille${tag}` })).toBeInViewport();
 });
+
+test('a page restores from the trash to a chosen place', async ({ page }) => {
+  const tag = Date.now().toString(36);
+  const post = async (data: Record<string, unknown>) => (await (await page.request.post('/api/pages', { data: { icon: '', parent: null, favorite: false, cover: '', content: '', trashed: false, ...data } })).json()) as { id: string };
+  const home = await post({ title: `Nouveau foyer ${tag}` });
+  const lost = await post({ title: `Égarée ${tag}`, trashed: true });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Corbeille', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Corbeille' }).getByRole('button', { name: `Restaurer ailleurs Égarée ${tag}` }).click();
+  await page.getByLabel('Rechercher une destination').fill(`Nouveau foyer ${tag}`);
+  await page.locator('.move-destinations button', { hasText: `Nouveau foyer ${tag}` }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Page déplacée' })).toBeVisible();
+  const pages: { id: string; parent: string | null; trashed: boolean }[] = await (await page.request.get('/api/pages')).json();
+  expect(pages.find(p => p.id === lost.id)).toMatchObject({ parent: home.id, trashed: false });
+});

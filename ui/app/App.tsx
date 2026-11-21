@@ -738,6 +738,8 @@ export default function App() {
           <span class="trash-icon">{page.icon || <FileText size={16}/>}</span>
           <span class="trash-text"><strong>{page.title || 'Sans titre'}</strong><Show when={parentPath(page)}><small>{parentPath(page)}</small></Show></span>
           <button class="icon-button" aria-label={`Restaurer ${page.title || 'Sans titre'}`} title="Restaurer" onClick={async () => { setTrashed(page.id, false); if (await flush()) toast('Page restaurée'); }}><Undo2 size={16}/></button>
+          {/* Restored, then placed where one chooses (FN-295): the « Déplacer vers » list opens on it. */}
+          <button class="icon-button" aria-label={`Restaurer ailleurs ${page.title || 'Sans titre'}`} title="Restaurer ailleurs…" onClick={async () => { setTrashed(page.id, false); if (!(await flush())) return; setMovingPage(page.id); setQuery(''); setModal('move'); }}><CornerUpRight size={16}/></button>
           <button class="icon-button" aria-label={`Supprimer définitivement ${page.title || 'Sans titre'}`} title="Supprimer définitivement" onClick={() => setConfirmDelete(page.id)}><Trash2 size={16}/></button>
         </div>}</For>
         <Show when={!trashed().length}><div class="empty-trash"><Trash2 size={28}/><p>{trashQuery() ? 'Aucune page correspondante dans la corbeille.' : 'La corbeille est vide.'}</p></div></Show></div>
