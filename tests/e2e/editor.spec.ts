@@ -1449,3 +1449,21 @@ test('duplicating a page copies its sub-pages, keeping their structure', async (
   expect(copy.content).toContain(`::link-to-page{page=${chapters[0].id}}`);
   expect(pages.find(p => p.id === parent.id)!.content).toContain(`::link-to-page{page=${child.id}}`);
 });
+
+test('several Markdown files import at once and their relative links lead to each other', async ({ page }) => {
+  await createDocument(page, 'Départ', 'Avant import multiple');
+  await page.locator('input[type=file][accept*=".csv"]').setInputFiles([
+    { name: 'Sommaire importé.md', mimeType: 'text/markdown', buffer: Buffer.from('Voir [le détail](Détail%20importé.md) et [aussi](./Détail importé.md).') },
+    { name: 'Détail importé.md', mimeType: 'text/markdown', buffer: Buffer.from('# Détail\n\nTexte du détail.') },
+    { name: 'Vide.csv', mimeType: 'text/csv', buffer: Buffer.from('Nom\n') },
+  ]);
+  await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue('Sommaire importé');
+  await expect(page.getByRole('alert')).toContainText('Vide.csv : ce fichier CSV ne contient aucune ligne.');
+  await page.locator('.prose a', { hasText: 'le détail' }).click();
+  await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue('Détail importé');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const pages = await (await page.request.get('/api/pages')).json() as { id: string; title: string; content: string }[];
+  const detail = pages.find(p => p.title === 'Détail importé')!, summary = pages.find(p => p.title === 'Sommaire importé')!;
+  expect(summary.content).toContain(`[le détail](./${encodeURIComponent(detail.id)})`);
+  expect(summary.content).toContain(`[aussi](./${encodeURIComponent(detail.id)})`);
+});
