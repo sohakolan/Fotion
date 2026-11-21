@@ -1005,7 +1005,7 @@ test('duplicating a database copies its schema and pages into a new database sho
   const host = await createDocument(page, 'Projets 2026');
   const database = await post(page, { title: 'Jalons', parent: host.id, database: { properties: [{ id: 'etat', name: 'État', type: 'select', options: [{ name: 'Prévu', color: 'blue' }] }] } });
   const a = await post(page, { title: 'Cadrage', parent: database.id, values: { etat: 'Prévu' }, content: 'Notes' });
-  const b = await post(page, { title: 'Livraison', parent: database.id });
+  const b = await post(page, { title: 'Livraison', parent: database.id, values: { avant: [a.id] } });
   await post(page, { title: 'Modèle de jalon', parent: database.id, template: true });
   const current = (await stored(page)).find(p => p.id === database.id)! as Stored & { version?: string };
   await page.request.put(`/api/pages/${database.id}`, { data: { ...current, database: { ...current.database, order: [b.id, a.id] } } });
@@ -1027,6 +1027,10 @@ test('duplicating a database copies its schema and pages into a new database sho
   expect(copy.parent).toBe(host.id);
   expect(pages.filter(p => p.parent === copy.id)).toHaveLength(3);
   expect(pages.find(p => p.parent === copy.id && p.title === 'Cadrage')!.content.trim()).toBe('Notes');
+  // A row's link to another row of the same database leads, in the copy, to that row's copy.
+  const copiedA = pages.find(p => p.parent === copy.id && p.title === 'Cadrage')!;
+  expect(pages.find(p => p.parent === copy.id && p.title === 'Livraison')!.values).toEqual({ avant: [copiedA.id] });
+  expect(pages.find(p => p.id === b.id)!.values).toEqual({ avant: [a.id] });
   expect(pages.filter(p => p.parent === database.id)).toHaveLength(3);
   expect(pages.find(p => p.id === host.id)!.content).toContain(`::database-view{src=${database.id}}\n\n::database-view{src=${copy.id}}`);
   // A description under the title, stored in the schema, removed when emptied.

@@ -89,6 +89,12 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         }
         const fresh = host.pages().find(p => p.id === copy.id);
         if (fresh) host.update(copy.id, { database: { ...fresh.database, order: FotionMark.rowOrder(raw).flatMap(id => ids.get(id) ?? []) } });
+        // A relation from a copied row to another row of the same database leads to that row's copy (ids are UUIDs).
+        for (const made of ids.values()) {
+          const row = host.pages().find(p => p.id === made); if (!row?.values) continue;
+          let text = JSON.stringify(row.values); for (const [from, to] of ids) text = text.split(from).join(to);
+          if (text !== JSON.stringify(row.values)) host.update(made, { values: JSON.parse(text) });
+        }
         const pos = getPos(); if (typeof pos !== 'number') return;
         // The copy's view keeps this view's settings, but not its default template (a page of the original).
         const { template: _, ...kept } = attributes();
