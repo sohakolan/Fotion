@@ -206,6 +206,22 @@ export function writeCell(property: Property, input: string | boolean | string[]
  * Value after a property changes type, as Notion converts it. `null` removes the key (empty or unchecked);
  * undefined means it cannot be converted: the caller keeps the stored value untouched (shown as preserved, never lost).
  */
+/**
+ * What changing a property's type will do to the stored values (FN-173): converted, kept as they are (not readable
+ * in the new type, shown as invalid until replaced) and partly lost (several options become one).
+ */
+export function conversionPreview(values: readonly unknown[], to: PropertyType) {
+  let converted = 0, kept = 0, lost = 0;
+  for (const value of values) {
+    if (value === undefined || value === null || value === '') continue;
+    const result = convertValue(value, to);
+    if (result === undefined) kept++;
+    else if (Array.isArray(value) && value.length > 1 && !Array.isArray(result) && to !== 'text') lost++;
+    else converted++;
+  }
+  return { converted, kept, lost };
+}
+
 export function convertValue(value: unknown, to: PropertyType): unknown {
   if (value === undefined || value === null || value === '') return null;
   const text = Array.isArray(value) ? value.map(String).join(', ') : String(value);

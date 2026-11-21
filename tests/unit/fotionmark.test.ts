@@ -420,3 +420,10 @@ test('cellFromText reads pasted text as a cell value by column type, and leaves 
   assert.equal(cellFromText(p('text'), 'Bonjour'), 'Bonjour');
   assert.equal(cellText(p('checkbox'), { title: 'r', values: { x: true } }), 'Oui');
 });
+
+test('conversionPreview counts values converted, kept as they are and partly lost', async () => {
+  const { conversionPreview } = await import('../../engine/fotionmark/database/properties');
+  assert.deepEqual(conversionPreview([['A', 'B'], ['C'], undefined, 'texte'], 'select'), { converted: 2, kept: 0, lost: 1 });
+  assert.deepEqual(conversionPreview(['12', 'douze', ''], 'number'), { converted: 1, kept: 1, lost: 0 });
+  assert.deepEqual(conversionPreview([['A', 'B']], 'text'), { converted: 1, kept: 0, lost: 0 });
+});

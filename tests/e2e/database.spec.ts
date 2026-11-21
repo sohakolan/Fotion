@@ -1343,3 +1343,21 @@ test('a template is duplicated or deleted from the templates menu', async ({ pag
   await view.getByRole('button', { name: 'Modèles' }).click();
   await expect(page.locator('.templates-menu').getByRole('button', { name: /Nouvelle page depuis/ })).toHaveText([/Fiche type \(copie\)/]);
 });
+
+test('changing a property type that would lose values says how many and asks first', async ({ page }) => {
+  const database = await post(page, { title: 'Conversions', database: { properties: [{ id: 'tags', name: 'Étiquettes', type: 'multi-select', options: [{ name: 'A', color: 'red' }, { name: 'B', color: 'blue' }] }] } });
+  const row = await post(page, { title: 'Double', parent: database.id, values: { tags: ['A', 'B'] } });
+  await createDocument(page, `::database-view{src=${database.id}}`, 'Avant conversion');
+  const view = page.locator('.fm-database-view');
+  const open = async () => { await view.getByRole('button', { name: /Étiquettes$/ }).click(); await page.locator('.property-menu').getByRole('button', { name: 'Sélection', exact: true }).click(); };
+  await open();
+  await expect(page.locator('.property-menu .database-menu-note')).toHaveText('1 valeur à plusieurs options n’en gardera qu’une.');
+  await page.locator('.property-menu').getByRole('button', { name: 'Annuler' }).click();
+  await page.waitForTimeout(300);
+  expect((await stored(page)).find(p => p.id === database.id)!.database!.properties[0].type).toBe('multi-select');
+  await open();
+  await page.locator('.property-menu').getByRole('button', { name: 'Convertir quand même' }).click();
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  expect((await stored(page)).find(p => p.id === database.id)!.database!.properties[0].type).toBe('select');
+  expect((await stored(page)).find(p => p.id === row.id)!.values).toEqual({ tags: 'A' });
+});

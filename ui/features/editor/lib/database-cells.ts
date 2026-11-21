@@ -472,7 +472,18 @@ export function propertyMenu(anchor: HTMLElement, host: DatabaseHost, databaseId
     for (const type of FotionMark.propertyTypes) {
       const label = el('span', 'database-menu-label'); label.append(el('span', 'database-type-icon', typeIcons[type]), typeLabels[type]);
       if (type === property.type) label.append(el('span', 'database-menu-check', '✓'));
-      const button = item(label, () => { if (type !== property.type) changeType(host, database, property, type); closePopover(); });
+      const button = item(label, () => {
+        if (type === property.type) { closePopover(); return; }
+        // Before a conversion that would lose values or leave some unreadable, say how many and ask (FN-173).
+        const rows = host.pages().filter(page => page.parent === database.id && property.id in (page.values ?? {}));
+        const { kept, lost } = FotionMark.conversionPreview(rows.map(row => row.values![property.id]), type);
+        if (!kept && !lost) { changeType(host, database, property, type); closePopover(); return; }
+        box.replaceChildren(el('div', 'popover-heading', `${typeLabels[property.type]} → ${typeLabels[type]}`));
+        const note = el('p', 'database-menu-note');
+        note.textContent = [lost ? `${lost} valeur${lost > 1 ? 's' : ''} à plusieurs options n’en garder${lost > 1 ? 'ont' : 'a'} qu’une.` : '', kept ? `${kept} valeur${kept > 1 ? 's' : ''} ne se lit${kept > 1 ? 'ent' : ''} pas comme ${typeLabels[type].toLowerCase()} : conservée${kept > 1 ? 's' : ''} telle${kept > 1 ? 's' : ''} quelle${kept > 1 ? 's' : ''}, à corriger.` : ''].filter(Boolean).join(' ');
+        box.append(note);
+        box.append(item('Convertir quand même', () => { changeType(host, database, property, type); closePopover(); }), item('Annuler', () => closePopover()));
+      });
       button.setAttribute('aria-label', typeLabels[type]); box.append(button);
     }
     if (property.type === 'relation') {
