@@ -12,8 +12,8 @@ export interface DatabaseHost {
   open: (id: string) => void;
 }
 
-export const typeLabels: Record<PropertyType, string> = { text: 'Texte', number: 'Nombre', select: 'Sélection', 'multi-select': 'Sélection multiple', status: 'Statut', date: 'Date', checkbox: 'Case à cocher', url: 'URL', email: 'E-mail', phone: 'Téléphone', edited: 'Dernière modification' };
-export const typeIcons: Record<PropertyType, string> = { text: '≡', number: '#', select: '⌄', 'multi-select': '☰', status: '◔', date: '▦', checkbox: '☑', url: '🔗', email: '@', phone: '☏', edited: '◷' };
+export const typeLabels: Record<PropertyType, string> = { text: 'Texte', number: 'Nombre', select: 'Sélection', 'multi-select': 'Sélection multiple', status: 'Statut', date: 'Date', checkbox: 'Case à cocher', url: 'URL', email: 'E-mail', phone: 'Téléphone', edited: 'Dernière modification', 'unique-id': 'ID' };
+export const typeIcons: Record<PropertyType, string> = { text: '≡', number: '#', select: '⌄', 'multi-select': '☰', status: '◔', date: '▦', checkbox: '☑', url: '🔗', email: '@', phone: '☏', edited: '◷', 'unique-id': '№' };
 const numberFormatLabels = [['number', 'Nombre'], ['comma', 'Nombre avec séparateurs'], ['percent', 'Pourcentage'], ['euro', 'Euro'], ['dollar', 'Dollar']] as const;
 const statusGroups = [['todo', 'À faire'], ['doing', 'En cours'], ['done', 'Terminé']] as const;
 const choice = (type: PropertyType) => type === 'select' || type === 'multi-select' || type === 'status';
@@ -189,7 +189,11 @@ export const formatDateTime = (iso: string) => `${formatDay(new Date(iso).toLoca
 /** The editor of one value, for a table cell, a board card or the properties of an open row. */
 export function valueEditor(host: DatabaseHost, database: Page, row: Page, property: Property, options: { placeholder?: string } = {}) {
   // Computed from the file, never edited.
-  if (property.type === 'edited') { const value = el('div', 'database-value database-value-computed', row.updated ? formatDateTime(row.updated) : ''); value.setAttribute('aria-label', `${property.name} de ${row.title || 'Sans titre'}`); return value; }
+  if (property.type === 'edited' || property.type === 'unique-id') {
+    const stored = FotionMark.readCell(property, row.values?.[property.id]);
+    const text = property.type === 'edited' ? (row.updated ? formatDateTime(row.updated) : '') : typeof stored === 'number' ? FotionMark.formatUniqueId(property, stored) : '';
+    const value = el('div', 'database-value database-value-computed', text); value.setAttribute('aria-label', `${property.name} de ${row.title || 'Sans titre'}`); return value;
+  }
   const stored = row.values?.[property.id], value = FotionMark.readCell(property, stored);
   const label = `${property.name} de ${row.title || 'Sans titre'}`;
   if (value === undefined) {
@@ -240,6 +244,17 @@ export function valueEditor(host: DatabaseHost, database: Page, row: Page, prope
   wrap.append(input, link); return wrap;
 }
 
+/**
+ * Numbers the rows of a database that lack a unique ID (trashed included, so a restored row never collides).
+ * shortcut: oldest save first stands in for creation order, which the vault does not record; use it once pages carry a creation date.
+ */
+function numberRows(host: DatabaseHost, databaseId: string, raw: unknown) {
+  const rows = host.pages().filter(page => page.parent === databaseId).sort((a, b) => a.updated.localeCompare(b.updated));
+  const { database, values } = FotionMark.assignUniqueIds(raw, rows);
+  host.update(databaseId, { database });
+  for (const [id, rowValues] of values) host.update(id, { values: rowValues });
+}
+
 /** Rewrites every row after a type change; values that cannot convert are left as they are. */
 function changeType(host: DatabaseHost, database: Page, property: Property, type: PropertyType) {
   const names = new Set<string>();
@@ -253,7 +268,8 @@ function changeType(host: DatabaseHost, database: Page, property: Property, type
   }
   const options = choice(type) ? [...property.options] : [];
   if (choice(type)) for (const name of names) if (!options.some(o => o.name === name)) options.push({ name, color: FotionMark.nextOptionColor(options) });
-  host.update(database.id, { database: FotionMark.updateProperty(database.database, property.id, { type, ...(choice(type) ? { options } : {}) }) });
+  const raw = FotionMark.updateProperty(database.database, property.id, { type, ...(choice(type) ? { options } : {}) });
+  if (type === 'unique-id') numberRows(host, database.id, raw); else host.update(database.id, { database: raw });
 }
 
 /** Notion's property menu: name, type (with conversion), « Masquer dans la vue » when opened from a view, and deletion. */
@@ -271,6 +287,18 @@ export function propertyMenu(anchor: HTMLElement, host: DatabaseHost, databaseId
       if (type === property.type) label.append(el('span', 'database-menu-check', '✓'));
       const button = item(label, () => { if (type !== property.type) changeType(host, database, property, type); closePopover(); });
       button.setAttribute('aria-label', typeLabels[type]); box.append(button);
+    }
+    if (property.type === 'unique-id') {
+      const prefix = el('input', 'database-menu-input'); prefix.placeholder = 'Préfixe (ex. TÂCHE sans accent)'; prefix.value = property.prefix ?? ''; prefix.setAttribute('aria-label', 'Préfixe de l’ID');
+      prefix.addEventListener('keydown', event => {
+        if (event.key !== 'Enter') return;
+        const value = prefix.value.trim();
+        if (value && !FotionMark.uniquePrefix.test(value)) { prefix.setAttribute('aria-invalid', 'true'); return; }
+        const { database: db } = fresh({ host, database: databaseId, property: propertyId });
+        if (db) host.update(db.id, { database: FotionMark.updateProperty(db.database, propertyId, { prefix: value }) });
+        closePopover();
+      });
+      box.append(el('div', 'popover-heading', 'Préfixe'), prefix);
     }
     if (property.type === 'number') {
       box.append(el('div', 'popover-heading', 'Format du nombre'));
@@ -298,7 +326,8 @@ export function addPropertyMenu(anchor: HTMLElement, host: DatabaseHost, databas
         let name = typeLabels[type];
         for (let n = 2; used.has(name); n++) name = `${typeLabels[type]} ${n}`;
         const id = FotionMark.newPropertyId(name, taken.map(p => p.id));
-        host.update(database.id, { database: FotionMark.addProperty(database.database, { id, name, type }) });
+        const raw = FotionMark.addProperty(database.database, { id, name, type });
+        if (type === 'unique-id') numberRows(host, database.id, raw); else host.update(database.id, { database: raw });
         onAdded?.(id);
         closePopover();
       });

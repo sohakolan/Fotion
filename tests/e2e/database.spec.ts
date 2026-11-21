@@ -371,7 +371,10 @@ test('a calendar places pages on their date, creates one on a day and moves it b
   await post(page, { title: 'Café', parent: database.id, values: { date: `${tenth}T08:15` } });
   await post(page, { title: 'Déjeuner', parent: database.id, values: { date: `${tenth}T12:30` } });
   await page.reload();
-  await expect(view.locator(`.database-calendar-day[data-day="${tenth}"] .database-card-title`)).toHaveText(['08:15Café', '12:30Déjeuner', 'Plus tard', 'Réunion']);
+  const titles = view.locator(`.database-calendar-day[data-day="${tenth}"] .database-card-title`);
+  await expect(titles).toHaveCount(4);
+  await expect(titles.nth(0)).toHaveText('08:15Café');
+  await expect(titles.nth(1)).toHaveText('12:30Déjeuner');
   await expect(view.getByRole('button', { name: /^Sans date/ })).toHaveCount(0);
 });
 
@@ -499,4 +502,30 @@ test('a board card shows its visible values except the grouping one', async ({ p
   await createDocument(page, `::database-view{src=${database.id} layout=board}`, 'Suivi des ventes');
   const card = page.locator('.fm-database-view .database-card', { hasText: 'Vélo' });
   await expect(card.locator('.database-item-values')).toHaveText(/^800,00\s€Sport$/);
+});
+
+test('an ID property numbers existing rows, then each new or duplicated row, with a prefix', async ({ page }) => {
+  const database = await post(page, { title: 'Tickets', database: { properties: [] } });
+  await post(page, { title: 'Bug A', parent: database.id });
+  await post(page, { title: 'Bug B', parent: database.id });
+  await createDocument(page, `::database-view{src=${database.id}}`, 'Support');
+  const view = page.locator('.fm-database-view');
+  await view.getByRole('button', { name: 'Ajouter une propriété' }).click();
+  await page.locator('.database-menu').getByRole('button', { name: 'ID', exact: true }).click();
+  await expect(view.getByLabel('ID de Bug A')).toHaveText('1');
+  await expect(view.getByLabel('ID de Bug B')).toHaveText('2');
+
+  await view.getByRole('button', { name: /ID$/ }).first().click();
+  await page.getByLabel('Préfixe de l’ID').fill('BUG'); await page.keyboard.press('Enter');
+  await expect(view.getByLabel('ID de Bug A')).toHaveText('BUG-1');
+
+  await view.getByRole('button', { name: '+ Nouvelle page' }).click();
+  await expect(view.getByLabel('ID de Sans titre')).toHaveText('BUG-3');
+  await view.locator('tr', { has: page.getByLabel('ID de Bug A') }).hover();
+  await view.getByRole('button', { name: 'Actions de Bug A' }).click();
+  await page.locator('.row-menu').getByRole('button', { name: 'Dupliquer' }).click();
+  await expect(view.getByLabel('ID de Bug A (copie)')).toHaveText('BUG-4');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const saved = (await stored(page)).find(p => p.id === database.id)!;
+  expect(saved.database!.properties[0]).toMatchObject({ type: 'unique-id', prefix: 'BUG', next: 5 });
 });

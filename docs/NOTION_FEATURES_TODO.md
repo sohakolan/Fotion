@@ -262,7 +262,7 @@ Format FotionMark : [écriture YAML de chaque type](FOTIONMARK_TODO.md#types-de-
 - [ ] **FN-195** Formule typée.
 - [ ] **FN-196** [PARTIEL] Date de création et de dernière modification automatiques.
 - [ ] **FN-197** Créateur et dernier éditeur — nécessite identité/utilisateurs.
-- [ ] **FN-198** Identifiant unique avec préfixe.
+- [ ] **FN-198** [PARTIEL] Identifiant unique avec préfixe.
 - [ ] **FN-199** Bouton de base de données.
 - [ ] **FN-200** Lieu/adresse/coordonnées pour la vue carte.
 - [ ] **FN-201** Valeurs vides, invalides, calculées et en lecture seule distinctes.
@@ -740,3 +740,5 @@ URL, e-mail et téléphone (21 novembre 2026) : une valeur valide affiche « ↗
 Dernière modification (21 novembre 2026) : type de propriété `edited` (« Dernière modification », ◷) : la date et l’heure d’enregistrement du fichier de la ligne, en lecture seule ; filtrable (avant/après, comme une date), triable, comptable dans le pied de tableau ; une conversion vers ce type laisse les valeurs existantes intactes. Reste la date de création, qui demande la date de naissance du fichier côté serveur (FN-196 partiel). Preuves : test unitaire FotionMark, [scénario navigateur](../tests/e2e/database.spec.ts).
 
 Cartes Kanban (21 novembre 2026) : une carte affiche toutes ses valeurs visibles non vides (nombres formatés, dates, cases, options), sauf celle du regroupement, comme la liste et la galerie (FN-206). Date de création (FN-196) en attente d’une décision de format : le coffre enregistre par renommage atomique, la date de naissance du fichier change donc à chaque sauvegarde ; il faudrait une clé `created` écrite à la création de la page.
+
+Identifiant unique (21 novembre 2026) : type « ID » (№). À l’ajout (ou à la conversion vers ce type), les lignes existantes sont numérotées de la plus anciennement enregistrée à la plus récente — le coffre ne connaît pas la date de création —, puis chaque nouvelle ligne et chaque copie reçoit le numéro suivant ; le compteur `next` vit dans le schéma, la ligne garde un entier. Préfixe facultatif dans le menu de propriété (`BUG` → « BUG-3 »). En lecture seule, filtrable et triable comme un nombre. Reste l’ordre exact de création (FN-196). Preuves : test unitaire FotionMark, [scénario navigateur](../tests/e2e/database.spec.ts).

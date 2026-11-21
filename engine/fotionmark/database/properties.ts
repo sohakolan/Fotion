@@ -7,19 +7,21 @@ import { readValue } from '../schema/attributes.ts';
  * Everything here works on plain YAML values and keeps what it does not understand.
  */
 
-export const propertyTypes = ['text', 'number', 'select', 'multi-select', 'status', 'date', 'checkbox', 'url', 'email', 'phone', 'edited'] as const;
+export const propertyTypes = ['text', 'number', 'select', 'multi-select', 'status', 'date', 'checkbox', 'url', 'email', 'phone', 'edited', 'unique-id'] as const;
 export type PropertyType = typeof propertyTypes[number];
 export interface PropertyOption { name: string; color: string; group?: 'todo' | 'doing' | 'done' }
 /** Notion's number formats: plain, with thousands separators, percent (0.5 → 50 %), euro, dollar. */
 export const numberFormats = ['number', 'comma', 'percent', 'euro', 'dollar'] as const;
 export type NumberFormat = typeof numberFormats[number];
-export interface Property { id: string; name: string; type: PropertyType; options: PropertyOption[]; format?: NumberFormat }
+export interface Property { id: string; name: string; type: PropertyType; options: PropertyOption[]; format?: NumberFormat; prefix?: string; next?: number }
 /** Empty is null; a value of the wrong type reads as undefined and stays untouched in the file. */
 export type CellValue = string | number | boolean | string[] | null;
 
 /** Front matter keys owned by the page itself; a property can never use them. */
 export const reservedKeys = ['title', 'icon', 'parent', 'favorite', 'cover', 'trashed', 'order', 'fullWidth', 'smallText', 'font', 'locked', 'backlinks', 'database', 'fotionmark', 'template'] as const;
 const propertyId = /^[a-z][a-z0-9-]{0,63}$/;
+/** Prefix of a unique ID (`TASK` → `TASK-12`). */
+export const uniquePrefix = /^[A-Za-z0-9]{1,10}$/;
 const optionColors = ['gray', 'brown', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'red'];
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 
@@ -45,7 +47,11 @@ export function readDatabase(raw: unknown): DatabaseReading | undefined {
     const options = Array.isArray(entry.options) ? entry.options.filter(record).filter(o => typeof o.name === 'string' && o.name).map(o => ({ name: o.name as string, color: optionColors.includes(o.color as string) ? o.color as string : 'default', ...(['todo', 'doing', 'done'].includes(o.group as string) ? { group: o.group as PropertyOption['group'] } : {}) })) : [];
     const type = entry.type as PropertyType;
     const format = type === 'number' && (numberFormats as readonly string[]).includes(entry.format as string) && entry.format !== 'number' ? { format: entry.format as NumberFormat } : {};
-    properties.push({ id: entry.id, name: typeof entry.name === 'string' && entry.name ? entry.name : entry.id, type, options: type === 'status' && !options.length ? defaultStatusOptions : options, ...format });
+    const counter = type !== 'unique-id' ? {} : {
+      ...(typeof entry.prefix === 'string' && uniquePrefix.test(entry.prefix) ? { prefix: entry.prefix } : {}),
+      ...(Number.isInteger(entry.next) && (entry.next as number) > 0 ? { next: entry.next as number } : {}),
+    };
+    properties.push({ id: entry.id, name: typeof entry.name === 'string' && entry.name ? entry.name : entry.id, type, options: type === 'status' && !options.length ? defaultStatusOptions : options, ...format, ...counter });
   });
   return { properties, problems };
 }
@@ -61,6 +67,7 @@ export function readCell(property: Property, value: unknown): CellValue | undefi
       return list.every(item => typeof item === 'string') ? list as string[] : undefined;
     }
     case 'date': return typeof value === 'string' && readValue({ type: 'date' }, value) !== undefined ? value : undefined;
+    case 'unique-id': return Number.isInteger(value) && (value as number) > 0 ? value as number : undefined;
     default: return typeof value === 'string' ? value : typeof value === 'number' ? String(value) : undefined;
   }
 }
@@ -86,6 +93,28 @@ export function contactHref(type: PropertyType, value: string): string | undefin
   if (type === 'email') return /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(text) ? `mailto:${text}` : undefined;
   if (type === 'phone') { const digits = text.replace(/[\s().-]/g, ''); return /^\+?\d{3,20}$/.test(digits) ? `tel:${digits}` : undefined; }
   return undefined;
+}
+
+export const formatUniqueId = (property: Property, n: number) => property.prefix ? `${property.prefix}-${n}` : String(n);
+
+/**
+ * Gives each row without one the next number of every unique ID property, in the order given (Notion numbers
+ * existing rows when the property is added, then each new row). Returns the new `database` (counters moved on)
+ * and the rows' new values; a row that already has a valid number keeps it.
+ */
+export function assignUniqueIds(raw: unknown, rows: readonly { id: string; values?: Record<string, unknown> }[]) {
+  let database = record(raw) ? raw : {};
+  const values = new Map<string, Record<string, unknown>>();
+  for (const property of readDatabase(database)?.properties.filter(p => p.type === 'unique-id') ?? []) {
+    let next = Math.max(property.next ?? 1, ...rows.map(row => (readCell(property, row.values?.[property.id]) as number | null ?? 0) + 1));
+    for (const row of rows) {
+      const current = values.get(row.id) ?? row.values ?? {};
+      if (readCell(property, current[property.id])) continue;
+      values.set(row.id, { ...current, [property.id]: next++ });
+    }
+    database = updateProperty(database, property.id, { next });
+  }
+  return { database, values };
 }
 
 /** YAML value to store for a user input; undefined means « remove the key » (empty cell). */
@@ -114,8 +143,8 @@ export function convertValue(value: unknown, to: PropertyType): unknown {
     case 'checkbox': return value === true || /^(true|oui|yes|1|x)$/i.test(text) ? true : value === false || /^(false|non|no|0)$/i.test(text) ? null : undefined;
     case 'number': { const number = typeof value === 'number' ? value : Number(text.replace(',', '.')); return Number.isFinite(number) && text.trim() !== '' ? number : undefined; }
     case 'date': return writeCell({ id: '', name: '', type: 'date', options: [] }, text);
-    // Computed from the file: stored values are left as they are.
-    case 'edited': return undefined;
+    // Computed from the file or assigned by the database: stored values are left as they are.
+    case 'edited': case 'unique-id': return undefined;
     default: return Array.isArray(value) && to !== 'text' ? value.map(String)[0] : text;
   }
 }

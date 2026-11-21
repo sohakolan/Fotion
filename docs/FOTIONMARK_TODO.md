@@ -105,7 +105,7 @@ Le plus gros chantier de parité. **Aucune interface avant que FM-053 à FM-058 
 - [ ] **FM-062** [PARTIEL] `date` : jour, heure, intervalle `start`/`end`, fuseau ; ISO 8601 uniquement (FN-188).
 - [ ] **FM-063** `files` : liste de `attachments/…` ou d’URL (FN-191).
 - [ ] **FM-064** [PARTIEL] `created` / `edited` : lus depuis le fichier, jamais écrits par l’utilisateur (FN-196).
-- [ ] **FM-065** `unique-id` avec préfixe, compteur stocké dans le schéma (FN-198).
+- [x] **FM-065** `unique-id` avec préfixe, compteur stocké dans le schéma (FN-198).
 - [ ] **FM-066** `relation` (identifiants de pages, réciproque déclarée des deux côtés) et `rollup` (calculé, jamais écrit) (FN-193, FN-194, FN-226 à FN-230).
 - [ ] **FM-067** `formula` : expression stockée dans le schéma, résultat jamais écrit ; langage en section 08 (FN-195).
 - [ ] **FM-068** `place`, `person`, `button` : différés avec leurs fonctions (FN-192, FN-199, FN-200).

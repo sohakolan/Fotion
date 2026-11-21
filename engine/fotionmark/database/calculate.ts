@@ -12,7 +12,7 @@ export type Calculation = typeof calculations[number];
 export function calculationsFor(type: Property['type'] | 'title'): Calculation[] {
   if (type === 'checkbox') return ['count', 'checked', 'unchecked', 'percent-checked'];
   const common: Calculation[] = ['count', 'values', 'unique', 'empty', 'not-empty', 'percent-empty', 'percent-not-empty'];
-  return type === 'number' ? [...common, 'sum', 'average', 'min', 'max'] : common;
+  return type === 'number' ? [...common, 'sum', 'average', 'min', 'max'] : type === 'unique-id' ? ['count', 'min', 'max'] : common;
 }
 
 /** Unknown entries are dropped from the reading (the attribute itself is kept until the next change). */

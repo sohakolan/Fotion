@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseDirective, parseAttributes, serializeAttributes, serializeContainer, serializeLeaf, directiveStart, parse, stringify, validate, readAttributes, writeAttributes, defineBlock, createRegistry, readDatabase, readCell, writeCell, newPropertyId, updateProperty, addProperty, newDatabase, reservedKeys, convertValue, optionNames, removeProperty, contactHref, parseFilter, writeFilter, parseSort, writeSort, queryRows, rowCell, parseCalc, writeCalc, calculate, calculationsFor, serializeLeaf as leaf, type Property } from '../../engine/fotionmark';
+import { parseDirective, parseAttributes, serializeAttributes, serializeContainer, serializeLeaf, directiveStart, parse, stringify, validate, readAttributes, writeAttributes, defineBlock, createRegistry, readDatabase, readCell, writeCell, newPropertyId, updateProperty, addProperty, newDatabase, reservedKeys, convertValue, optionNames, removeProperty, contactHref, assignUniqueIds, formatUniqueId, parseFilter, writeFilter, parseSort, writeSort, queryRows, rowCell, parseCalc, writeCalc, calculate, calculationsFor, serializeLeaf as leaf, type Property } from '../../engine/fotionmark';
 
 test('attributes accept bare, quoted and escaped values and round-trip', () => {
   const attributes = parseAttributes('{width=50% title="Deux mots" note=\'a "b"\' flag}');
@@ -229,4 +229,21 @@ test('a last edited property reads the file time, filters and sorts as a date, a
   assert.deepEqual(queryRows(rows, [edited], { sort: [{ property: 'modifie', direction: 'desc' }] }).map(r => r.title), ['Récente', 'Ancienne']);
   assert.equal(convertValue('gardé', 'edited'), undefined);
   assert.equal(readDatabase({ properties: [{ id: 'modifie', type: 'edited' }] })!.properties[0].type, 'edited');
+});
+
+test('unique IDs number existing rows in order, then each new row, and keep the counter in the schema', () => {
+  const schema = { properties: [{ id: 'ref', name: 'ID', type: 'unique-id', prefix: 'TÂCHE' }, { id: 'n', name: 'N', type: 'unique-id', prefix: 'T', next: 5 }] };
+  const [ref, n] = readDatabase(schema)!.properties;
+  assert.equal(ref.prefix, undefined, 'a prefix outside [A-Za-z0-9] is ignored');
+  assert.deepEqual([n.prefix, n.next], ['T', 5]);
+  const first = assignUniqueIds(schema, [{ id: 'a' }, { id: 'b', values: { ref: 7, titre: 'x' } }, { id: 'c' }]);
+  assert.deepEqual(Object.fromEntries(first.values), { a: { ref: 8, n: 5 }, b: { ref: 7, titre: 'x', n: 6 }, c: { ref: 9, n: 7 } });
+  assert.deepEqual(readDatabase(first.database)!.properties.map(p => p.next), [10, 8]);
+  const next = assignUniqueIds(first.database, [{ id: 'd', values: { statut: 'En cours' } }]);
+  assert.deepEqual(next.values.get('d'), { statut: 'En cours', ref: 10, n: 8 });
+  assert.equal(formatUniqueId(n, 8), 'T-8');
+  assert.equal(formatUniqueId(ref, 10), '10');
+  assert.equal(readCell(ref, 'T-1'), undefined);
+  assert.equal(convertValue(3, 'unique-id'), undefined);
+  assert.deepEqual(queryRows([{ title: 'a', values: { ref: 2 } }, { title: 'b', values: { ref: 10 } }], [ref], { filter: [{ property: 'ref', op: '>', value: '3' }] }).map(r => r.title), ['b']);
 });

@@ -292,15 +292,24 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
       /** A new row created under a filter gets the values it asks for, so it stays visible (Notion does the same). */
       const filterValues = (database: Page) => Object.fromEntries(filters().flatMap(rule => {
         const property = propertyOf(database, rule.property);
-        if (!property || property.id === 'title' || property.type === 'edited' || !rule.value) return [];
+        if (!property || property.id === 'title' || property.type === 'edited' || property.type === 'unique-id' || !rule.value) return [];
         if (rule.op === '=' && property.type !== 'date') return [[property.id, FotionMark.writeCell(property, property.type === 'checkbox' ? rule.value === 'true' : rule.value)]];
         if (rule.op === 'contains' && property.type === 'multi-select') return [[property.id, [rule.value]]];
         return [];
       }).filter(([, value]) => value !== undefined));
       const groupBy = (database: Page) => { const properties = schemaOf(database).filter(groupable); return properties.find(p => p.id === settings().groupBy) ?? properties[0]; };
       const dateProperty = (database: Page) => { const properties = schemaOf(database).filter(p => p.type === 'date'); return properties.find(p => p.id === settings().dateProperty) ?? properties[0]; };
+      /** A new row takes the next number of each unique ID property; the counter moves on in the schema. */
+      const withIds = (stale: Page, values: Record<string, unknown>) => {
+        // The page as saved now: two quick creations must not reuse one counter.
+        const database = host.pages().find(page => page.id === stale.id) ?? stale;
+        if (!schemaOf(database).some(p => p.type === 'unique-id')) return values;
+        const assigned = FotionMark.assignUniqueIds(database.database, [{ id: '', values }]);
+        host.update(database.id, { database: assigned.database });
+        return assigned.values.get('') ?? values;
+      };
       const newRow = async (database: Page, values?: Record<string, unknown>) => {
-        const merged = { ...filterValues(database), ...values };
+        const merged = withIds(database, { ...filterValues(database), ...values });
         const created = await host.createRow(database.id, Object.keys(merged).length ? merged : undefined);
         if (created) requestAnimationFrame(() => dom.querySelector<HTMLInputElement>(`[data-row="${CSS.escape(created.id)}"] .database-title-input`)?.focus());
       };
@@ -316,8 +325,10 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         openPopover(anchor, 'row-menu', box => {
           const item = (label: string, action: () => void, className = '') => { const b = el('button', `kit-menu-item ${className}`, label); b.type = 'button'; b.addEventListener('click', () => { closePopover(); action(); }); box.append(b); };
           item('Ouvrir', () => host.open(row.id));
-          item('Dupliquer', () => void host.createRow(database.id, row.values && Object.keys(row.values).length ? { ...row.values } : undefined)
-            .then(copy => { if (copy) host.update(copy.id, { title: row.title ? `${row.title} (copie)` : '', icon: row.icon, content: row.content }); }));
+          // The copy gets its own unique IDs, never the original's.
+          const copied = () => withIds(database, Object.fromEntries(Object.entries(row.values ?? {}).filter(([key]) => schemaOf(database).find(p => p.id === key)?.type !== 'unique-id')));
+          item('Dupliquer', () => { const values = copied(); void host.createRow(database.id, Object.keys(values).length ? values : undefined)
+            .then(copy => { if (copy) host.update(copy.id, { title: row.title ? `${row.title} (copie)` : '', icon: row.icon, content: row.content }); }); });
           box.append(el('div', 'popover-divider'));
           item('Supprimer', () => host.update(row.id, { trashed: true }), 'database-menu-danger');
         });
@@ -415,6 +426,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           const value = FotionMark.rowCell(row, property);
           if (value === null || value === undefined || (Array.isArray(value) && !value.length)) continue;
           if (property.type === 'edited') { values.append(el('span', 'database-item-value', formatDateTime(String(value)))); continue; }
+          if (property.type === 'unique-id') { values.append(el('span', 'database-item-value', FotionMark.formatUniqueId(property, Number(value)))); continue; }
           if (property.type === 'select' || property.type === 'multi-select' || property.type === 'status') FotionMark.optionNames(value).forEach(n => values.append(pill(property, n)));
           else values.append(el('span', 'database-item-value', property.type === 'checkbox' ? `☑ ${property.name}` : typeof value === 'number' ? FotionMark.formatNumber(value, property.format) : String(value)));
         }

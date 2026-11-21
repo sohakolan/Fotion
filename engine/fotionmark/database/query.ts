@@ -20,7 +20,7 @@ const word = /^[a-z][a-z0-9-]{0,63}$/;
 /** Operators Notion offers for a property type; `title` behaves as text. */
 export function operatorsFor(type: Property['type'] | 'title'): Operator[] {
   switch (type) {
-    case 'number': case 'date': case 'edited': return ['=', '!=', '<', '>', '<=', '>=', 'is empty', 'is not empty'];
+    case 'number': case 'date': case 'edited': case 'unique-id': return ['=', '!=', '<', '>', '<=', '>=', 'is empty', 'is not empty'];
     case 'select': case 'status': return ['=', '!=', 'is empty', 'is not empty'];
     case 'multi-select': return ['contains', 'not contains', 'is empty', 'is not empty'];
     case 'checkbox': return ['='];
@@ -80,9 +80,10 @@ function matches(value: CellValue, rule: FilterRule, property: Property, today: 
     return rule.op === 'not contains' ? !has : rule.op === 'contains' ? has : false;
   }
   if (rule.op === 'contains' || rule.op === 'not contains') return (value !== null && fold(String(value)).includes(fold(wanted))) === (rule.op === 'contains');
-  if (property.type === 'number' && (value === null || !Number.isFinite(Number(wanted)))) return rule.op === '!=';
+  const numeric = property.type === 'number' || property.type === 'unique-id';
+  if (numeric && (value === null || !Number.isFinite(Number(wanted)))) return rule.op === '!=';
   if (value === null) return rule.op === '!=';
-  const order = property.type === 'number' ? Math.sign(Number(value) - Number(wanted)) : dated ? Math.sign(String(value).slice(0, 10).localeCompare(wanted.slice(0, 10))) : fold(String(value)) === fold(wanted) ? 0 : 1;
+  const order = numeric ? Math.sign(Number(value) - Number(wanted)) : dated ? Math.sign(String(value).slice(0, 10).localeCompare(wanted.slice(0, 10))) : fold(String(value)) === fold(wanted) ? 0 : 1;
   switch (rule.op) {
     case '=': return order === 0;
     case '!=': return order !== 0;
