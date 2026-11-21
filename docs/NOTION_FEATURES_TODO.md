@@ -48,7 +48,7 @@ Références : [S01](NOTION_REFERENCE.md#s01), [S05](NOTION_REFERENCE.md#s05).
 - [ ] **FN-029** [PARTIEL] Étendre une sélection avec Maj+clic, Maj+flèches et navigation au clavier.
 - [x] **FN-030** Sélectionner un ensemble de blocs en traçant un rectangle dans la marge.
 - [ ] **FN-031** [PARTIEL] Couper, copier, coller et dupliquer une sélection multibloc.
-- [ ] **FN-032** Conserver un presse-papiers structuré entre pages et fenêtres de Fotion.
+- [ ] **FN-032** [PARTIEL] Conserver un presse-papiers structuré entre pages et fenêtres de Fotion.
 - [ ] **FN-033** Coller du texte brut sans styles, et conserver les styles lors du collage riche.
 - [ ] **FN-034** Normaliser les collages issus de Word, Google Docs, Notion et pages web.
 - [ ] **FN-035** Transformer un collage Markdown en blocs, sans interpréter les exemples de code comme des commandes.
@@ -777,4 +777,4 @@ Colonnes redimensionnables (21 novembre 2026) : l’espace entre deux colonnes d
 
 Conversion de plusieurs blocs (21 novembre 2026) : avec plusieurs blocs sélectionnés (Échap puis Maj+flèches, Maj+clic ou rectangle), ⌘/Ctrl+/ ou ⋮⋮ → « Transformer en » convertit tous les blocs en une commande (en liste, ils forment une seule liste, comme dans Notion) ; les conversions qui gardent le corps d’un bloc (listes dépliantes, titres dépliants) sont grisées avec l’infobulle « Cette conversion se fait un bloc à la fois. ». Reste la conversion de blocs non textuels mélangés (FN-057 partiel). Preuve : [scénario navigateur](../tests/e2e/editor.spec.ts).
 
-Presse-papiers multibloc (21 novembre 2026) : une sélection de plusieurs blocs se copie (⌘/Ctrl+C), se coupe (⌘/Ctrl+X) et se colle (⌘/Ctrl+V) comme des blocs, titres compris ; le comportement existait (sélection de blocs de ProseMirror), il est désormais couvert par un scénario navigateur. La ligne vide sur laquelle on colle est remplacée ; un titre en fin de page est toujours suivi d’une ligne vide pour écrire. FN-031 reste partiel pour le collage entre pages et fenêtres (FN-032). Preuve : [scénario navigateur](../tests/e2e/editor.spec.ts).
+Presse-papiers multibloc (21 novembre 2026) : une sélection de plusieurs blocs se copie (⌘/Ctrl+C), se coupe (⌘/Ctrl+X) et se colle (⌘/Ctrl+V) comme des blocs, titres compris ; le comportement existait (sélection de blocs de ProseMirror), il est désormais couvert par un scénario navigateur. La ligne vide sur laquelle on colle est remplacée ; un titre en fin de page est toujours suivi d’une ligne vide pour écrire. Entre deux pages de Fotion, les blocs collés gardent leur structure (encadré, tâche) et s’enregistrent dans le Markdown de la page de destination. Restent la vérification entre deux fenêtres et le collage vers d’autres applications (FN-031, FN-032 partiels). Preuve : [scénario navigateur](../tests/e2e/editor.spec.ts).

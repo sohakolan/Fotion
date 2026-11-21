@@ -857,3 +857,27 @@ test('a selection of several blocks is copied, cut and pasted as blocks', async 
   await page.keyboard.press('ControlOrMeta+v');
   await blocks().toEqual(['Un', 'Deux', 'Quatre', 'Un', 'Deux', 'Trois']);
 });
+
+test('blocks copied in one page are pasted with their structure in another page', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const target = (await (await page.request.post('/api/pages', { data: { title: 'Destination', icon: '', parent: null, favorite: false, cover: '', content: 'Fin', trashed: false } })).json()) as { id: string };
+  await createDocument(page, '> [!NOTE]\n> Un encadré\n\n- [ ] Une tâche\n\nReste', 'Source');
+  await page.locator('.prose aside').click();
+  await page.waitForTimeout(100);
+  await page.keyboard.press('Escape'); await page.keyboard.press('Shift+ArrowDown');
+  await expect(page.locator('.prose .block-selected')).toHaveCount(2);
+  await page.keyboard.press('ControlOrMeta+c');
+
+  await page.goto(`/#${encodeURIComponent(target.id)}`);
+  await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue('Destination');
+  await page.locator('.prose > p', { hasText: 'Fin' }).click();
+  await page.waitForTimeout(100);
+  await page.keyboard.press('End'); await page.keyboard.press('Enter');
+  await page.keyboard.press('ControlOrMeta+v');
+  await expect(page.locator('.prose aside')).toContainText('Un encadré');
+  await expect(page.locator('.prose ul[data-type="taskList"] li')).toContainText('Une tâche');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const content = (await (await page.request.get('/api/pages')).json() as { id: string; content: string }[]).find(p => p.id === target.id)!.content;
+  expect(content).toContain('> [!NOTE]\n> Un encadré');
+  expect(content).toContain('- [ ] Une tâche');
+});
