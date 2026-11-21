@@ -2370,3 +2370,14 @@ test('blocks copied in one Fotion window paste whole in another; the plain text 
   await expect(other.locator('.save-status')).toHaveText('Enregistré');
   expect(((await (await page.request.get('/api/pages')).json()) as { id: string; content: string }[]).find(p => p.id === b.id)!.content).toBe(`Cible\n\n${source}`);
 });
+
+test('a passage pasted from Word keeps its heading, emphasis and lists, as real lists', async ({ page }) => {
+  const created = await createDocument(page, 'Début');
+  await page.locator('.prose p').click(); await page.waitForTimeout(100); await page.keyboard.press('End'); await page.keyboard.press('Enter');
+  const item = (id: string, marker: string, text: string) => `<p class=MsoListParagraph style='text-indent:-18.0pt;mso-list:${id} level1 lfo1'><![if !supportLists]><span style='font-family:Symbol'>${marker}<span style='font:7.0pt "Times New Roman"'>&nbsp;&nbsp; </span></span><![endif]>${text}<o:p></o:p></p>`;
+  const word = `<html xmlns:o="urn:schemas-microsoft-com:office:office"><body lang=FR><!--StartFragment--><h1>Titre Word<o:p></o:p></h1><p class=MsoNormal><b>Gras</b> et <i>italique</i><o:p></o:p></p>${item('l0', '·', 'Premier')}${item('l0', '·', 'Second')}${item('l1', '1.', 'Un')}${item('l1', '2.', 'Deux')}<!--EndFragment--></body></html>`;
+  await page.evaluate(html => { const data = new DataTransfer(); data.setData('text/html', html); data.setData('text/plain', 'Titre Word'); document.querySelector('.ProseMirror')!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })); }, word);
+  await expect(page.locator('.prose ol li')).toHaveText(['Un', 'Deux']);
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  expect(((await (await page.request.get('/api/pages')).json()) as { id: string; content: string }[]).find(p => p.id === created.id)!.content).toBe('Début\n\n# Titre Word\n\n**Gras** et *italique*\n\n- Premier\n- Second\n\n1. Un\n2. Deux');
+});

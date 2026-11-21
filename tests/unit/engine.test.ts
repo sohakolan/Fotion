@@ -403,3 +403,18 @@ test('unusedAttachments lists the files no page refers to, trashed pages and enc
   ];
   assert.deepEqual(unusedAttachments(files, pages).map(f => f.path), ['attachments/f6-oubli.png']);
 });
+
+test('wordListsToHtml turns Word list paragraphs into nested lists without their drawn markers', async () => {
+  const { wordListsToHtml } = await import('../../engine/operations/paste');
+  const item = (id: string, level: number, marker: string, text: string) => `<p class=MsoListParagraph style='mso-list:${id} level${level} lfo1'><![if !supportLists]><span style='font-family:Symbol'>${marker}<span>&nbsp;&nbsp;</span></span><![endif]>${text}<o:p></o:p></p>`;
+  const html = `<h1>Titre</h1>${item('l0', 1, '·', 'Premier')}${item('l0', 2, 'o', 'Sous-point')}${item('l0', 1, '·', 'Second')}<p>Entre</p>${item('l1', 1, '1.', 'Un')}${item('l1', 1, '2.', '<b>Deux</b>')}`;
+  const out = new DOMParser().parseFromString(wordListsToHtml(html), 'text/html').body;
+  const shape = (list: Element): unknown => [...list.children].map(li => [li.querySelector(':scope > p')?.textContent?.trim(), ...[...li.querySelectorAll(':scope > ul, :scope > ol')].map(sub => ({ [sub.tagName]: shape(sub) }))]);
+  const lists = [...out.children].filter(el => ['UL', 'OL'].includes(el.tagName));
+  assert.deepEqual(lists.map(list => ({ [list.tagName]: shape(list) })), [
+    { UL: [['Premier', { UL: [['Sous-point']] }], ['Second']] },
+    { OL: [['Un'], ['Deux']] },
+  ]);
+  assert.equal(out.querySelector('ol b')?.textContent, 'Deux');
+  assert.equal(wordListsToHtml('<p>Sans liste</p>'), '<p>Sans liste</p>');
+});

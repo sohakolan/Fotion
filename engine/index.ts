@@ -36,3 +36,4 @@ export { imageExtension } from './document/image';
 export { TextColor, textColors, colorId, type ColorId } from './document/colors';
 export { readZip, writeZip, withoutNotionId } from './pages/zip';
 export { findInDoc } from './operations/find';
+export { wordListsToHtml } from './operations/paste';

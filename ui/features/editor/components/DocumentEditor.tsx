@@ -6,7 +6,7 @@ import { Editor, type ChainedCommands } from '@tiptap/core';
 import Placeholder from '@tiptap/extension-placeholder';
 import { mentionQuery } from '../../../../engine';
 import { FotionMark, type Page, type PageEdit } from '../../../../engine';
-import { previewText, normalizeSearch, pageIdFromHref, pageHref, dateSuggestions, formatDate, isoDay, isDateValue } from '../../../../engine';
+import { wordListsToHtml, previewText, normalizeSearch, pageIdFromHref, pageHref, dateSuggestions, formatDate, isoDay, isDateValue } from '../../../../engine';
 import { textColors, colorId, type ColorId } from '../../../../engine';
 import { editorExtensions } from '../extensions/editor-extensions';
 import { TextSelection, AllSelection, NodeSelection } from '@tiptap/pm/state';
@@ -553,6 +553,8 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
             return out;
           },
         } as unknown as DOMSerializer,
+        // Word draws its lists as paragraphs: they arrive as real lists (FN-034).
+        transformPastedHTML: html => wordListsToHtml(html),
         handlePaste: (view, event) => {
           const files = [...(event.clipboardData?.files || [])];
           const html = event.clipboardData?.getData('text/html') ?? '', markdown = event.clipboardData?.getData('text/plain') ?? '';
