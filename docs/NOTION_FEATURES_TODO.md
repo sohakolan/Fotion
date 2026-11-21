@@ -141,7 +141,7 @@ Références : [S01](NOTION_REFERENCE.md#s01), [S04](NOTION_REFERENCE.md#s04), [
 - [x] **FN-105** Faire glisser une pièce jointe depuis le système de fichiers.
 - [x] **FN-106** Déposer une image du presse-papiers ou d’un autre navigateur.
 - [ ] **FN-107** [PARTIEL] Réordonner et imbriquer des pages dans la barre latérale.
-- [ ] **FN-108** Gérer le dépôt sur les favoris et la corbeille avec un résultat explicite.
+- [x] **FN-108** Gérer le dépôt sur les favoris et la corbeille avec un résultat explicite : une page de l’arborescence déposée sur « Corbeille » y part (notification « « Titre » déplacée dans la corbeille » avec « Annuler ») ; déposée sur l’en-tête Favoris, elle y est ajoutée (« ajoutée aux favoris », ou « déjà dans les favoris ») ; la cible survolée est surlignée ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [ ] **FN-109** Vérifier souris, pavé tactile, stylet et interactions tactiles.
 - [ ] **FN-110** Gérer zoom navigateur, redimensionnement et défilement imbriqué pendant le déplacement.
 - [ ] **FN-111** Empêcher les pertes de contenu en cas de modification concurrente du document pendant un drag.

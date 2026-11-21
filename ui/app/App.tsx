@@ -486,10 +486,12 @@ export default function App() {
     setPageContext(undefined);
     if (!(await flush())) return;
     setMenu(null);
-    if (id !== activeId()) { toast('Page déplacée dans la corbeille'); return; }
+    const title = pages().find(p => p.id === id)?.title || 'Sans titre';
+    const undo = { label: 'Annuler', run: () => { setTrashed(id, false); void flush(); } };
+    if (id !== activeId()) { toast(`« ${title} » déplacée dans la corbeille`, undo); return; }
     const next = visible()[0];
     if (next) await navigate(next.id); else setActiveId('');
-    toast('Page déplacée dans la corbeille');
+    toast(`« ${title} » déplacée dans la corbeille`, undo);
   }
   function openAppearance(kind: 'icon' | 'cover', element: HTMLElement) {
     const rect = element.getBoundingClientRect();
@@ -576,6 +578,7 @@ export default function App() {
     setFavoriteOrder(ids);
     try { localStorage.setItem('fotion-favorite-order', JSON.stringify(ids)); } catch { /* The order then lasts until reload. */ }
   }
+  const [utilityDrop, setUtilityDrop] = createSignal<'' | 'favorites' | 'trash'>('');
   function PageRow(props: { page: Page; depth?: number; favorite?: boolean; ancestors?: string[] }) {
     const depth = () => props.depth || 0;
     const ancestors = () => props.ancestors || [];
@@ -616,7 +619,7 @@ export default function App() {
         </nav>
         <div class="sidebar-scroll" ref={element => requestAnimationFrame(() => { element.scrollTop = stored('fotion-sidebar-scroll', 0); })} onScroll={event => { try { localStorage.setItem('fotion-sidebar-scroll', String(event.currentTarget.scrollTop)); } catch { /* not kept this time */ } }}>
           <For each={sectionOrder()}>{(key, index) => <Show when={key === 'private'} fallback={<Show when={visible().some(p => p.favorite)}>
-            <SidebarSection title="Favoris" pages={favorites()} prefs={sectionPrefs().favorites} onPrefs={prefs => saveSectionPrefs('favorites', prefs)} row={page => <PageRow page={page} favorite/>} onOpen={id => void navigate(id)} canMoveUp={index() > 0} canMoveDown={index() < sectionOrder().length - 1} onMove={direction => moveSection(key, direction)}/>
+            <SidebarSection title="Favoris" pages={favorites()} headerProps={{ classList: { 'drop-inside': utilityDrop() === 'favorites' }, onDragOver: e => { if (!dragPage()) return; e.preventDefault(); setPageDrop(undefined); setUtilityDrop('favorites'); }, onDragLeave: () => setUtilityDrop(''), onDrop: e => { e.preventDefault(); setUtilityDrop(''); const page = pages().find(p => p.id === dragPage()); if (!page) return; if (page.favorite) toast('Cette page est déjà dans les favoris'); else { update({ favorite: true }, page.id); toast(`« ${page.title || 'Sans titre'} » ajoutée aux favoris`); } } }} prefs={sectionPrefs().favorites} onPrefs={prefs => saveSectionPrefs('favorites', prefs)} row={page => <PageRow page={page} favorite/>} onOpen={id => void navigate(id)} canMoveUp={index() > 0} canMoveDown={index() < sectionOrder().length - 1} onMove={direction => moveSection(key, direction)}/>
           </Show>}>
             <SidebarSection title="Privé" pages={roots()} prefs={sectionPrefs().private} onPrefs={prefs => saveSectionPrefs('private', prefs)} row={page => <PageRow page={page}/>} onOpen={id => void navigate(id)} onCreate={() => void create()} canMoveUp={index() > 0} canMoveDown={index() < sectionOrder().length - 1} onMove={direction => moveSection(key, direction)}
               headerProps={{ classList: { 'drop-inside': pageDrop()?.placement === 'root' }, onDragOver: e => { if (!dragPage()) return; e.preventDefault(); setPageDrop({ id: null, placement: 'root' }); }, onDrop: e => { e.preventDefault(); if (dragPage()) void movePage(dragPage(), null, 'root'); } }}
@@ -625,7 +628,8 @@ export default function App() {
           <div class="sidebar-divider"/>
           <button class="utility-link" onClick={() => importInput.click()}><Upload size={17}/>Importer</button>
           <button class="utility-link" onClick={() => folderInput.click()}><FolderOpen size={17}/>Importer un dossier</button>
-          <button class="utility-link" onClick={openTrash}><Trash2 size={17}/>Corbeille</button>
+          {/* A page dropped here goes to the trash, with « Annuler » in the notice (Notion). */}
+          <button class="utility-link" classList={{ 'drop-inside': utilityDrop() === 'trash' }} onClick={openTrash} onDragOver={e => { if (!dragPage()) return; e.preventDefault(); setPageDrop(undefined); setUtilityDrop('trash'); }} onDragLeave={() => setUtilityDrop('')} onDrop={e => { e.preventDefault(); setUtilityDrop(''); const id = dragPage(); if (id) void trash(id); }}><Trash2 size={17}/>Corbeille</button>
         </div>
         <button class="vault-status" onClick={() => setModal('files')}><span class="local-dot"/><span>Enregistré sur cet ordinateur</span><ChevronRight size={13}/></button>
         <div class="sidebar-footer"><button onClick={() => setModal('files')}><FolderOpen size={15}/>Mes fichiers</button><button class="icon-button" aria-label="Aide et raccourcis" onClick={() => setModal('help')}><CircleHelp size={17}/></button></div>

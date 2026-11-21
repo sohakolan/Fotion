@@ -1828,3 +1828,25 @@ test('a trashed page previews read-only from the trash, with restore and delete 
   await expect(page.getByLabel('Titre de la page', { exact: true })).not.toHaveValue(`Jetée ${tag}`);
   expect(((await (await page.request.get('/api/pages')).json()) as { id: string }[]).some(p => p.id === thrown.id)).toBe(false);
 });
+
+test('a page dragged onto the trash or the favourites goes there, with an explicit notice', async ({ page }) => {
+  const tag = Date.now().toString(36);
+  // A negative order puts them first: the section only shows its first pages, and other scenarios add many.
+  const post = async (title: string, order: number) => (await (await page.request.post('/api/pages', { data: { title, icon: '', parent: null, favorite: false, cover: '', content: '', trashed: false, order } })).json()) as { id: string };
+  const thrown = await post(`À jeter ${tag}`, -2), starred = await post(`À aimer ${tag}`, -1);
+  await page.goto('/');
+  const row = (title: string) => page.getByRole('region', { name: 'Privé' }).locator('.page-row', { hasText: title });
+  const stored = async (id: string) => ((await (await page.request.get('/api/pages')).json()) as { id: string; trashed: boolean; favorite: boolean }[]).find(p => p.id === id)!;
+
+  await row(`À jeter ${tag}`).dragTo(page.getByRole('button', { name: 'Corbeille', exact: true }));
+  const notice = page.getByRole('status');
+  await expect(notice).toContainText(`« À jeter ${tag} » déplacée dans la corbeille`);
+  await expect.poll(async () => (await stored(thrown.id)).trashed).toBe(true);
+  await notice.getByRole('button', { name: 'Annuler' }).click();
+  await expect.poll(async () => (await stored(thrown.id)).trashed).toBe(false);
+
+  await row(`À aimer ${tag}`).dragTo(page.getByRole('region', { name: 'Favoris' }).locator('.section-label'));
+  await expect(page.getByRole('status')).toContainText(`« À aimer ${tag} » ajoutée aux favoris`);
+  await expect(page.getByRole('region', { name: 'Favoris' }).locator('.page-row', { hasText: `À aimer ${tag}` })).toBeVisible();
+  await expect.poll(async () => (await stored(starred.id)).favorite).toBe(true);
+});
