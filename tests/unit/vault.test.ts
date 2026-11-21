@@ -322,3 +322,24 @@ test('fotionmark:check lists each page problem with its file, line and a French 
   assert.match(findings[2].message, /« indent » non fermé/);
   assert.match(findings[3].message, /YAML/);
 });
+
+test('titles, icons and property values with YAML pitfalls are saved and read back exactly (FM-022)', t => {
+  const vault = fixture(t);
+  let state = 7;
+  const next = () => { state = (state * 1664525 + 1013904223) >>> 0; return state / 2 ** 32; };
+  const pick = <T,>(list: readonly T[]) => list[Math.floor(next() * list.length)];
+  const tricky = ['null', 'true', 'oui', 'no', 'yes', '~', '007', '1e3', '0x1F', '2026-11-03', '12:30', 'a: b', '- tiret', '# dièse', '"guillemets"', "'apostrophes'", '[liste]', '{objet}', '&ancre', '*alias', '!tag', '|', '>', '%', '@', '`', ' espace devant', 'espace après ', 'deux\nlignes', 'tab\there', '日本', '🙂', '', '---', '...'];
+  const failures: string[] = [];
+  for (let i = 0; i < 200; i++) {
+    const values: Record<string, unknown> = {};
+    for (let k = 0; k < 1 + Math.floor(next() * 4); k++) values[pick(['texte', 'etiquettes', 'nombre', 'date'])] = pick([pick(tricky), [pick(tricky), pick(tricky)].filter(Boolean), Math.round(next() * 1000) / 10]);
+    const page = { ...blank, title: pick(tricky).replace(/\n/g, ' ') || 'Sans', icon: pick(['📝', '#', '*', '🙂']), content: `Texte ${i}`, values };
+    try {
+      const created = vault.create(page), read = vault.read(created.id);
+      // The vault keeps what it is given, an empty text included (the editor removes emptied cells itself).
+      const want = Object.fromEntries(Object.entries(values).filter(([, value]) => !(Array.isArray(value) && !value.length)));
+      if (read.title !== page.title || read.icon !== page.icon || JSON.stringify(read.values ?? {}) !== JSON.stringify(want)) failures.push(`${i}: ${JSON.stringify({ title: page.title, values: want })} → ${JSON.stringify({ title: read.title, values: read.values })}`);
+    } catch (error) { failures.push(`${i}: ${(error as Error).message} ${JSON.stringify(values)}`); }
+  }
+  assert.deepEqual(failures.slice(0, 4), []);
+});
