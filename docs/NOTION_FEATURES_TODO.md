@@ -279,7 +279,7 @@ Format FotionMark : [directive `::database-view`](FOTIONMARK_TODO.md#vues), FM-0
 - [ ] **FN-205** Vue liste : propriétés affichées, icônes et densité.
 - [ ] **FN-206** [PARTIEL] Vue Kanban : groupes, sous-groupes, colonnes vides et déplacement des cartes.
 - [ ] **FN-207** Vue galerie : aperçu, taille des cartes, cadrage et propriétés.
-- [ ] **FN-208** Vue calendrier : mois/semaine selon référence, création et déplacement d’événements.
+- [ ] **FN-208** [PARTIEL] Vue calendrier : mois/semaine selon référence, création et déplacement d’événements.
 - [ ] **FN-209** Vue chronologie : plages, échelles, regroupement et déplacement de dates.
 - [ ] **FN-210** Vue graphique : barres, lignes, anneaux et variantes documentées.
 - [ ] **FN-211** Graphiques : axes, agrégations, couleurs, légendes et export selon référence.
@@ -720,3 +720,5 @@ Page verrouillée (7 novembre 2026) : les vues de base et les propriétés sous 
 Sélecteur de date (7 novembre 2026) : une propriété Date s’affiche « 20 novembre 2026 » et s’édite dans le menu de Notion — champ de saisie (AAAA-MM-JJ, Entrée), mois en toutes lettres, « Aujourd’hui », ‹ ›, grille lundi en tête avec aujourd’hui en rouge et le jour choisi en bleu, « Effacer ». Restent la date de fin, l’heure, le fuseau et le format d’affichage (FM-062). Preuve : capture `date-picker.png`.
 
 Base de données pleine page (7 novembre 2026) : `/base de données pleine page` crée une sous-page qui est la base (`database:` dans son YAML, contenu `::database-view` sans `src`), insère un lien vers elle et l’ouvre ; ses lignes n’apparaissent pas dans la barre latérale. Couleurs du calendrier et des filtres actifs passées sur les jetons du thème (clair et sombre).
+
+Vue calendrier (21 novembre 2026) : `/vue calendrier` crée une base avec une propriété Date, ou « Options de la vue » → Calendrier ; « Afficher le calendrier par » choisit la propriété Date (`dateProperty`). Grille du mois, lundi en tête, aujourd’hui en rouge, ‹ Aujourd’hui › (mois non enregistré) ; chaque page sur le jour de sa date, « + » au survol d’un jour crée une page à cette date, glisser une carte vers un autre jour change sa date (l’heure éventuelle est conservée). Restent la vue semaine, les intervalles sur plusieurs jours, les pages sans date et les propriétés sur les cartes (FN-208 partiel). Preuve : capture `database-calendar.png` du [scénario navigateur](../tests/e2e/database.spec.ts).

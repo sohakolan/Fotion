@@ -190,3 +190,5 @@ FM-071 : attribut `filter` (règles jointes par `and`, dix opérateurs, `today`,
 FM-070 (suite, 7 novembre 2026) : attribut `properties` — propriétés visibles d’une vue, dans l’ordre ; absent quand toutes sont visibles ; une propriété ajoutée depuis la vue y est ajoutée ; les filtres et la recherche portent aussi sur les propriétés masquées. Restent `wrap`, `limit` et le réordonnancement par glisser.
 
 FM-070 (suite) : dispositions `list` et `gallery` ajoutées à l’énumération (valeurs additives, aucune migration).
+
+FM-070, FM-073 (suite) : disposition `calendar` et attribut `dateProperty` (identifiant de la propriété Date qui place les pages) ajoutés, additifs.

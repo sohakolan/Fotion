@@ -130,3 +130,5 @@ export function addProperty(raw: unknown, property: Omit<Property, 'options'> & 
 export const newDatabase = () => ({ properties: [{ id: 'tags', name: 'Étiquettes', type: 'multi-select' }] });
 /** Front matter of a new board database: Notion starts it with a status property. */
 export const newBoardDatabase = () => ({ properties: [{ id: 'status', name: 'Statut', type: 'status' }, { id: 'tags', name: 'Étiquettes', type: 'multi-select' }] });
+/** Front matter of a new calendar database: Notion starts it with a date property. */
+export const newCalendarDatabase = () => ({ properties: [{ id: 'date', name: 'Date', type: 'date' }, { id: 'tags', name: 'Étiquettes', type: 'multi-select' }] });

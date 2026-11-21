@@ -2199,7 +2199,7 @@ h3) {
 .database-gallery .database-new-row { grid-column: 1 / -1; }
 
 /* Locked page: database fields show their values without edit affordances. */
-.database-readonly :is(.database-new-row, .database-add, .database-column-add, .page-property-add, .database-chip-add) { display: none; }
+.database-readonly :is(.database-new-row, .database-add, .database-column-add, .page-property-add, .database-chip-add, .database-calendar-add) { display: none; }
 .database-readonly button:disabled { cursor: default; opacity: 1; }
 .database-readonly .database-tool:disabled { opacity: .4; }
 
@@ -2218,3 +2218,25 @@ h3) {
 .date-picker-day.outside { color: var(--muted); }
 .date-picker-day.today { color: #fff; background: var(--icon-red); border-radius: 50%; }
 .date-picker-day[aria-pressed="true"] { color: #fff; background: var(--blue); }
+
+/* Database calendar layout: month head, weekday row, one cell per day with its pages. */
+.database-calendar { padding: 8px 0; }
+.database-calendar-head { display: flex; align-items: center; gap: 2px; padding: 4px 0 8px; }
+.database-calendar-month { flex: 1; font-weight: 600; font-size: 14px; }
+.database-calendar-month::first-letter { text-transform: uppercase; }
+.database-calendar-nav { height: 24px; min-width: 24px; padding: 0 6px; border-radius: var(--radius); color: var(--muted); font-size: 14px; }
+.database-calendar-nav:hover { background: var(--hover); }
+.database-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+.database-calendar-weekday { padding: 4px 8px; text-align: center; font-size: 12px; color: var(--muted); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.database-calendar-day { min-height: 112px; padding: 4px; display: flex; flex-direction: column; gap: 4px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.database-calendar-day.outside { background: var(--sidebar); }
+.database-calendar-day.outside .database-calendar-number { color: var(--muted); }
+.database-calendar-day.drop-target { background: var(--hover); }
+.database-calendar-day-head { display: flex; align-items: center; justify-content: flex-end; gap: 4px; min-height: 24px; }
+.database-calendar-number { min-width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; color: var(--text); }
+.database-calendar-number.today { color: #fff; background: var(--icon-red); border-radius: 50%; }
+.database-calendar-add { width: 22px; height: 22px; border-radius: var(--radius); color: var(--muted); visibility: hidden; }
+.database-calendar-day:hover .database-calendar-add { visibility: visible; }
+.database-calendar-add:hover { background: var(--hover); }
+.database-calendar-card { padding: 4px 6px; gap: 2px; font-size: 13px; }
+.database-calendar-card .database-card-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

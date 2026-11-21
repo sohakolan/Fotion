@@ -1,10 +1,10 @@
 import { DatabaseView as EngineDatabaseView, FotionMark, type Page } from '../../../../engine';
 import type { Transaction } from '@tiptap/pm/state';
-import { el, freeze, schemaOf, typeIcons, pill, valueEditor, propertyMenu, addPropertyMenu, openPopover, closePopover, store, type DatabaseHost } from '../lib/database-cells';
+import { el, freeze, schemaOf, typeIcons, pill, valueEditor, propertyMenu, addPropertyMenu, openPopover, closePopover, store, formatDay, localToday, monthNames, stepMonth, monthDays, type DatabaseHost } from '../lib/database-cells';
 
 export type { DatabaseHost } from '../lib/database-cells';
 type Property = FotionMark.Property;
-const layouts = [['table', 'Tableau', '⊞'], ['board', 'Kanban', '▥'], ['list', 'Liste', '☰'], ['gallery', 'Galerie', '▦']] as const;
+const layouts = [['table', 'Tableau', '⊞'], ['board', 'Kanban', '▥'], ['list', 'Liste', '☰'], ['gallery', 'Galerie', '▦'], ['calendar', 'Calendrier', '▤']] as const;
 const groupable = (property: Property) => property.type === 'select' || property.type === 'status';
 const titleProperty: Property = { id: 'title', name: 'Nom', type: 'text', options: [] };
 const operatorLabels: Record<FotionMark.Operator, string> = { '=': 'Est', '!=': 'N’est pas', '<': 'Inférieur à', '>': 'Supérieur à', '<=': 'Inférieur ou égal à', '>=': 'Supérieur ou égal à', contains: 'Contient', 'not contains': 'Ne contient pas', 'is empty': 'Est vide', 'is not empty': 'N’est pas vide' };
@@ -35,7 +35,7 @@ const select = (label: string, choices: readonly (readonly [string, string])[], 
 };
 
 /**
- * Notion's database views (table, board). Rows are the pages whose parent is the database; values are their
+ * Notion's database views (table, board, list, gallery, calendar). Rows are the pages whose parent is the database; values are their
  * front matter keys. The view holds no data: every change goes through the host, which saves the page files.
  */
 export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
@@ -50,6 +50,8 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
       const source = () => (settings().src as string | undefined) || host.pageId();
       /** Notion's view search is not saved: it lasts while the page is open. */
       let search: string | undefined;
+      /** The month a calendar shows is not saved either: it opens on the current month. */
+      let month = localToday().slice(0, 7);
       /** View settings live in the directive: `layout`, `groupBy`, `filter`, `sort`. Defaults are never written. */
       const setAttributes = (patch: Record<string, string | undefined>) => {
         const pos = getPos(); if (typeof pos !== 'number' || !editor.isEditable) return;
@@ -76,6 +78,16 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
             button.setAttribute('aria-label', property.name);
             button.addEventListener('click', () => { toggleProperty(database, property.id); viewMenu(anchor, host.pages().find(p => p.id === database.id) ?? database); });
             box.append(button);
+          }
+          if (settings().layout === 'calendar') {
+            box.append(el('div', 'popover-heading', 'Afficher le calendrier par'));
+            for (const property of schemaOf(database).filter(p => p.type === 'date')) {
+              const button = el('button', 'kit-menu-item'); button.type = 'button';
+              button.append(el('span', 'database-type-icon', typeIcons[property.type]), property.name);
+              if (dateProperty(database)?.id === property.id) button.append(el('span', 'database-menu-check', '✓'));
+              button.addEventListener('click', () => { closePopover(); setAttributes({ dateProperty: property.id }); });
+              box.append(button);
+            }
           }
           if (settings().layout !== 'board') return;
           box.append(el('div', 'popover-heading', 'Grouper par'));
@@ -222,6 +234,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         return [];
       }).filter(([, value]) => value !== undefined));
       const groupBy = (database: Page) => { const properties = schemaOf(database).filter(groupable); return properties.find(p => p.id === settings().groupBy) ?? properties[0]; };
+      const dateProperty = (database: Page) => { const properties = schemaOf(database).filter(p => p.type === 'date'); return properties.find(p => p.id === settings().dateProperty) ?? properties[0]; };
       const newRow = async (database: Page, values?: Record<string, unknown>) => {
         const merged = { ...filterValues(database), ...values };
         const created = await host.createRow(database.id, Object.keys(merged).length ? merged : undefined);
@@ -328,6 +341,53 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         return wrap;
       }
 
+      /** Notion's calendar: the weeks of a month, each page on the day of its date; « + » on a day, drag to move. */
+      function calendar(database: Page, rows: Page[]) {
+        const date = dateProperty(database), wrap = el('div', 'database-calendar');
+        if (!date) { wrap.append(el('div', 'database-missing', 'Ajoutez une propriété Date pour placer les pages sur le calendrier.')); return wrap; }
+        const dayOf = (row: Page) => { const value = FotionMark.readCell(date, row.values?.[date.id]); return typeof value === 'string' ? value.slice(0, 10) : ''; };
+        const head = el('div', 'database-calendar-head');
+        const navigation = (label: string, text: string, delta: number) => {
+          const b = el('button', 'database-calendar-nav', text); b.type = 'button'; b.setAttribute('aria-label', label);
+          b.addEventListener('click', () => { month = delta ? stepMonth(month, delta) : localToday().slice(0, 7); render(); }); return b;
+        };
+        head.append(el('span', 'database-calendar-month', monthNames(month)), navigation('Mois précédent', '‹', -1), navigation('Aujourd’hui', 'Aujourd’hui', 0), navigation('Mois suivant', '›', 1));
+        const grid = el('div', 'database-calendar-grid');
+        grid.append(...['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'].map(day => el('div', 'database-calendar-weekday', day)));
+        const days = monthDays(month), today = localToday();
+        // Six weeks always fit; a last week wholly in the next month is dropped, as Notion shows five rows then.
+        if (days.slice(35).every(day => day.slice(0, 7) !== month)) days.length = 35;
+        for (const day of days) {
+          const cell = el('div', 'database-calendar-day'); cell.dataset.day = day;
+          cell.classList.toggle('outside', day.slice(0, 7) !== month);
+          const number = el('span', `database-calendar-number${day === today ? ' today' : ''}`, String(Number(day.slice(8))));
+          const add = el('button', 'database-calendar-add', '+'); add.type = 'button'; add.setAttribute('aria-label', `Nouvelle page le ${formatDay(day)}`);
+          add.addEventListener('click', () => void newRow(database, { [date.id]: day }));
+          const top = el('div', 'database-calendar-day-head'); top.append(add, number); cell.append(top);
+          for (const row of rows.filter(r => dayOf(r) === day)) {
+            const card = el('div', 'database-card database-calendar-card'); card.draggable = editor.isEditable; card.dataset.row = row.id;
+            const title = el('button', 'database-card-title', row.title || 'Sans titre'); title.type = 'button';
+            if (row.icon) title.prepend(el('span', 'database-card-icon', row.icon));
+            title.addEventListener('click', () => host.open(row.id));
+            card.addEventListener('dragstart', event => { event.dataTransfer?.setData('application/x-fotion-row', row.id); card.classList.add('dragging'); });
+            card.addEventListener('dragend', () => card.classList.remove('dragging'));
+            card.append(title); cell.append(card);
+          }
+          cell.addEventListener('dragover', event => { if (event.dataTransfer?.types.includes('application/x-fotion-row')) { event.preventDefault(); cell.classList.add('drop-target'); } });
+          cell.addEventListener('dragleave', () => cell.classList.remove('drop-target'));
+          cell.addEventListener('drop', event => {
+            event.preventDefault(); cell.classList.remove('drop-target');
+            const row = host.pages().find(page => page.id === event.dataTransfer?.getData('application/x-fotion-row'));
+            // Only the day changes: a time after it (`T10:00`) is kept.
+            const stored = row && FotionMark.readCell(date, row.values?.[date.id]);
+            if (row && dayOf(row) !== day) store(host, database, row, date, FotionMark.writeCell(date, day + (typeof stored === 'string' ? stored.slice(10) : '')));
+          });
+          grid.append(cell);
+        }
+        wrap.append(head, grid);
+        return wrap;
+      }
+
       function render() {
         dom.classList.remove('database-readonly');
         // A field being typed in is never replaced; the view re-renders when it loses focus.
@@ -355,7 +415,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         const content = el('div', 'database-content');
         const body = () => {
           const shown = FotionMark.queryRows(rows, schemaOf(database), { filter: filters(), sort: sorts(), search });
-          content.replaceChildren(layout[0] === 'board' ? board(database, properties, shown) : layout[0] === 'table' ? table(database, properties, shown) : pages(database, properties, shown, layout[0]));
+          content.replaceChildren(layout[0] === 'board' ? board(database, properties, shown) : layout[0] === 'table' ? table(database, properties, shown) : layout[0] === 'calendar' ? calendar(database, shown) : pages(database, properties, shown, layout[0]));
           if (!editor.isEditable) freeze(content);
         };
         const chips = toolbar(database, tabs, body);
@@ -372,7 +432,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         dom,
         update(updated) { if (updated.type !== current.type) return false; current = updated; render(); return true; },
         // Keys, clicks and card drags inside the view belong to its fields, not to the document.
-        stopEvent: event => !!(event.target as HTMLElement).closest?.('input, button, select, .database-card, .database-column'),
+        stopEvent: event => !!(event.target as HTMLElement).closest?.('input, button, select, .database-card, .database-column, .database-calendar-day'),
         ignoreMutation: () => true,
         destroy() { lock.disconnect(); editor.off('transaction', changed); dom.removeEventListener('focusout', refocusOut); closePopover(); },
       };

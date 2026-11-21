@@ -278,3 +278,33 @@ test('a full-page database is a linked child page whose view shows its own rows'
   expect(pages.find(p => p.title === 'Dune')!.parent).toBe(database.id);
   expect(pages.find(p => p.id === host.id)!.content).toContain(`::link-to-page{page=${database.id}}`);
 });
+
+test('a calendar places pages on their date, creates one on a day and moves it by dragging', async ({ page }) => {
+  const host = await createDocument(page, 'Agenda');
+  await slash(page, '/vue calendrier', 'Vue calendrier');
+  const view = page.locator('.fm-database-view');
+  const month = new Date().toLocaleDateString('sv-SE').slice(0, 7), tenth = `${month}-10`, eleventh = `${month}-11`;
+  await expect(view.locator('.database-calendar-month')).toHaveText(new Date().toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }));
+  await expect(view.locator('.database-calendar-number.today')).toHaveCount(1);
+
+  const day = view.locator(`.database-calendar-day[data-day="${tenth}"]`);
+  await day.hover();
+  await day.locator('.database-calendar-add').click();
+  await expect(day.locator('.database-calendar-card')).toHaveCount(1);
+  await day.locator('.database-calendar-card').dragTo(view.locator(`.database-calendar-day[data-day="${eleventh}"]`));
+  await expect(view.locator(`.database-calendar-day[data-day="${eleventh}"] .database-calendar-card`)).toHaveCount(1);
+  await expect(day.locator('.database-calendar-card')).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath('database-calendar.png') });
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const pages = await stored(page);
+  const database = pages.find(p => p.database && p.parent === host.id)!;
+  expect(database.database!.properties.map(p => p.type)).toEqual(['date', 'multi-select']);
+  expect(pages.find(p => p.parent === database.id)!.values).toEqual({ date: eleventh });
+  expect(pages.find(p => p.id === host.id)!.content).toContain(`::database-view{src=${database.id} layout=calendar}`);
+
+  // The month is browsed without being saved.
+  await view.getByRole('button', { name: 'Mois suivant' }).click();
+  await expect(view.locator(`.database-calendar-day[data-day="${eleventh}"]`)).toHaveCount(0);
+  await view.getByRole('button', { name: 'Aujourd’hui' }).click();
+  await expect(view.locator(`.database-calendar-day[data-day="${eleventh}"] .database-calendar-card`)).toHaveCount(1);
+});

@@ -35,6 +35,7 @@ const catalogue: SlashCommand[] = [
   { id: 'databaseBoard', label: 'Vue kanban', description: 'Base de données en colonnes, regroupée par statut.', group: 'Bases de données', aliases: 'database board kanban base de données vue colonnes statut' },
   { id: 'databaseFull', label: 'Base de données pleine page', description: 'Sous-page qui est une base de données.', group: 'Bases de données', aliases: 'database full page base de données pleine page bdd db' },
   { id: 'databaseList', label: 'Vue liste', description: 'Base de données en liste de pages.', group: 'Bases de données', aliases: 'database list liste base de données vue' },
+  { id: 'databaseCalendar', label: 'Vue calendrier', description: 'Base de données placée sur un calendrier mensuel.', group: 'Bases de données', aliases: 'database calendar calendrier mois agenda base de données vue date' },
   { id: 'databaseGallery', label: 'Vue galerie', description: 'Base de données en grille de cartes.', group: 'Bases de données', aliases: 'database gallery galerie cartes base de données vue grille' },
   { id: 'math', label: 'Équation', description: 'Affichez une formule mathématique en LaTeX.', group: 'Avancés', aliases: 'math latex equation équation formule tex' },
   { id: 'button', label: 'Bouton', description: 'Insérez des blocs prédéfinis en un clic.', group: 'Avancés', aliases: 'button bouton template modèle' },

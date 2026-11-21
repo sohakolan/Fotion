@@ -122,8 +122,15 @@ export function optionPicker(anchor: HTMLElement, target: Target) {
 
 /** `2026-11-20` → « 20 novembre 2026 », as Notion shows a date property. */
 export const formatDay = (iso: string) => new Date(`${iso.slice(0, 10)}T00:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
-const localToday = () => new Date().toLocaleDateString('sv-SE');
-const monthNames = (month: string) => new Date(`${month}-01T00:00:00`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+export const localToday = () => new Date().toLocaleDateString('sv-SE');
+export const monthNames = (month: string) => new Date(`${month}-01T00:00:00`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+/** `2026-11` moved by `delta` months. */
+export const stepMonth = (month: string, delta: number) => { const [y, m] = month.split('-').map(Number); return new Date(Date.UTC(y, m - 1 + delta, 1)).toISOString().slice(0, 7); };
+/** The 42 days (six weeks, Monday first) of a month grid, as ISO days. */
+export function monthDays(month: string) {
+  const [y, m] = month.split('-').map(Number), first = new Date(Date.UTC(y, m - 1, 1)), start = Date.UTC(y, m - 1, 1 - (first.getUTCDay() + 6) % 7);
+  return Array.from({ length: 42 }, (_, i) => new Date(start + i * 86_400_000).toISOString().slice(0, 10));
+}
 
 /** Notion's date menu: typed date, month grid (Monday first, today and the chosen day marked), « Effacer ». */
 export function datePicker(anchor: HTMLElement, target: Target) {
@@ -140,15 +147,13 @@ export function datePicker(anchor: HTMLElement, target: Target) {
       if (property && FotionMark.writeCell(property, day) !== undefined) { set(day); closePopover(); } else field.setAttribute('aria-invalid', 'true');
     });
     const head = el('div', 'date-picker-head'), grid = el('div', 'date-picker-grid');
-    const step = (delta: number) => { const [y, m] = month.split('-').map(Number); month = new Date(Date.UTC(y, m - 1 + delta, 1)).toISOString().slice(0, 7); draw(); };
+    const step = (delta: number) => { month = stepMonth(month, delta); draw(); };
     function draw() {
       const navigation = (label: string, text: string, action: () => void) => { const b = el('button', 'date-picker-nav', text); b.type = 'button'; b.setAttribute('aria-label', label); b.addEventListener('click', action); return b; };
       head.replaceChildren(el('span', 'date-picker-month', monthNames(month)), navigation('Aujourd’hui', 'Aujourd’hui', () => { month = localToday().slice(0, 7); draw(); }), navigation('Mois précédent', '‹', () => step(-1)), navigation('Mois suivant', '›', () => step(1)));
       grid.replaceChildren(...['lu', 'ma', 'me', 'je', 've', 'sa', 'di'].map(day => el('span', 'date-picker-weekday', day)));
-      const [y, m] = month.split('-').map(Number), first = new Date(Date.UTC(y, m - 1, 1)), start = Date.UTC(y, m - 1, 1 - (first.getUTCDay() + 6) % 7);
       const chosen = current(), today = localToday();
-      for (let i = 0; i < 42; i++) {
-        const day = new Date(start + i * 86_400_000).toISOString().slice(0, 10);
+      for (const day of monthDays(month)) {
         const button = el('button', 'date-picker-day', String(Number(day.slice(8)))); button.type = 'button';
         button.setAttribute('aria-label', formatDay(day));
         button.classList.toggle('outside', day.slice(0, 7) !== month); button.classList.toggle('today', day === today);
@@ -283,7 +288,7 @@ export function renderProperties(container: HTMLElement, host: DatabaseHost, row
 export function freeze(container: HTMLElement) {
   container.classList.add('database-readonly');
   for (const field of container.querySelectorAll<HTMLInputElement | HTMLButtonElement>('input, button')) {
-    if (field.matches('.database-open, .database-card-title, .database-search, .database-tool[aria-label="Rechercher"]')) continue;
+    if (field.matches('.database-open, .database-card-title, .database-calendar-nav, .database-search, .database-tool[aria-label="Rechercher"]')) continue;
     if (field instanceof HTMLInputElement && field.type !== 'checkbox') field.readOnly = true; else field.disabled = true;
   }
 }
