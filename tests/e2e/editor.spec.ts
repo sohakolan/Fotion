@@ -989,3 +989,23 @@ test('lists continue with Enter, end on an empty item, indent with Tab and outde
   const content = (await (await page.request.get('/api/pages')).json() as { id: string; content: string }[]).find(p => p.id === created.id)!.content;
   expect(content.trim()).toBe('- un\n  - deux\n- trois\n\naprès');
 });
+
+test('Enter and Shift+Enter in headings, paragraphs, quotes and code blocks', async ({ page }) => {
+  const created = await createDocument(page, '## Titre\n\nTexte\n\n> Citation\n\n```\ncode\n```');
+  // ProseMirror reads a caret moved by End on the next selectionchange: wait for it before Enter.
+  const at = async (selector: string) => { await page.locator(selector).first().click(); await page.waitForTimeout(100); await page.keyboard.press('End'); await page.waitForTimeout(50); };
+  // A heading: Enter starts a paragraph below.
+  await at('.prose h2'); await page.keyboard.press('Enter'); await page.keyboard.type('sous le titre');
+  // A paragraph: Shift+Enter breaks the line inside it.
+  await at('.prose > p:text("Texte")'); await page.keyboard.press('Shift+Enter'); await page.keyboard.type('suite');
+  // A quote: Shift+Enter stays in the quote.
+  await at('.prose blockquote p'); await page.keyboard.press('Shift+Enter'); await page.keyboard.type('seconde ligne');
+  // A code block: Enter is a new line of code.
+  await at('.prose pre code'); await page.keyboard.press('Enter'); await page.keyboard.type('ligne 2');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const content = (await (await page.request.get('/api/pages')).json() as { id: string; content: string }[]).find(p => p.id === created.id)!.content;
+  expect(content).toContain('## Titre\n\nsous le titre');
+  expect(content).toMatch(/Texte(\\|  )\nsuite/);
+  expect(content).toMatch(/> Citation(\\|  )\n> seconde ligne/);
+  expect(content).toContain('```\ncode\nligne 2\n```');
+});

@@ -43,7 +43,7 @@ Références : [S01](NOTION_REFERENCE.md#s01), [S05](NOTION_REFERENCE.md#s05).
 
 - [ ] **FN-025** [PARTIEL] Saisir, modifier et effacer du texte sans perte de sélection ni saut de défilement.
 - [ ] **FN-026** [PARTIEL] Insérer un paragraphe, scinder un bloc avec Entrée et fusionner avec Retour arrière.
-- [ ] **FN-027** Reproduire Entrée et Maj+Entrée dans chaque type de bloc et à ses frontières.
+- [ ] **FN-027** [PARTIEL] Reproduire Entrée et Maj+Entrée dans chaque type de bloc et à ses frontières.
 - [ ] **FN-028** [PARTIEL] Distinguer sélection de texte, sélection d’un bloc et sélection de plusieurs blocs.
 - [ ] **FN-029** [PARTIEL] Étendre une sélection avec Maj+clic, Maj+flèches et navigation au clavier.
 - [x] **FN-030** Sélectionner un ensemble de blocs en traçant un rectangle dans la marge.
@@ -784,3 +784,5 @@ Collage brut (21 novembre 2026) : ⌘/Ctrl+V garde le gras et l’italique d’u
 Collages externes (21 novembre 2026) : vérifiés par un scénario navigateur avec du HTML type — Google Docs (le `<b style="font-weight:normal">` englobant n’ajoute pas de gras, le vrai gras reste), Word (classes `Mso…`, `<o:p>` écartés, titre conservé), page web (`<script>`, `<style>` écartés, liste conservée). Le comportement vient de Tiptap et ProseMirror, sans code propre à Fotion. Restent les tableaux et couleurs collés depuis ces sources, et Notion lui-même (FN-034 partiel). Preuve : [scénario navigateur](../tests/e2e/editor.spec.ts).
 
 Collage Markdown (21 novembre 2026) : un texte brut sans HTML qui ressemble à du Markdown (titre, liste, tâche, citation, bloc de code, tableau, gras ou lien ; `looksLikeMarkdown`) est collé comme des blocs ; le contenu d’un bloc de code reste du texte (`/page`, `# …` n’ouvrent ni menu ni titre) ; jamais de conversion à l’intérieur d’un bloc de code ; ⌘/Ctrl+Maj+V colle toujours le texte brut. Avant, chaque ligne devenait un paragraphe littéral. Les directives FotionMark (`::nom`, `:::nom`) collées depuis un fichier deviennent leurs blocs (colonnes avec leurs largeurs, etc.). FN-035 : reste l’explication d’un collage refusé. Preuves : test unitaire `looksLikeMarkdown`, [scénario navigateur](../tests/e2e/editor.spec.ts).
+
+Entrée et Maj+Entrée (21 novembre 2026) : vérifiés par un scénario navigateur jusqu’au Markdown enregistré — après un titre, Entrée ouvre un paragraphe ; dans un paragraphe et dans une citation, Maj+Entrée coupe la ligne sans changer de bloc ; dans un bloc de code, Entrée ajoute une ligne de code. Restent les encadrés, listes dépliantes, tâches et tableaux, et les frontières (début de bloc, bloc vide) (FN-027 partiel). Preuve : [scénario navigateur](../tests/e2e/editor.spec.ts).
