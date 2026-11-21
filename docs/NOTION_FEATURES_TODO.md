@@ -226,7 +226,7 @@ Format FotionMark : [format disque des bases](FOTIONMARK_TODO.md#format-disque) 
 - [ ] **FN-166** [PARTIEL] Créer une base pleine page et une base intégrée.
 - [ ] **FN-167** [PARTIEL] Créer chaque ligne comme une page éditable avec propriétés et contenu.
 - [ ] **FN-168** Distinguer base de données, source de données et vue.
-- [ ] **FN-169** Relier une source existante sans dupliquer les données.
+- [ ] **FN-169** [PARTIEL] Relier une source existante sans dupliquer les données.
 - [ ] **FN-170** Gérer plusieurs sources lorsque la référence le permet.
 - [ ] **FN-171** Renommer, décrire, déplacer et dupliquer une base.
 - [ ] **FN-172** [PARTIEL] Créer, renommer, réordonner, masquer et supprimer des propriétés.
@@ -764,3 +764,5 @@ Modèles de base (21 novembre 2026) : « Modèles ⌄ » dans la barre de la vue
 Ordre manuel (21 novembre 2026) : sans tri, toutes les vues suivent l’ordre de la base (`database.order` dans le schéma, jamais dans les lignes) ; une nouvelle page, une copie ou une page créée depuis un modèle s’ajoute à la fin ; dans le Kanban, une carte lâchée sur une autre se place avant elle (et prend la valeur de sa colonne). Avant, l’ordre sans tri dépendait de la lecture du dossier. Dans le tableau, ⋮⋮ (au survol, sans tri) glisse une ligne avant une autre ; en liste et en galerie, l’élément entier se glisse. Dans le Kanban, glisser l’en-tête d’une colonne avant une autre réordonne les options de la propriété dans le schéma, donc les groupes (comme Notion). Restent les sous-groupes (FN-219 partiel). Preuves : test unitaire FotionMark, [scénario navigateur](../tests/e2e/database.spec.ts).
 
 Vue graphique (21 novembre 2026) : `/vue graphique` (base avec Statut) ou Options de la vue → Graphique ; compte les pages par option de la propriété de regroupement (« Grouper par », comme le Kanban, « Sans … » si besoin) ; « Type de graphique » Barres (hauteur relative, nombre au-dessus) ou Anneau (total au centre, légende) ; couleurs des options ; résumé texte pour les lecteurs d’écran. Filtres et recherche s’appliquent. « Axe Y » : nombre de pages, ou somme, moyenne, min, max d’une propriété Nombre par groupe (`chartValue=prix:sum`), affichés dans le format du nombre. « Lignes » (`chartType=line`) relie un point par groupe, dans l’ordre des options. Restent l’axe X sur une date, les barres horizontales et l’export (FN-210, FN-211 partiels). Preuve : capture `database-chart.png`.
+
+Vue liée (21 novembre 2026) : `/vue liée` (« Vue liée de base de données ») ouvre la recherche limitée aux bases du coffre ; le choix insère `::database-view{src=<base>}` à la place de la ligne vide : la base s’affiche ici sans qu’aucune page ne soit copiée, avec ses propres réglages de vue. Restent plusieurs vues d’une même base dans un bloc à onglets (FN-202) et les sources multiples (FN-169, FN-170 partiels). Preuve : [scénario navigateur](../tests/e2e/database.spec.ts).

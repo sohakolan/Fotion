@@ -35,6 +35,7 @@ const blockActions: Record<string, { icon: () => JSX.Element; action: (chain: Ch
   databaseGallery: { icon: () => <LayoutGrid size={18}/>, action: c => c },
   databaseCalendar: { icon: () => <Calendar size={18}/>, action: c => c },
   databaseChart: { icon: () => <ChartColumn size={18}/>, action: c => c },
+  databaseLinked: { icon: () => <Link size={18}/>, action: c => c },
   link: { icon: () => <ArrowUpRight size={18}/>, action: c => c },
   math: { icon: () => <Sigma size={18}/>, action: c => c.insertContent({ type: 'blockMath', attrs: { latex: '' } }) },
   button: { icon: () => <MousePointerClick size={18}/>, action: c => c.insertContent({ type: 'button', attrs: { label: 'Nouvelle tâche', attributes: {} }, content: [{ type: 'taskList', content: [{ type: 'taskItem', attrs: { checked: false }, content: [{ type: 'paragraph' }] }] }] }) },
@@ -79,9 +80,9 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
   const [mediaDraft, setMediaDraft] = createSignal<{ kind: MediaKind; pos: number; replace?: number }>();
   const [emojiAt, setEmojiAt] = createSignal<{ x: number; y: number }>();
   const [dateEdit, setDateEdit] = createSignal<{ pos: number; x: number; y: number }>();
-  const [pagePicker, setPagePicker] = createSignal<{ purpose: 'link' | 'move'; pos: number; x: number; y: number; query: string }>();
-  const pickerPages = createMemo(() => { const picker = pagePicker(); if (!picker) return []; const q = normalizeSearch(picker.query); return props.pages.filter(page => !page.trashed && (picker.purpose === 'link' || page.id !== props.pageId) && normalizeSearch(page.title || 'Sans titre').includes(q)).slice(0, 30); });
-  function openPagePicker(purpose: 'link' | 'move', pos: number) {
+  const [pagePicker, setPagePicker] = createSignal<{ purpose: 'link' | 'move' | 'view'; pos: number; x: number; y: number; query: string }>();
+  const pickerPages = createMemo(() => { const picker = pagePicker(); if (!picker) return []; const q = normalizeSearch(picker.query); return props.pages.filter(page => !page.trashed && (picker.purpose === 'view' ? !!FotionMark.readDatabase(page.database) : picker.purpose === 'link' || page.id !== props.pageId) && normalizeSearch(page.title || 'Sans titre').includes(q)).slice(0, 30); });
+  function openPagePicker(purpose: 'link' | 'move' | 'view', pos: number) {
     const coords = editor.view.coordsAtPos(editor.state.selection.from);
     setPagePicker({ purpose, pos, query: '', x: Math.max(8, Math.min(coords.left, window.innerWidth - 328)), y: Math.max(8, Math.min(coords.bottom + 8, window.innerHeight - 360)) });
   }
@@ -132,8 +133,9 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
     const picker = pagePicker(); if (!picker) return;
     setPagePicker(undefined);
     const node = editor.state.doc.nodeAt(picker.pos); if (!node) return;
-    if (picker.purpose === 'link') {
-      const block = { type: 'link-to-page', attrs: { attributes: { page: page.id } } };
+    if (picker.purpose === 'link' || picker.purpose === 'view') {
+      // A linked view shows an existing database here without copying it (`::database-view{src=…}`).
+      const block = picker.purpose === 'view' ? { type: 'database-view', attrs: { attributes: { src: page.id }, label: null } } : { type: 'link-to-page', attrs: { attributes: { page: page.id } } };
       const empty = node.type.name === 'paragraph' && !node.content.size;
       editor.chain().focus().insertContentAt(empty ? { from: picker.pos, to: picker.pos + node.nodeSize } : picker.pos + node.nodeSize, block).run();
       return;
@@ -223,7 +225,7 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
       const pos = editor.state.selection.from;
       void props.onCreateSubpage('', { database: layout === 'board' || layout === 'chart' ? FotionMark.newBoardDatabase() : layout === 'calendar' ? FotionMark.newCalendarDatabase() : FotionMark.newDatabase() }).then(page => { if (page) { insertBlockHere(pos, { type: 'database-view', attrs: { attributes: { src: page.id, ...(layout !== 'table' ? { layout } : {}) }, label: null } }); continueBelowBlock(); } });
     }
-    if (item.id === 'link') { const block = blockAt(editor.state.doc, editor.state.selection.from); if (block) openPagePicker('link', block.pos); }
+    if (item.id === 'link' || item.id === 'databaseLinked') { const block = blockAt(editor.state.doc, editor.state.selection.from); if (block) openPagePicker(item.id === 'link' ? 'link' : 'view', block.pos); }
     if (mediaKinds.includes(item.id as MediaKind)) setMediaDraft({ kind: item.id as MediaKind, pos: editor.state.selection.from });
   };
   /** Commands that act on the block around the cursor, reached from the slash menu or the keyboard. */
@@ -622,8 +624,8 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
       <Switch checked={!!dateNode()!.attrs.reminder} onChange={reminder => updateDate({ reminder })}>Rappel</Switch>
       <MenuItem icon={<Trash2 size={16}/>} onClick={() => { const edit = dateEdit()!; editor.chain().focus().deleteRange({ from: edit.pos, to: edit.pos + 1 }).run(); setDateEdit(undefined); }}>Supprimer</MenuItem>
     </Menu></Show>
-    <Show when={pagePicker()}>{picker => <><div class="dismiss-layer" onClick={() => { setPagePicker(undefined); editor.commands.focus(); }}/><Menu label={picker().purpose === 'link' ? 'Lien vers une page' : 'Déplacer vers'} class="page-picker" style={{ position: 'fixed', left: `${picker().x}px`, top: `${picker().y}px` }} onKeyDown={e => { if (e.key === 'Enter' && pickerPages()[0]) { e.preventDefault(); void pickPage(pickerPages()[0]); } }}>
-      <MenuSearch autofocus label="Rechercher une page" placeholder={picker().purpose === 'link' ? 'Lien vers une page…' : 'Déplacer le bloc vers…'} value={picker().query} onInput={query => setPagePicker({ ...picker(), query })}/>
+    <Show when={pagePicker()}>{picker => <><div class="dismiss-layer" onClick={() => { setPagePicker(undefined); editor.commands.focus(); }}/><Menu label={({ link: 'Lien vers une page', move: 'Déplacer vers', view: 'Vue liée de base de données' })[picker().purpose]} class="page-picker" style={{ position: 'fixed', left: `${picker().x}px`, top: `${picker().y}px` }} onKeyDown={e => { if (e.key === 'Enter' && pickerPages()[0]) { e.preventDefault(); void pickPage(pickerPages()[0]); } }}>
+      <MenuSearch autofocus label="Rechercher une page" placeholder={({ link: 'Lien vers une page…', move: 'Déplacer le bloc vers…', view: 'Choisir une base de données…' })[picker().purpose]} value={picker().query} onInput={query => setPagePicker({ ...picker(), query })}/>
       <For each={pickerPages()}>{page => <MenuItem icon={<span>{page.icon || '📄'}</span>} onClick={() => void pickPage(page)}>{page.title || 'Sans titre'}</MenuItem>}</For>
       <Show when={!pickerPages().length}><p class="empty-message">Aucune page trouvée.</p></Show>
     </Menu></>}</Show>

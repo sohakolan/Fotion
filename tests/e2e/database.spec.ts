@@ -969,3 +969,22 @@ test('a chart can sum a number per group instead of counting pages', async ({ pa
   await expect(view.locator('.database-chart-line')).toHaveAttribute('points', '5,95 50,49.85 95,5');
   await expect(view.locator('.database-chart-tick .database-chart-label')).toHaveText(['Pas commencé', 'En cours', 'Terminé']);
 });
+
+test('a linked view shows an existing database without copying it', async ({ page }) => {
+  const database = await post(page, { title: 'Bibliothèque', database: { properties: [] } });
+  await post(page, { title: 'Dune', parent: database.id });
+  const host = await createDocument(page, 'Lectures en cours');
+  const before = (await stored(page)).length;
+  await slash(page, '/vue liée', 'Vue liée de base de données');
+  const picker = page.locator('.page-picker');
+  await picker.getByLabel('Rechercher une page').fill('Biblio');
+  await expect(picker.getByRole('menuitem')).toHaveCount(1);
+  await picker.getByRole('menuitem', { name: /Bibliothèque/ }).click();
+  const view = page.locator('.fm-database-view');
+  await expect(view.getByLabel('Nom de la ligne')).toHaveValue('Dune');
+  await expect(view.getByLabel('Nom de la base de données')).toHaveValue('Bibliothèque');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const pages = await stored(page);
+  expect(pages.find(p => p.id === host.id)!.content).toContain(`::database-view{src=${database.id}}`);
+  expect(pages).toHaveLength(before);
+});
