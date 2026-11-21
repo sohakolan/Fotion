@@ -1336,6 +1336,8 @@ test('modals keep Tab inside, close on Escape and give focus back to what opened
     const name = await opener.textContent();
     await opener.focus(); await page.keyboard.press('Enter');
     await expect(page.locator('.modal')).toBeVisible();
+    // The modal focuses its first control on the next frame.
+    await expect.poll(inside).toBe(true);
     for (const key of ['Tab', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab']) { await page.keyboard.press(key); expect(await inside(), `${name} ${key}`).toBe(true); }
     await page.keyboard.press('Escape');
     await expect(page.locator('.modal')).toHaveCount(0);
