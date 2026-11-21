@@ -1,7 +1,7 @@
 export type { Page, PageEdit, PageVersion, PageSnapshot } from './models/page';
 export { pageHref, pageIdFromHref, normalizeSearch, countWords, countCharacters, previewText, coverImage, resolveImportLink } from './pages/page-links';
 export { PageIndex, recencyGroup, wikiTarget, type RecencyGroup } from './pages/page-index';
-export { byOrder, planPageMove, descendantIds, type PagePlacement } from './pages/page-move';
+export { byOrder, planPageMove, descendantIds, exportTree, type PagePlacement } from './pages/page-move';
 export { blockAt, moveBlockTransaction, isListItem, dropInside, dropContainers, type Block } from './operations/block-move';
 export { BlockSelection, blockRange, extendBlockSelection, duplicateBlocks, moveBlocks, moveSelectionTo } from './operations/block-selection';
 export { convertToggle, type ToggleTarget } from './operations/toggle-conversion';
@@ -34,4 +34,4 @@ export { TableOfContents } from './document/table-of-contents';
 export { tableExtension } from './document/table';
 export { imageExtension } from './document/image';
 export { TextColor, textColors, colorId, type ColorId } from './document/colors';
-export { readZip, withoutNotionId } from './pages/zip';
+export { readZip, writeZip, withoutNotionId } from './pages/zip';

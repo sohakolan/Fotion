@@ -27,3 +27,26 @@ export async function readZip(data: ArrayBuffer): Promise<{ path: string; bytes:
 
 /** A Notion export name without the 32-character id Notion appends: `Projets 1a2b…3c.md` → `Projets.md`. */
 export const withoutNotionId = (name: string) => name.replace(/ [0-9a-f]{32}(?=(\.[a-z0-9]+)?$)/i, '');
+
+const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+const crc32 = (bytes: Uint8Array) => { let c = 0xffffffff; for (const byte of bytes) c = crcTable[(c ^ byte) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+
+/** A ZIP archive of files, stored without compression (Markdown is small; images are compressed already). UTF-8 names. */
+export function writeZip(files: { path: string; bytes: Uint8Array }[]): Uint8Array {
+  const encoder = new TextEncoder(), parts: Uint8Array[] = [], central: Uint8Array[] = [];
+  let offset = 0;
+  for (const file of files) {
+    const name = encoder.encode(file.path), crc = crc32(file.bytes);
+    const local = new Uint8Array(30), l = new DataView(local.buffer);
+    l.setUint32(0, 0x04034b50, true); l.setUint16(4, 20, true); l.setUint16(6, 0x0800, true); l.setUint32(14, crc, true); l.setUint32(18, file.bytes.length, true); l.setUint32(22, file.bytes.length, true); l.setUint16(26, name.length, true);
+    const head = new Uint8Array(46), h = new DataView(head.buffer);
+    h.setUint32(0, 0x02014b50, true); h.setUint16(4, 20, true); h.setUint16(6, 20, true); h.setUint16(8, 0x0800, true); h.setUint32(16, crc, true); h.setUint32(20, file.bytes.length, true); h.setUint32(24, file.bytes.length, true); h.setUint16(28, name.length, true); h.setUint32(42, offset, true);
+    parts.push(local, name, file.bytes); central.push(head, name);
+    offset += 30 + name.length + file.bytes.length;
+  }
+  const size = central.reduce((sum, part) => sum + part.length, 0), end = new Uint8Array(22), e = new DataView(end.buffer);
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, size, true); e.setUint32(16, offset, true);
+  const out = new Uint8Array(offset + size + 22); let at = 0;
+  for (const part of [...parts, ...central, end]) { out.set(part, at); at += part.length; }
+  return out;
+}

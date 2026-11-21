@@ -1,4 +1,5 @@
 import type { Page } from '../models/page';
+import { pageIdFromHref } from './page-links';
 export type PagePlacement = 'before' | 'after' | 'inside' | 'root';
 export const byOrder = (a: Page, b: Page) => (a.order ?? 0) - (b.order ?? 0);
 
@@ -28,4 +29,42 @@ export function descendantIds(pages: readonly Pick<Page, 'id' | 'parent'>[], id:
   const walk = (parent: string) => { for (const page of pages) if (page.parent === parent && !seen.has(page.id)) { seen.add(page.id); out.push(page.id); walk(page.id); } };
   walk(id);
   return out;
+}
+
+/** A file name a page can take in an export: no path signs, never empty. */
+const fileName = (title: string) => title.replace(/[/\\:*?"<>|\x00-\x1f]/g, '-').trim() || 'Sans titre';
+const encodePath = (path: string) => path.split('/').map(part => encodeURIComponent(part)).join('/');
+
+/**
+ * A page and its sub-pages as files to archive (Notion-like): `Titre.md`, sub-pages in a folder `Titre/`,
+ * attachments under `attachments/` at the root. Links between exported pages and to attachments become relative
+ * paths; other links stay as they are. Trashed pages are left out. Returns the files and the attachments to add.
+ */
+export function exportTree(pages: readonly Pick<Page, 'id' | 'title' | 'icon' | 'parent' | 'content' | 'trashed'>[], rootId: string) {
+  const root = pages.find(page => page.id === rootId);
+  if (!root) return { files: [], attachments: [] as string[] };
+  const paths = new Map<string, string>(), order: string[] = [];
+  const place = (page: typeof root, folder: string) => {
+    const taken = new Set([...paths.values()].filter(path => path.startsWith(folder)).map(path => path.slice(folder.length)));
+    let name = fileName(page.title); for (let n = 2; taken.has(`${name}.md`); n++) name = `${fileName(page.title)} ${n}`;
+    paths.set(page.id, `${folder}${name}.md`); order.push(page.id);
+    for (const child of pages.filter(other => other.parent === page.id && !other.trashed)) place(child, `${folder}${name}/`);
+  };
+  place(root, '');
+  const attachments = new Set<string>();
+  const files = order.map(id => {
+    const page = pages.find(p => p.id === id)!, path = paths.get(id)!, up = '../'.repeat(path.split('/').length - 1);
+    const content = page.content.replace(/\]\(([^)\s]+)\)/g, (whole, link: string) => {
+      const target = pageIdFromHref(link);
+      if (target && paths.has(target)) {
+        const from = path.split('/').slice(0, -1), to = paths.get(target)!.split('/');
+        let common = 0; while (common < from.length && from[common] === to[common]) common++;
+        return `](${encodePath([...from.slice(common).map(() => '..'), ...to.slice(common)].join('/'))})`;
+      }
+      if (/^attachments\/[^/\s]+$/.test(link)) { attachments.add(link); return `](${up}${link})`; }
+      return whole;
+    });
+    return { path, text: `---\ntitle: ${JSON.stringify(page.title)}\nicon: ${JSON.stringify(page.icon)}\n---\n\n${content}` };
+  });
+  return { files, attachments: [...attachments] };
 }

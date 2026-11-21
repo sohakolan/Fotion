@@ -6,7 +6,7 @@ import { PageIndex, normalizeSearch, coverImage, pageHref, resolveImportLink, re
 import { VersionHistory } from '../features/pages';
 import { DocumentEditor, PageProperties, upload } from '../features/editor';
 import type { Page, PageEdit } from '../../engine';
-import { byOrder, planPageMove, descendantIds, countWords, countCharacters, type PagePlacement } from '../../engine';
+import { byOrder, planPageMove, descendantIds, exportTree, writeZip, countWords, countCharacters, type PagePlacement } from '../../engine';
 import { Menu, MenuItem, MenuDivider, MenuFootnote, MenuLabel, Switch, EmojiPicker, modKey } from '../kit';
 import { SidebarSection, defaultSectionPrefs, type SectionPrefs } from '../features/sidebar';
 import { Home } from '../features/home';
@@ -298,6 +298,25 @@ export default function App() {
     const a = document.createElement('a'); a.href = url; a.download = `${p.title.replace(/[/\\:*?"<>|]/g, '-') || 'Sans titre'}.md`; a.click(); URL.revokeObjectURL(url);
     setMenu(null); toast('Page exportée en Markdown');
   }
+  /** The page, its sub-pages and the files they show, as a ZIP laid out like a Notion export (FN-288). */
+  async function exportArchive() {
+    const page = active(); if (!page) return;
+    setMenu(null);
+    if (!(await flush())) return;
+    try {
+      const { files, attachments } = exportTree(pages(), page.id), encoder = new TextEncoder();
+      const entries = files.map(file => ({ path: file.path, bytes: encoder.encode(file.text) }));
+      for (const path of attachments) {
+        const response = await fetch(`/${path}`);
+        if (response.ok) entries.push({ path, bytes: new Uint8Array(await response.arrayBuffer()) });
+      }
+      const archive = writeZip(entries);
+      const url = URL.createObjectURL(new Blob([archive as Uint8Array<ArrayBuffer>], { type: 'application/zip' }));
+      const link = document.createElement('a'); link.href = url; link.download = `${page.title.replace(/[/\\:*?"<>|]/g, '-') || 'Sans titre'}.zip`; link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast(`${files.length} page${files.length > 1 ? 's' : ''} exportée${files.length > 1 ? 's' : ''}`);
+    } catch (e) { setError((e as Error).message); }
+  }
   let coverInput!: HTMLInputElement;
   let folderInput!: HTMLInputElement;
   /** « Importer une image »: the file is copied into the vault's attachments, the cover points to it. */
@@ -374,7 +393,8 @@ export default function App() {
         const database = /\.(md|markdown)$/i.test(file.name) && imported.get(`${dir}.csv`);
         if (database && await mergeRowPage(database, file)) continue;
         if (/\.(md|markdown|csv)$/i.test(file.name)) imported.set(path, await importOne(file));
-        else assets.set(path, (await upload(file)).path);
+        // A file from a Fotion export already carries the vault's hash prefix: the vault adds it again from the content.
+        else assets.set(path, (await upload(/^[0-9a-f]{12}-/.test(file.name) ? new File([file], file.name.slice(13), { type: file.type }) : file)).path);
       } catch (e) { failures.push(`${file.name} : ${(e as Error).message}`); }
     }
     // Folders become pages holding their notes; a note named like its folder (`Notes.md` beside `Notes/`, as Notion
@@ -623,6 +643,7 @@ export default function App() {
       <MenuDivider/>
       <MenuItem icon={<Download size={16}/>} onClick={() => { setMenu(null); importInput.click(); }}>Importer</MenuItem>
       <MenuItem icon={<Upload size={16}/>} onClick={exportPage}>Exporter</MenuItem>
+      <MenuItem icon={<Upload size={16}/>} onClick={() => void exportArchive()}>Exporter avec les sous-pages (.zip)</MenuItem>
       <MenuDivider/>
       <MenuFootnote>{(() => {
         // The page's counts, then the selection's when text is selected (Notion's word count).

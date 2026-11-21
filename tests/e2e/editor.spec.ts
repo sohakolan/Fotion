@@ -1531,3 +1531,38 @@ test('a Notion export ZIP imports with its hierarchy, without Notion ids or repe
   expect(rows.map(p => p.title)).toEqual(['Relire']);
   expect(rows[0].content.trim()).toBe('Notes de relecture.');
 });
+
+test('a page exports with its sub-pages and images as a ZIP that imports back', async ({ page }) => {
+  const parent = await createDocument(page, 'Racine', 'Dossier exporté');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  const image = await (await page.request.post('/api/attachments', { headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': 'pixel.png' }, data: png })).json() as { path: string };
+  const child = (await (await page.request.post('/api/pages', { data: { title: 'Annexe exportée', icon: '', parent: parent.id, favorite: false, cover: '', content: `![](${image.path})`, trashed: false } })).json()) as { id: string };
+  const current = (await (await page.request.get('/api/pages')).json() as { id: string }[]).find(p => p.id === parent.id)!;
+  await page.request.put(`/api/pages/${parent.id}`, { data: { ...current, content: `Voir [l’annexe](./${encodeURIComponent(child.id)})` } });
+  await page.reload();
+  await page.getByRole('button', { name: 'Options de la page' }).click();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Exporter avec les sous-pages (.zip)' }).click()]);
+  expect(download.suggestedFilename()).toBe('Dossier exporté.zip');
+  const { readFile } = await import('node:fs/promises');
+  const bytes = await readFile((await download.path())!);
+  const { readZip } = await import('../../engine/pages/zip');
+  const files = await readZip(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length) as ArrayBuffer);
+  expect(files.map(f => f.path).sort()).toEqual([image.path, 'Dossier exporté.md', 'Dossier exporté/Annexe exportée.md'].sort());
+  const text = (path: string) => new TextDecoder().decode(files.find(f => f.path === path)!.bytes);
+  expect(text('Dossier exporté.md')).toContain('[l’annexe](Dossier%20export%C3%A9/Annexe%20export%C3%A9e.md)');
+  expect(text('Dossier exporté/Annexe exportée.md')).toContain(`![](../${image.path})`);
+  expect(files.find(f => f.path === image.path)!.bytes.length).toBe(png.length);
+
+  // The archive imports back: same hierarchy, the link and the image still lead where they should.
+  await page.locator('input[type=file][accept*=".zip"]').setInputFiles({ name: 'Dossier exporté.zip', mimeType: 'application/zip', buffer: bytes });
+  const all = async () => await (await page.request.get('/api/pages')).json() as { id: string; title: string; parent: string | null; content: string }[];
+  // Done once a second « Annexe exportée » exists and the relinked page is saved.
+  await expect.poll(async () => (await all()).filter(p => p.title === 'Annexe exportée').length).toBe(2);
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const pages = await all();
+  const copies = pages.filter(p => p.title === 'Dossier exporté' && p.id !== parent.id);
+  const annex = pages.find(p => p.title === 'Annexe exportée' && copies.some(copy => copy.id === p.parent))!;
+  expect(annex).toBeTruthy();
+  expect(annex.content).toMatch(/!\[\]\(attachments\/[0-9a-f]{12}-pixel\.png\)/);
+  expect(copies.find(copy => copy.id === annex.parent)!.content).toContain(`(./${encodeURIComponent(annex.id)})`);
+});

@@ -236,7 +236,7 @@ Format FotionMark : [format disque des bases](FOTIONMARK_TODO.md#format-disque) 
 - [ ] **FN-176** [PARTIEL] Modifier plusieurs entrées en une action.
 - [ ] **FN-177** Verrouiller la structure d’une base tout en permettant les éditions autorisées.
 - [ ] **FN-178** [PARTIEL] Ouvrir une ligne en aperçu centré, latéral ou pleine page.
-- [ ] **FN-179** [PARTIEL] Conserver les liens entre entrées lors d’une duplication/exportation : à la duplication d’une page ou d’une base, les liens entre pages copiées (relations, ordre, mentions, vues) sont reportés sur les copies ; reste l’exportation.
+- [ ] **FN-179** [PARTIEL] Conserver les liens entre entrées lors d’une duplication/exportation : à la duplication d’une page ou d’une base, les liens entre pages copiées (relations, ordre, mentions, vues) sont reportés sur les copies ; à l’export ZIP, les liens Markdown entre pages exportées deviennent relatifs ; restent les relations de base et les blocs `::link-to-page` à l’export.
 - [x] **FN-180** Définir une représentation disque documentée pour schémas, vues et propriétés ([FotionMark](FOTIONMARK.md#bases-de-données), FM-053/FM-054/FM-069).
 - [ ] **FN-181** Reconstituer la base à partir du coffre sans dépendre d’un cache opaque.
 
@@ -387,11 +387,11 @@ Format FotionMark : [interopérabilité](FOTIONMARK_TODO.md#11-interopérabilit�
 - [ ] **FN-285** Afficher progression, erreurs par fichier, reprise et rapport d’import.
 - [ ] **FN-286** Prévisualiser un import et gérer collisions de noms/identifiants.
 - [ ] **FN-287** [PARTIEL] Exporter une page en Markdown ; compléter toutes les métadonnées.
-- [ ] **FN-288** Exporter récursivement les sous-pages et médias.
+- [x] **FN-288** Exporter récursivement les sous-pages et médias : menu de page → « Exporter avec les sous-pages (.zip) » : `Titre.md` (titre et icône en en-tête), sous-pages dans un dossier `Titre/` (noms en double numérotés, pages de la corbeille exclues), images et fichiers sous `attachments/` ; liens entre pages exportées et vers les pièces jointes en chemins relatifs ; l’archive se réimporte avec sa hiérarchie, ses liens et ses images (`exportTree`, `writeZip`, tests unitaires ; [scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [ ] **FN-289** [PARTIEL] Exporter bases en CSV et schémas/relations dans un format documenté : Options de la vue → « Exporter en CSV » télécharge toute la base (toutes les lignes, ordre manuel, filtres de la vue ignorés) : « Nom » puis une colonne par propriété ; options par nom, plusieurs jointes par « , », dates ISO, Oui/Non, ID avec préfixe, pages liées par titre ; guillemets RFC 4180, UTF-8 avec BOM pour les tableurs ; une valeur mal typée est exportée telle qu’écrite ; agrégations et dernière modification omises (`databaseCsv`, test unitaire ; [scénario navigateur](../tests/e2e/database.spec.ts)). Le schéma et les relations restent dans le Markdown de la base (format FotionMark documenté).
 - [ ] **FN-290** Exporter en HTML et PDF avec une mise en page fidèle.
 - [ ] **FN-291** Exporter l’ensemble d’un coffre de façon reproductible.
-- [ ] **FN-292** Préserver les liens internes et les noms d’assets lors des exports.
+- [ ] **FN-292** [PARTIEL] Préserver les liens internes et les noms d’assets lors des exports : liens internes en chemins relatifs et noms des pièces jointes conservés dans l’export ZIP ; un réimport retrouve les mêmes noms de fichiers ; reste l’export du coffre entier (FN-291).
 - [ ] **FN-293** [PARTIEL] Mettre une page à la corbeille et la restaurer.
 - [ ] **FN-294** Rechercher, filtrer et prévisualiser les éléments supprimés.
 - [ ] **FN-295** Restaurer à l’emplacement d’origine ou choisir un nouvel emplacement.

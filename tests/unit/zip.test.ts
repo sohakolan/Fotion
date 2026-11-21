@@ -31,3 +31,27 @@ test('withoutNotionId drops the id Notion appends to names', () => {
   assert.equal(withoutNotionId('Projets 0123456789abcdef0123456789abcdef'), 'Projets');
   assert.equal(withoutNotionId('Notes.md'), 'Notes.md');
 });
+
+test('writeZip archives that readZip reads back, names and bytes intact', async () => {
+  const { writeZip } = await import('../../engine/pages/zip');
+  const files = [{ path: 'Carnet/Été.md', bytes: new TextEncoder().encode('# Été') }, { path: 'attachments/a.png', bytes: new Uint8Array([0, 255, 7]) }];
+  const archive = writeZip(files);
+  const back = await readZip(archive.buffer.slice(archive.byteOffset, archive.byteOffset + archive.length) as ArrayBuffer);
+  assert.deepEqual(back.map(f => [f.path, [...f.bytes]]), files.map(f => [f.path, [...f.bytes]]));
+});
+
+test('exportTree lays pages out as folders with relative links and collected attachments', async () => {
+  const { exportTree } = await import('../../engine/pages/page-move');
+  const pages = [
+    { id: 'r.md', title: 'Projet', icon: '📁', parent: null, trashed: false, content: 'Voir [Tâche](./t.md), [Autre](./x.md), ![](attachments/abc-a.png).' },
+    { id: 't.md', title: 'Tâche', icon: '', parent: 'r.md', trashed: false, content: 'Retour [Projet](./r.md) ![](attachments/abc-a.png)' },
+    { id: 'u.md', title: 'Tâche', icon: '', parent: 'r.md', trashed: false, content: '' },
+    { id: 'j.md', title: 'Jetée', icon: '', parent: 'r.md', trashed: true, content: '' },
+    { id: 'x.md', title: 'Ailleurs', icon: '', parent: null, trashed: false, content: '' },
+  ];
+  const { files, attachments } = exportTree(pages, 'r.md');
+  assert.deepEqual(files.map(f => f.path), ['Projet.md', 'Projet/Tâche.md', 'Projet/Tâche 2.md']);
+  assert.match(files[0].text, /^---\ntitle: "Projet"\nicon: "📁"\n---\n\nVoir \[Tâche\]\(Projet\/T%C3%A2che\.md\), \[Autre\]\(\.\/x\.md\), !\[\]\(attachments\/abc-a\.png\)\.$/);
+  assert.ok(files[1].text.endsWith('Retour [Projet](../Projet.md) ![](../attachments/abc-a.png)'));
+  assert.deepEqual(attachments, ['attachments/abc-a.png']);
+});
