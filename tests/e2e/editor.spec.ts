@@ -1082,3 +1082,24 @@ test('a hidden sidebar floats in while the pointer is on the left edge, and can 
   await expect(sidebar).toBeVisible();
   await expect(sidebar).not.toHaveClass(/sidebar-peek/);
 });
+
+test('the unfolded pages of the tree come back after a reload', async ({ page }) => {
+  const parent = await createDocument(page, 'Parent', 'Dossier persistant');
+  await page.request.post('/api/pages', { data: { title: 'Enfant persistant', icon: '', parent: parent.id, favorite: false, cover: '', content: '', trashed: false } });
+  await page.reload();
+  const sidebar = page.getByRole('complementary', { name: 'Navigation principale' });
+  // The arrow shows on hovering its row, as in Notion.
+  const row = sidebar.locator('.page-row', { hasText: 'Dossier persistant' });
+  const toggle = (verb: string) => row.getByRole('button', { name: `${verb} Dossier persistant` });
+  await row.hover();
+  if (await toggle('Replier').count()) await toggle('Replier').click();
+  await row.hover(); await toggle('Déplier').click();
+  await expect(sidebar.getByText('Enfant persistant')).toBeVisible();
+  await page.reload();
+  await expect(sidebar.getByText('Enfant persistant')).toBeVisible();
+  await row.hover(); await toggle('Replier').click();
+  await page.reload();
+  await row.hover();
+  await expect(toggle('Déplier')).toBeVisible();
+  await expect(sidebar.getByText('Enfant persistant')).toHaveCount(0);
+});

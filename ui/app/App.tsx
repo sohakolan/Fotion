@@ -34,7 +34,10 @@ export default function App() {
   const [sidebar, setSidebar] = createSignal(window.innerWidth > 760);
   /** Notion's floating sidebar: shown while the pointer is on the left edge or on it, when it is hidden. */
   const [sidebarPeek, setSidebarPeek] = createSignal(false);
-  const [expanded, setExpanded] = createSignal(new Set<string>(['projets.md']));
+  // The tree's unfolded pages and the sidebar's scroll come back in the next session (FN-158); storage may be off.
+  const stored = <T,>(key: string, fallback: T): T => { try { const value = localStorage.getItem(key); return value === null ? fallback : JSON.parse(value) as T; } catch { return fallback; } };
+  const [expanded, setExpanded] = createSignal(new Set<string>(stored<string[]>('fotion-expanded', ['projets.md'])));
+  createEffect(() => { const ids = [...expanded()]; try { localStorage.setItem('fotion-expanded', JSON.stringify(ids)); } catch { /* not kept this time */ } });
   const [modal, setModal] = createSignal<'search' | 'settings' | 'trash' | 'files' | 'help' | 'move' | 'versions' | null>(null);
   const [menu, setMenu] = createSignal<'more' | 'customize' | 'icon' | 'cover' | null>(null);
   const [pageContext, setPageContext] = createSignal<{ id: string; x: number; y: number }>();
@@ -362,7 +365,7 @@ export default function App() {
           <button onClick={() => { const home = visible().find(p => p.id === 'bienvenue.md') || visible()[0]; if (home) void navigate(home.id); }}><House size={18}/><span>Accueil</span></button>
           <button onClick={() => setModal('settings')}><Settings size={18}/><span>Paramètres</span></button>
         </nav>
-        <div class="sidebar-scroll">
+        <div class="sidebar-scroll" ref={element => requestAnimationFrame(() => { element.scrollTop = stored('fotion-sidebar-scroll', 0); })} onScroll={event => { try { localStorage.setItem('fotion-sidebar-scroll', String(event.currentTarget.scrollTop)); } catch { /* not kept this time */ } }}>
           <For each={sectionOrder()}>{(key, index) => <Show when={key === 'private'} fallback={<Show when={visible().some(p => p.favorite)}>
             <SidebarSection title="Favoris" pages={visible().filter(p => p.favorite)} prefs={sectionPrefs().favorites} onPrefs={prefs => saveSectionPrefs('favorites', prefs)} row={page => <PageRow page={page} favorite/>} onOpen={id => void navigate(id)} canMoveUp={index() > 0} canMoveDown={index() < sectionOrder().length - 1} onMove={direction => moveSection(key, direction)}/>
           </Show>}>
