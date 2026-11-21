@@ -14,7 +14,7 @@ import BlockControls from './BlockControls';
 import SelectionRectangle from './SelectionRectangle';
 import MediaDialog, { upload, mediaKindOf, type MediaKind, type MediaResult } from './MediaDialog';
 import { Menu, MenuItem, MenuDivider, MenuSearch, EmojiPicker, Switch, modKey } from '../../../kit';
-import { blockAt, moveBlockTransaction, isListItem, caretPosition, BlockSelection, blockRange, removeColumn, looksLikeMarkdown, readSources, writeWithSources, type SourceMap, type Block } from '../../../../engine';
+import { blockAt, moveBlockTransaction, isListItem, caretPosition, BlockSelection, blockRange, removeColumn, looksLikeMarkdown, readSources, writeWithSources, wikiTarget, type SourceMap, type Block } from '../../../../engine';
 import { Bold, Italic, Underline, Strikethrough, Code, Link, ChevronDown, ChevronRight, Trash2, Copy, Type, Search, Check, Plus, ImagePlus, X, Repeat2, PaintRoller, AtSign, Smile, CalendarDays, AlarmClock, CornerUpRight, ArrowUpRight, Video, Music, FileType, Paperclip, Bookmark, Globe, ChevronsRight, MousePointerClick, Sigma, Radical, Heading1, Heading2, Heading3, List, ListOrdered, SquareCheckBig, ListCollapse, FileText, MessageSquareText, Quote, Table, Minus, Image as ImageIcon, CodeXml, TableOfContents, Columns2, Columns3, Columns4 , Database as DatabaseIcon, SquareKanban, LayoutGrid, Calendar, ChartColumn } from 'lucide-solid';
 
 
@@ -464,6 +464,12 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
             const box = time.getBoundingClientRect();
             setDateEdit({ pos, x: Math.max(8, Math.min(box.left, window.innerWidth - 268)), y: Math.max(8, Math.min(box.bottom + 6, window.innerHeight - 220)) });
             event.preventDefault(); return true;
+          }
+          // An Obsidian wiki link opens the page with that title (case and accents aside).
+          const wiki = (event.target as HTMLElement).closest('.fotion-wiki-link')?.getAttribute('data-fotion-inline');
+          if (wiki) {
+            const target = wikiTarget(wiki.slice(2, -2)), found = props.pages.find(page => !page.trashed && normalizeSearch(page.title) === target);
+            if (found) { event.preventDefault(); props.onOpenPage(found.id); return true; }
           }
           const link = (event.target as HTMLElement).closest('a[href]');
           const id = pageIdFromHref(link?.getAttribute('href') || '');

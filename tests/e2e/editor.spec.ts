@@ -1032,3 +1032,11 @@ test('editing one block of a hand-written file leaves the other blocks byte for 
   const content = (await (await page.request.get('/api/pages')).json() as { id: string; content: string }[]).find(p => p.id === created.id)!.content;
   expect(content.trimEnd()).toBe(original.replace('Fin.', 'Fin. Ajout'));
 });
+
+test('an Obsidian wiki link opens the page with that title, which lists it as a backlink', async ({ page }) => {
+  await page.request.post('/api/pages', { data: { title: 'Glossaire wiki', icon: '', parent: null, favorite: false, cover: '', content: 'Définitions', trashed: false } });
+  await createDocument(page, 'Voir [[glossaire wiki|le glossaire]].', 'Page avec lien wiki');
+  await page.locator('.prose .fotion-wiki-link').click();
+  await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue('Glossaire wiki');
+  await expect(page.locator('.backlinks')).toContainText('1 lien entrant');
+});

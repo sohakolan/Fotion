@@ -57,3 +57,9 @@ test('HTML tables retain search text and backlinks while code samples remain exc
   assert.deepEqual(index.backlinks(pages, 'target.md').map(page => page.id), ['table.md']);
   assert.deepEqual(index.backlinks(pages, 'false.md'), []);
 });
+
+test('Obsidian wiki links count as backlinks to the page with that title', () => {
+  const pages = [page('cible', 'Réunion d’équipe'), page('source', 'Notes', 'Voir [[reunion d’equipe|la réunion]] et [[Dossier/Réunion d’équipe#Ordre]].'), page('code', 'Code', '`[[Réunion d’équipe]]` en exemple'), page('autre', 'Autre', 'Rien ici')];
+  const index = new PageIndex().update(pages);
+  assert.deepEqual(index.backlinks(pages, 'cible').map(p => p.id), ['source']);
+});

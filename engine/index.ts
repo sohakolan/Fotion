@@ -1,6 +1,6 @@
 export type { Page, PageEdit, PageVersion, PageSnapshot } from './models/page';
 export { pageHref, pageIdFromHref, normalizeSearch, countWords, countCharacters, previewText } from './pages/page-links';
-export { PageIndex, recencyGroup, type RecencyGroup } from './pages/page-index';
+export { PageIndex, recencyGroup, wikiTarget, type RecencyGroup } from './pages/page-index';
 export { byOrder, planPageMove, type PagePlacement } from './pages/page-move';
 export { blockAt, moveBlockTransaction, isListItem, type Block } from './operations/block-move';
 export { BlockSelection, blockRange, extendBlockSelection, duplicateBlocks, moveBlocks } from './operations/block-selection';

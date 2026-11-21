@@ -5,7 +5,10 @@ import type { Page } from '../models/page';
 // Tiptap registers custom tokenizers on the shared marked instance. Keep indexing independent.
 const markdown = new Marked({ gfm: true });
 
-type Entry = { content: string; text: string; normalized: string; links: Set<string> };
+/** `wiki`: titles an Obsidian wiki link `[[Titre]]` points to (last path segment, alias and heading left out), normalized. */
+type Entry = { content: string; text: string; normalized: string; links: Set<string>; wiki: Set<string> };
+/** The page title a wiki link names: `[[Dossier/Titre#Section|texte]]` → « titre ». */
+export const wikiTarget = (inner: string) => normalizeSearch(inner.split('|')[0].split('#')[0].split('/').pop()!.trim());
 export class PageIndex {
   private entries = new Map<string, Entry>();
   update(pages: Page[]) {
@@ -13,10 +16,12 @@ export class PageIndex {
     for (const id of this.entries.keys()) if (!ids.has(id)) this.entries.delete(id);
     for (const page of pages) {
       if (this.entries.get(page.id)?.content === page.content) continue;
-      const links = new Set<string>(), parts: string[] = [];
+      const links = new Set<string>(), wiki = new Set<string>(), parts: string[] = [];
       const visit = (token: Token) => {
         if (token.type === 'link') { const id = pageIdFromHref(token.href); if (id) links.add(id); }
         if (['code', 'codespan', 'image'].includes(token.type) || (token.type === 'text' && !token.tokens?.length)) parts.push('text' in token ? token.text : '');
+        // Wiki links are read from text only: one written inside code is an example, not a link.
+        if (token.type === 'text' && !token.tokens?.length) for (const match of token.text.matchAll(/\[\[([^\]\n]+)\]\]/g)) wiki.add(wikiTarget(match[1]));
         if (token.type === 'html') {
           if (/^\s*<details[\s>]/.test(token.text)) markdown.walkTokens(markdown.lexer(token.text.replace(/<summary><h([123])>([\s\S]*?)<\/h\1><\/summary>/g, '<summary>$2</summary>').replace(/<\/?(?:details|summary)\b[^>]*>/g, '\n')), visit);
           else if (/^\s*<table[\s>]/.test(token.text)) {
@@ -34,7 +39,7 @@ export class PageIndex {
       };
       markdown.walkTokens(markdown.lexer(page.content), visit);
       const text = parts.join(' ').replace(/\s+/g, ' ').normalize('NFC').trim();
-      this.entries.set(page.id, { content: page.content, text, normalized: normalizeSearch(text), links });
+      this.entries.set(page.id, { content: page.content, text, normalized: normalizeSearch(text), links, wiki });
     }
     return this;
   }
@@ -53,7 +58,8 @@ export class PageIndex {
     }).filter(result => result !== null).sort((a, b) => b.score - a.score || b.page.updated.localeCompare(a.page.updated) || a.page.title.localeCompare(b.page.title));
   }
   backlinks(pages: Page[], id: string) {
-    return pages.filter(page => !page.trashed && page.id !== id && this.entries.get(page.id)?.links.has(id));
+    const title = normalizeSearch(pages.find(page => page.id === id)?.title ?? '');
+    return pages.filter(page => !page.trashed && page.id !== id && (this.entries.get(page.id)?.links.has(id) || (!!title && this.entries.get(page.id)?.wiki.has(title))));
   }
 }
 
