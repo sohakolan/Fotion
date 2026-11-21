@@ -144,7 +144,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           }
           if (settings().layout === 'chart') {
             box.append(el('div', 'popover-heading', 'Type de graphique'));
-            for (const [type, text] of [['bar', 'Barres'], ['donut', 'Anneau']] as const) {
+            for (const [type, text] of [['bar', 'Barres'], ['line', 'Lignes'], ['donut', 'Anneau']] as const) {
               const button = el('button', 'kit-menu-item', text); button.type = 'button';
               if (settings().chartType === type) button.append(el('span', 'database-menu-check', '✓'));
               button.addEventListener('click', () => { closePopover(); setAttributes({ chartType: type }); });
@@ -766,6 +766,16 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           const legend = el('div', 'database-chart-legend');
           for (const bar of bars) { const line = el('div', 'database-chart-legend-item'); const dot = el('span', 'database-chart-dot'); dot.style.background = color(bar.color); line.append(dot, label(bar.name), el('span', 'database-count', shownNumber(bar.count))); legend.append(line); }
           wrap.classList.add('donut'); wrap.append(holder, legend); return wrap;
+        }
+        if (settings().chartType === 'line') {
+          // One point per group, in option order, joined by a line; values and labels under the plot.
+          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('preserveAspectRatio', 'none'); svg.classList.add('database-chart-plot');
+          const x = (i: number) => bars.length > 1 ? 5 + i * 90 / (bars.length - 1) : 50, y = (n: number) => Math.round((95 - Math.max(0, n) / max * 90) * 100) / 100;
+          const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline'); line.setAttribute('points', bars.map((bar, i) => `${x(i)},${y(bar.count)}`).join(' ')); line.classList.add('database-chart-line');
+          svg.append(line);
+          const labels = el('div', 'database-chart-axis');
+          bars.forEach(bar => { const tick = el('div', 'database-chart-tick'); tick.dataset.group = bar.name; tick.append(el('span', 'database-chart-count', shownNumber(bar.count)), el('span', 'database-chart-label', label(bar.name))); labels.append(tick); });
+          wrap.classList.add('line'); wrap.append(svg, labels); return wrap;
         }
         for (const bar of bars) {
           const column = el('div', 'database-chart-bar'); column.dataset.group = bar.name;

@@ -962,4 +962,10 @@ test('a chart can sum a number per group instead of counting pages', async ({ pa
   await expect(view.locator('.database-chart-bar[data-group="En cours"] .database-chart-fill')).toHaveAttribute('style', /height: 50\.16/);
   await expect(page.locator('.save-status')).toHaveText('Enregistré');
   expect((await stored(page)).find(p => p.id === host.id)!.content).toContain('chartValue=prix:sum');
+
+  // « Lignes »: one point per group, highest value at the top of the plot.
+  await view.getByRole('button', { name: 'Options de la vue' }).click();
+  await page.locator('.view-menu').getByRole('button', { name: 'Lignes' }).click();
+  await expect(view.locator('.database-chart-line')).toHaveAttribute('points', '5,95 50,49.85 95,5');
+  await expect(view.locator('.database-chart-tick .database-chart-label')).toHaveText(['Pas commencé', 'En cours', 'Terminé']);
 });
