@@ -613,3 +613,20 @@ test('a date filter can use a relative date that follows the calendar', async ({
   await expect(page.locator('.save-status')).toHaveText('Enregistré');
   expect((await stored(page)).find(p => p.id === host.id)!.content).toContain('filter="due >= next-week"');
 });
+
+test('a view loads its limit of pages, then more on demand; the footer counts them all', async ({ page }) => {
+  const database = await post(page, { title: 'Inventaire', database: { properties: [] } });
+  for (let n = 1; n <= 12; n++) await post(page, { title: `Article ${String(n).padStart(2, '0')}`, parent: database.id });
+  const host = await createDocument(page, `::database-view{src=${database.id} sort=title:asc calc=title:count}`, 'Stock');
+  const view = page.locator('.fm-database-view');
+  await expect(view.getByLabel('Nom de la ligne')).toHaveCount(12);
+  await view.getByRole('button', { name: 'Options de la vue' }).click();
+  await page.locator('.view-menu').getByRole('button', { name: '10 pages' }).click();
+  await expect(view.getByLabel('Nom de la ligne')).toHaveCount(10);
+  await expect(view.getByRole('button', { name: 'Calculer la colonne « Nom »' })).toHaveText('Total12');
+  await view.getByRole('button', { name: 'Charger plus (2 restantes)' }).click();
+  await expect(view.getByLabel('Nom de la ligne')).toHaveCount(12);
+  await expect(view.locator('.database-load-more')).toHaveCount(0);
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  expect((await stored(page)).find(p => p.id === host.id)!.content).toContain('limit=10');
+});

@@ -60,11 +60,13 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
       let search: string | undefined;
       /** The month a calendar shows is not saved either: it opens on the current month. */
       let month = localToday().slice(0, 7);
+      /** Pages loaded beyond the view's limit with « Charger plus »; not saved, like Notion. */
+      let extra = 0;
       /** View settings live in the directive: `layout`, `groupBy`, `filter`, `sort`. Defaults are never written. */
       const setAttributes = (patch: Record<string, string | undefined>) => {
         const pos = getPos(); if (typeof pos !== 'number' || !editor.isEditable) return;
         const next = { ...attributes(), ...patch };
-        for (const [key, value] of Object.entries(next)) if (!value || (key === 'layout' && value === 'table') || (key === 'cardSize' && value === 'medium')) delete next[key];
+        for (const [key, value] of Object.entries(next)) if (!value || (key === 'layout' && value === 'table') || (key === 'cardSize' && value === 'medium') || (key === 'limit' && value === '50')) delete next[key];
         editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...current.attrs, attributes: next }));
       };
 
@@ -94,6 +96,15 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
             button.setAttribute('aria-label', property.name);
             button.addEventListener('click', () => { toggleProperty(database, property.id); reopen(); });
             box.append(button);
+          }
+          if (['table', 'list', 'gallery'].includes(settings().layout as string)) {
+            box.append(el('div', 'popover-heading', 'Limite de chargement'));
+            for (const n of ['10', '25', '50', '100']) {
+              const button = el('button', 'kit-menu-item', `${n} pages`); button.type = 'button';
+              if (settings().limit === n) button.append(el('span', 'database-menu-check', '✓'));
+              button.addEventListener('click', () => { closePopover(); extra = 0; setAttributes({ limit: n }); });
+              box.append(button);
+            }
           }
           if (settings().layout === 'gallery') {
             box.append(el('div', 'popover-heading', 'Taille des cartes'));
@@ -394,7 +405,8 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         th.append(handle);
       };
 
-      function table(database: Page, properties: Property[], rows: Page[]) {
+      /** `all` is every row the view keeps (filters, search), for the footer; `rows` the ones loaded. */
+      function table(database: Page, properties: Property[], rows: Page[], all = rows) {
         const scroll = el('div', 'database-scroll'), table = el('table', 'database-table'), head = el('tr');
         const nameHead = el('th', 'database-head'); nameHead.append(el('span', 'database-type-icon', 'Aa'), 'Nom'); resizable(nameHead, 'title'); head.append(nameHead);
         for (const property of properties) {
@@ -424,7 +436,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           tr.append(el('td', 'database-cell')); body.append(tr);
         }
         const foot = el('tfoot'), sums = el('tr');
-        sums.append(calcCell(titleProperty, rows), ...properties.map(property => calcCell(property, rows)), el('td', 'database-calc'));
+        sums.append(calcCell(titleProperty, all), ...properties.map(property => calcCell(property, all)), el('td', 'database-calc'));
         foot.append(sums);
         table.append(thead, body, foot); scroll.append(table);
         const button = el('button', 'database-new-row', '+ Nouvelle page'); button.type = 'button';
@@ -612,7 +624,15 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         const content = el('div', 'database-content');
         const body = () => {
           const shown = FotionMark.queryRows(rows, schemaOf(database), { filter: filters(), join: join(), sort: sorts(), search });
-          content.replaceChildren(layout[0] === 'board' ? board(database, properties, shown) : layout[0] === 'table' ? table(database, properties, shown) : layout[0] === 'calendar' ? calendar(database, properties, shown) : pages(database, properties, shown, layout[0]));
+          // Table, list and gallery load `limit` pages, then « Charger plus » adds as many again.
+          const paged = layout[0] === 'table' || layout[0] === 'list' || layout[0] === 'gallery';
+          const limit = Number(settings().limit) + extra, loaded = paged ? shown.slice(0, limit) : shown;
+          content.replaceChildren(layout[0] === 'board' ? board(database, properties, shown) : layout[0] === 'table' ? table(database, properties, loaded, shown) : layout[0] === 'calendar' ? calendar(database, properties, shown) : pages(database, properties, loaded, layout[0]));
+          if (loaded.length < shown.length) {
+            const more = el('button', 'database-load-more', `Charger plus (${shown.length - loaded.length} restantes)`); more.type = 'button';
+            more.addEventListener('click', () => { extra += Number(settings().limit); body(); });
+            content.append(more);
+          }
           if (!editor.isEditable) freeze(content);
         };
         const chips = toolbar(database, tabs, body);

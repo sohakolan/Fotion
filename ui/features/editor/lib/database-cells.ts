@@ -386,7 +386,7 @@ export function renderProperties(container: HTMLElement, host: DatabaseHost, row
 export function freeze(container: HTMLElement) {
   container.classList.add('database-readonly');
   for (const field of container.querySelectorAll<HTMLInputElement | HTMLButtonElement>('input, button')) {
-    if (field.matches('.database-open, .database-card-title, .database-calendar-nav, .database-search, .database-tool[aria-label="Rechercher"]')) continue;
+    if (field.matches('.database-open, .database-card-title, .database-calendar-nav, .database-load-more, .database-search, .database-tool[aria-label="Rechercher"]')) continue;
     if (field instanceof HTMLInputElement && field.type !== 'checkbox') field.readOnly = true; else field.disabled = true;
   }
 }
