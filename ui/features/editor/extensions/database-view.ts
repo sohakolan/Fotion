@@ -615,10 +615,24 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
 
       /** Lines of tab-separated cells written row by row from `rows[0]`, column by column from `columns[0]` (undefined: the name). */
       async function pasteCells(database: Page, rows: Page[], columns: (Property | undefined)[], text: string) {
-        for (const [index, line] of text.replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n').entries()) {
+        const lines = text.replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n').map(line => line.split('\t'));
+        // Options a select column does not have yet are created first, in one schema change (Notion).
+        let schema = database.database;
+        columns = columns.map((property, at) => {
+          if (property?.type !== 'select' && property?.type !== 'multi-select') return property;
+          const options = [...property.options];
+          for (const line of lines) for (const name of (line[at] ?? '').split(property.type === 'multi-select' ? ',' : /$^/).map(part => part.trim()).filter(Boolean)) {
+            if (!options.some(option => option.name.toLocaleLowerCase() === name.toLocaleLowerCase())) options.push({ name, color: FotionMark.nextOptionColor(options) });
+          }
+          if (options.length === property.options.length) return property;
+          schema = FotionMark.updateProperty(schema, property.id, { options });
+          return { ...property, options };
+        });
+        if (schema !== database.database) { host.update(database.id, { database: schema }); database = { ...database, database: schema }; }
+        for (const [index, cells] of lines.entries()) {
           const row = rows[index];
           const values: Record<string, unknown> = { ...(row?.values ?? {}) }; let title: string | undefined;
-          line.split('\t').forEach((text, at) => {
+          cells.forEach((text, at) => {
             if (at >= columns.length) return;
             const property = columns[at];
             if (!property) { title = text.trim(); return; }
