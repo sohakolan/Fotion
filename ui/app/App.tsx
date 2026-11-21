@@ -608,9 +608,14 @@ export default function App() {
     const followUrl = () => { const id = pageFromUrl(); if (id && id !== activeId()) void navigate(id); };
     const unload = (e: BeforeUnloadEvent) => { if (dirty.size || running) { e.preventDefault(); e.returnValue = ''; } };
     const follow = () => { if (document.visibilityState === 'visible') void followDisk(); };
-    // The server announces files changed on disk while Fotion stays in front (own saves are seen as unchanged).
+    // The server announces files changed on disk while Fotion stays in front.
     const events = typeof EventSource === 'undefined' ? undefined : new EventSource('/api/events');
-    events?.addEventListener('message', () => void followDisk());
+    events?.addEventListener('message', event => {
+      let changes: { id: string; version: string | null }[] = [];
+      try { changes = JSON.parse(event.data); } catch { /* an unreadable announce: read the disk anyway */ void followDisk(); return; }
+      // This tab's own saves come back with the version it already has.
+      if (changes.some(change => pages().find(page => page.id === change.id)?.version !== (change.version ?? undefined))) void followDisk();
+    });
     onCleanup(() => events?.close());
     window.addEventListener('focus', follow); document.addEventListener('visibilitychange', follow);
     onCleanup(() => { window.removeEventListener('focus', follow); document.removeEventListener('visibilitychange', follow); });

@@ -1,22 +1,31 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { watch, type FSWatcher } from 'node:fs';
+import { existsSync, readFileSync, watch, type FSWatcher } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { join } from 'node:path';
 import { Vault, VaultError } from '../storage/vault.ts';
 import { AssetStore, maxAssetBytes } from '../storage/assets.ts';
 import { linkPreview } from './link-preview.ts';
 
 export function vaultMiddleware(vault: Vault) {
   const assets = new AssetStore(vault.root);
-  // Pages changed on disk by another app (Obsidian) are announced to the open pages (FN-309), a server-sent event
-  // per burst of changes; the folder is watched only while a page listens.
-  const listeners = new Set<ServerResponse>();
-  let watcher: FSWatcher | undefined, burst: ReturnType<typeof setTimeout> | undefined, ownWrite = 0;
-  // Fotion's own saves are not news: changes right after one are left out (another app's then wait for the next focus).
-  const announce = () => { if (Date.now() - ownWrite < 1500) return; clearTimeout(burst); burst = setTimeout(() => { for (const listener of listeners) listener.write('data: pages\n\n'); }, 250); };
+  // Page files changed on disk are announced to the open pages (FN-309, FN-319): one server-sent event per burst,
+  // each file with its new version (null: gone). A tab knows its own saves by their version and ignores them; another
+  // tab's or another app's change makes it read the disk again. The folder is watched only while a page listens.
+  const listeners = new Set<ServerResponse>(), changed = new Set<string>();
+  let watcher: FSWatcher | undefined, burst: ReturnType<typeof setTimeout> | undefined;
+  const announce = (id: string) => {
+    changed.add(id); clearTimeout(burst);
+    burst = setTimeout(() => {
+      const changes = [...changed].map(each => { const path = join(vault.root, each); return { id: each, version: existsSync(path) ? createHash('sha256').update(readFileSync(path, 'utf8')).digest('hex') : null }; });
+      changed.clear();
+      for (const listener of listeners) listener.write(`data: ${JSON.stringify(changes)}\n\n`);
+    }, 250);
+  };
   const listen = (req: IncomingMessage, res: ServerResponse) => {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
     res.write(': fotion\n\n');
     listeners.add(res);
-    watcher ??= watch(vault.root, { recursive: true }, (_, file) => { if (file && /\.md$/i.test(file) && !file.startsWith('.history')) announce(); });
+    watcher ??= watch(vault.root, { recursive: true }, (_, file) => { if (file && /\.md$/i.test(file) && !/[/\\]/.test(file)) announce(file); });
     req.on('close', () => { listeners.delete(res); if (!listeners.size) { watcher?.close(); watcher = undefined; } });
   };
   return async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
@@ -74,7 +83,6 @@ export function vaultMiddleware(vault: Vault) {
       else if (req.method === 'DELETE' && url.pathname.startsWith('/api/pages/')) result = vault.remove(decodeURIComponent(url.pathname.slice('/api/pages/'.length)), data.version);
       else if (req.method === 'PUT' && url.pathname.startsWith('/api/pages/')) result = vault.write(decodeURIComponent(url.pathname.slice('/api/pages/'.length)), data, data.version);
       else throw new VaultError(404, 'Route introuvable.');
-      ownWrite = Date.now();
       res.end(JSON.stringify(result));
     } catch (error) {
       res.statusCode = error instanceof VaultError ? error.status : 500;

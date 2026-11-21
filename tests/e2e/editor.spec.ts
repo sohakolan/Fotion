@@ -2193,7 +2193,6 @@ test('changes made to the files by another app show up when the window comes bac
 
 test('a file edited on disk while Fotion stays in front shows its new text', async ({ page }) => {
   const created = await createDocument(page, 'Texte d’origine', 'Surveillée');
-  await page.waitForTimeout(2000); // past the window where the server's own writes are ignored
   const { readdirSync, existsSync, readFileSync, writeFileSync } = await import('node:fs'), { tmpdir } = await import('node:os'), { join } = await import('node:path');
   const file = readdirSync(tmpdir()).filter(name => name.startsWith('fotion-browser-test-')).map(name => join(tmpdir(), name, created.id)).find(path => existsSync(path))!;
   writeFileSync(file, readFileSync(file, 'utf8').replace('Texte d’origine', 'Texte écrit par Obsidian'));
@@ -2204,7 +2203,6 @@ test('a page renamed on disk by another app stays open under its new name, its s
   const tag = Date.now().toString(36);
   const created = await createDocument(page, `Contenu unique ${tag}`, `Avant renommage ${tag}`);
   const child = (await (await page.request.post('/api/pages', { data: { title: `Enfant ${tag}`, icon: '', parent: created.id, favorite: false, cover: '', content: '', trashed: false } })).json()) as { id: string };
-  await page.waitForTimeout(2000); // past the window where the server's own writes are ignored
   const { readdirSync, existsSync, renameSync } = await import('node:fs'), { tmpdir } = await import('node:os'), { join } = await import('node:path');
   const vault = readdirSync(tmpdir()).filter(name => name.startsWith('fotion-browser-test-')).map(name => join(tmpdir(), name)).find(dir => existsSync(join(dir, created.id)))!;
   renameSync(join(vault, created.id), join(vault, `Renommée ${tag}.md`));
@@ -2232,7 +2230,7 @@ test('two tabs editing the same page: the later save does not overwrite the firs
   await expect(other.getByRole('button', { name: 'Exporter ma copie' })).toBeVisible();
 });
 
-test('a tab shows what another tab saved when it comes back to the front', async ({ page, context }) => {
+test('a tab shows at once what another tab saved', async ({ page, context }) => {
   const tag = Date.now().toString(36);
   await createDocument(page, 'Texte partagé', `Synchronisée ${tag}`);
   const other = await context.newPage();
@@ -2243,8 +2241,7 @@ test('a tab shows what another tab saved when it comes back to the front', async
   await page.keyboard.type(' complété');
   await page.getByLabel('Titre de la page', { exact: true }).fill(`Synchronisée ${tag} bis`);
   await expect(page.locator('.save-status')).toHaveText('Enregistré');
-  await other.bringToFront();
-  await other.evaluate(() => window.dispatchEvent(new Event('focus')));
+  // Side by side, without coming back to the front: the server's announce is enough.
   await expect(other.locator('.prose')).toHaveText('Texte partagé complété');
   await expect(other.getByLabel('Titre de la page', { exact: true })).toHaveValue(`Synchronisée ${tag} bis`);
 });
