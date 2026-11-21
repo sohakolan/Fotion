@@ -519,14 +519,14 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
       async function fromTemplate(database: Page, template: Page, extra?: Record<string, unknown>) {
         const kept = Object.fromEntries(Object.entries(template.values ?? {}).filter(([key]) => schemaOf(database).find(p => p.id === key)?.type !== 'unique-id'));
         const values = withIds(database, { ...kept, ...filterValues(database), ...extra });
-        const created = await host.createRow(database.id, Object.keys(values).length ? values : undefined, { title: template.title, icon: template.icon, content: template.content });
+        const created = await host.createRow(database.id, Object.keys(values).length ? values : undefined, { title: template.title, icon: template.icon, cover: template.cover, content: template.content });
         if (created) { place(database, created.id); host.open(created.id); }
       }
 
       /** A copy of a row: « (copie) » after its title, its icon, content and values, but its own unique IDs. */
       const duplicate = async (database: Page, row: Page) => {
         const values = withIds(database, Object.fromEntries(Object.entries(row.values ?? {}).filter(([key]) => schemaOf(database).find(p => p.id === key)?.type !== 'unique-id')));
-        const copy = await host.createRow(database.id, Object.keys(values).length ? values : undefined, { title: row.title ? `${row.title} (copie)` : '', icon: row.icon, content: row.content });
+        const copy = await host.createRow(database.id, Object.keys(values).length ? values : undefined, { title: row.title ? `${row.title} (copie)` : '', icon: row.icon, cover: row.cover, content: row.content });
         if (copy) place(database, copy.id);
         return copy;
       };
@@ -579,6 +579,12 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           const item = (label: string, action: () => void, className = '') => { const b = el('button', `kit-menu-item ${className}`, label); b.type = 'button'; b.addEventListener('click', () => { closePopover(); action(); }); box.append(b); };
           item('Ouvrir', () => host.open(row.id));
           item('Dupliquer', () => void duplicate(database, row));
+          // FN-246: a template applied to a page still empty fills it — content, then icon, cover and values it lacks.
+          const templates = host.pages().filter(page => page.parent === database.id && page.template && !page.trashed);
+          if (!row.template && !row.content.trim()) for (const template of templates) item(`Appliquer le modèle « ${template.title || 'Sans titre'} »`, () => {
+            const values = { ...Object.fromEntries(Object.entries(template.values ?? {}).filter(([key]) => schemaOf(database).find(p => p.id === key)?.type !== 'unique-id')), ...(row.values ?? {}) };
+            host.update(row.id, { content: template.content, ...(row.icon ? {} : { icon: template.icon }), ...(row.cover ? {} : { cover: template.cover }), ...(Object.keys(values).length ? { values } : {}) });
+          });
           box.append(el('div', 'popover-divider'));
           item('Supprimer', () => host.update(row.id, { trashed: true }), 'database-menu-danger');
         });

@@ -329,9 +329,9 @@ Références : [S25](NOTION_REFERENCE.md#s25), [S26](NOTION_REFERENCE.md#s26), [
 Format FotionMark : [modèles de base](FOTIONMARK_TODO.md#modèles), FM-076 à FM-078.
 
 - [ ] **FN-243** [PARTIEL] Créer et modifier des modèles de pages de base de données.
-- [ ] **FN-244** Préremplir propriétés, contenu, icône et couverture à partir d’un modèle.
-- [ ] **FN-245** Choisir un modèle par défaut pour une base ou une vue.
-- [ ] **FN-246** Appliquer un modèle à une page existante selon le comportement de référence.
+- [x] **FN-244** Préremplir propriétés, contenu, icône et couverture à partir d’un modèle : une page de la base marquée `template: true` (cachée des vues) donne à chaque nouvelle page son titre, son icône, sa couverture, son contenu et ses valeurs (sauf les identifiants, renumérotés) ; « Dupliquer » reprend aussi la couverture ([scénarios navigateur](../tests/e2e/database.spec.ts)).
+- [x] **FN-245** Choisir un modèle par défaut pour une base ou une vue : « Modèles » → modèle par défaut de la vue (attribut `template`), utilisé par « + Nouvelle page » ([scénario navigateur](../tests/e2e/database.spec.ts)).
+- [x] **FN-246** Appliquer un modèle à une page existante selon le comportement de référence : sur une ligne encore vide, le menu de la ligne propose « Appliquer le modèle « … » » : contenu, puis icône, couverture et valeurs qu’elle n’a pas encore (ses propres valeurs gardées) ; plus proposé une fois la page remplie ([scénario navigateur](../tests/e2e/database.spec.ts)).
 - [ ] **FN-247** Configurer des modèles récurrents et éviter les créations en double.
 - [ ] **FN-248** Gérer les mentions de dates contextuelles dans les modèles.
 - [ ] **FN-249** Parcourir et dupliquer des modèles locaux.

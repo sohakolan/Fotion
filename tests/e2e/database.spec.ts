@@ -1296,3 +1296,29 @@ test('a value of the wrong type is shown as invalid and can be replaced; compute
   await expect(page.locator('.save-status')).toHaveText('Enregistré');
   expect((await stored(page)).find(p => p.id === row.id)!.values).toEqual({ prix: 42, num: 3 });
 });
+
+test('a template applied to an empty row fills its content, icon, cover and missing values; templates keep their cover', async ({ page }) => {
+  const database = await post(page, { title: 'Comptes rendus', database: { properties: [{ id: 'tags', name: 'Étiquettes', type: 'multi-select', options: [{ name: 'Hebdo', color: 'blue' }] }, { id: 'lieu', name: 'Lieu', type: 'text' }] } });
+  await post(page, { title: 'Réunion type', icon: '📝', cover: 'sand', parent: database.id, template: true, content: '## Ordre du jour', values: { tags: ['Hebdo'], lieu: 'Salle A' } });
+  const empty = await post(page, { title: 'Lundi', parent: database.id, values: { lieu: 'Visio' } });
+  await createDocument(page, `::database-view{src=${database.id}}`, 'Suivi des réunions');
+  const view = page.locator('.fm-database-view');
+  await view.locator('tr', { has: page.getByLabel('Nom de la ligne') }).first().hover();
+  await view.getByRole('button', { name: 'Actions de Lundi' }).click();
+  await page.locator('.row-menu').getByRole('button', { name: 'Appliquer le modèle « Réunion type »' }).click();
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const row = (await stored(page)).find(p => p.id === empty.id)! as unknown as { content: string; icon: string; cover: string; values: Record<string, unknown> };
+  expect(row.content.trim()).toBe('## Ordre du jour');
+  expect(row.icon).toBe('📝');
+  expect(row.cover).toBe('sand');
+  // The row's own value stays; the template fills only what was missing.
+  expect(row.values).toEqual({ tags: ['Hebdo'], lieu: 'Visio' });
+  // Not offered any more once the page has content.
+  await view.getByRole('button', { name: 'Actions de Lundi' }).click();
+  await expect(page.locator('.row-menu').getByRole('button', { name: /Appliquer le modèle/ })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  // A new page from the template takes its cover too.
+  await view.getByRole('button', { name: 'Modèles' }).click();
+  await page.locator('.templates-menu').getByRole('button', { name: 'Nouvelle page depuis Réunion type' }).click();
+  await expect.poll(async () => ((await stored(page)) as unknown as { parent: string | null; title: string; template?: boolean; cover: string }[]).find(p => p.parent === database.id && p.title === 'Réunion type' && !p.template)?.cover).toBe('sand');
+});
