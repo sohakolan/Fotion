@@ -1097,6 +1097,8 @@ test('the unfolded pages of the tree come back after a reload', async ({ page })
   if (await toggle('Replier').count()) await toggle('Replier').click();
   await row.hover(); await toggle('Déplier').click();
   await expect(sidebar.getByText('Enfant persistant')).toBeVisible();
+  // Screen readers hear the state, not only the label.
+  await expect(toggle('Replier')).toHaveAttribute('aria-expanded', 'true');
   await page.reload();
   await expect(sidebar.getByText('Enfant persistant')).toBeVisible();
   await row.hover(); await toggle('Replier').click();

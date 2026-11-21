@@ -382,7 +382,7 @@ export default function App() {
         onDrop={e => { e.preventDefault(); e.stopPropagation(); const drop = pageDrop(); if (dragPage() && drop?.id === props.page.id) void movePage(dragPage(), drop.id, drop.placement); }}
         onDragEnd={() => { setDragPage(''); setPageDrop(undefined); }}
         onContextMenu={e => { e.preventDefault(); openPageContext(props.page.id, e.currentTarget); }}>
-        <Show when={!props.favorite}><button class="tree-toggle" aria-label={`${expanded().has(props.page.id) ? 'Replier' : 'Déplier'} ${props.page.title}`} onClick={() => toggleExpanded(props.page.id)}><ChevronRight size={12} classList={{ rotated: expanded().has(props.page.id) }}/></button></Show>
+        <Show when={!props.favorite}><button class="tree-toggle" aria-expanded={expanded().has(props.page.id)} aria-label={`${expanded().has(props.page.id) ? 'Replier' : 'Déplier'} ${props.page.title}`} onClick={() => toggleExpanded(props.page.id)}><ChevronRight size={12} classList={{ rotated: expanded().has(props.page.id) }}/></button></Show>
         <button class="page-link" onClick={() => void navigate(props.page.id)}><span class="page-emoji">{props.page.icon || <FileText size={16}/>}</span><span class="truncate">{props.page.title || 'Sans titre'}</span></button>
         <button class="row-more icon-button" aria-label={`Options de ${props.page.title || 'Sans titre'}`} onClick={e => openPageContext(props.page.id, e.currentTarget)}><MoreHorizontal size={16}/></button>
         <button class="row-add icon-button" aria-label={`Ajouter une sous-page à ${props.page.title}`} onClick={() => void create(props.page.id)}><Plus size={14}/></button>
