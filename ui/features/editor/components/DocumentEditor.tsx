@@ -154,7 +154,16 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
   async function sendBlocksTo(positions: number[], pageId: string, copy = false) {
     const nodes = positions.map(pos => editor.state.doc.nodeAt(pos));
     if (!nodes.length || nodes.some(node => !node) || pageId === props.pageId) return;
-    const markdown = editor.markdown?.serialize({ type: 'doc', content: nodes.map(node => node!.toJSON()) }) ?? '';
+    // List items leave inside their own kind of list (numbered, tasks), not as bare items read as bullets.
+    const content: Record<string, unknown>[] = [];
+    positions.forEach((pos, index) => {
+      const node = nodes[index]!, list = editor.state.doc.resolve(pos).parent;
+      if (!isListItem(node)) { content.push(node.toJSON()); return; }
+      const last = content.at(-1) as { type: string; content: unknown[] } | undefined;
+      if (last?.type === list.type.name && index && editor.state.doc.resolve(positions[index - 1]).parent === list) last.content.push(node.toJSON());
+      else content.push({ ...list.toJSON(), content: [node.toJSON()] });
+    });
+    const markdown = editor.markdown?.serialize({ type: 'doc', content }) ?? '';
     // Blocks are siblings in order (a block selection): they leave as one range.
     const from = positions[0], to = positions.at(-1)! + nodes.at(-1)!.nodeSize;
     if (markdown.trim() && await props.onMoveBlock(markdown.trim(), pageId) && !copy && positions.every((pos, index) => editor.state.doc.nodeAt(pos) === nodes[index])) editor.chain().focus().deleteRange({ from, to }).run();

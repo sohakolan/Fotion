@@ -672,6 +672,20 @@ test('/moveto sends a block to a new sub-page named by the search', async ({ pag
   expect(pages.find(p => p.id === created.id)!.content).toBe('Reste ici');
 });
 
+test('/moveto sends a numbered list item with its nested items, still numbered', async ({ page }) => {
+  const tag = Date.now().toString(36);
+  const created = await createDocument(page, '1. Premier point\n   1. Sous-point\n2. Second point');
+  await page.locator('.prose li p', { hasText: 'Premier point' }).click(); await page.keyboard.press('End');
+  await page.keyboard.type(' /moveto'); await page.keyboard.press('Enter');
+  await page.keyboard.type(`Liste reçue ${tag}`); await page.keyboard.press('Enter');
+  await expect(page.locator('.prose', { hasText: 'Premier point' })).toHaveCount(0);
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const pages: { id: string; title: string; content: string }[] = await (await page.request.get('/api/pages')).json();
+  // The space typed before « /moveto » stays at the end of the line.
+  expect(pages.find(p => p.title === `Liste reçue ${tag}`)!.content).toMatch(/^1\. Premier point ?\n {3}1\. Sous-point$/);
+  expect(pages.find(p => p.id === created.id)!.content).toBe('1. Second point');
+});
+
 test('media blocks: import files and images into the vault, external content waits for consent', async ({ page }) => {
   const created = await createDocument(page, 'Médias');
   const prose = page.getByRole('textbox', { name: 'Contenu de la page' });
