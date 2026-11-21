@@ -6,7 +6,7 @@ import { PageIndex, normalizeSearch } from '../../engine';
 import { VersionHistory } from '../features/pages';
 import { DocumentEditor, PageProperties } from '../features/editor';
 import type { Page, PageEdit } from '../../engine';
-import { byOrder, planPageMove, countWords, type PagePlacement } from '../../engine';
+import { byOrder, planPageMove, countWords, countCharacters, type PagePlacement } from '../../engine';
 import { Menu, MenuItem, MenuDivider, MenuFootnote, MenuLabel, Switch, EmojiPicker, modKey } from '../kit';
 import { SidebarSection, defaultSectionPrefs, type SectionPrefs } from '../features/sidebar';
 import { SearchDialog } from '../features/search';
@@ -439,7 +439,13 @@ export default function App() {
       <MenuItem icon={<Download size={16}/>} onClick={() => { setMenu(null); importInput.click(); }}>Importer</MenuItem>
       <MenuItem icon={<Upload size={16}/>} onClick={exportPage}>Exporter</MenuItem>
       <MenuDivider/>
-      <MenuFootnote>Nombre de mots : {countWords(editor()?.state.doc.textBetween(0, editor()!.state.doc.content.size, '\n', ' ') ?? '')}<br/>Dernière modification : {active()?.updated ? new Date(active()!.updated).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}<br/>Enregistré dans un fichier .md</MenuFootnote>
+      <MenuFootnote>{(() => {
+        // The page's counts, then the selection's when text is selected (Notion's word count).
+        const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
+        const state = editor()?.state, text = state ? state.doc.textBetween(0, state.doc.content.size, '\n', ' ') : '';
+        const picked = state && !state.selection.empty ? state.doc.textBetween(state.selection.from, state.selection.to, '\n', ' ') : '';
+        return <>Nombre de mots : {countWords(text)} · Caractères : {countCharacters(text)}<Show when={picked}><br/>Sélection : {plural(countWords(picked), 'mot')}, {plural(countCharacters(picked), 'caractère')}</Show></>;
+      })()}<br/>Dernière modification : {active()?.updated ? new Date(active()!.updated).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}<br/>Enregistré dans un fichier .md</MenuFootnote>
     </Menu></Show>
     <Show when={menu() === 'customize'}><Menu label="Personnaliser la page" class="page-menu customize-menu">
       <div class="customize-heading">Vue de la page pour <span>{active()?.icon}</span> <strong>{active()?.title || 'Sans titre'}</strong></div>

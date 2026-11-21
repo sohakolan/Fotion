@@ -82,7 +82,7 @@ Références : [S01](NOTION_REFERENCE.md#s01), [S03](NOTION_REFERENCE.md#s03), [
 - [ ] **FN-058** [PARTIEL] Reconnaître les raccourcis Markdown de tous les blocs pris en charge.
 - [x] **FN-059** Exposer les actions de suppression, duplication, couleur et déplacement dans / quand la référence les propose.
 - [ ] **FN-060** [PARTIEL] Gérer les raccourcis macOS/Windows/Linux avec des libellés adaptés.
-- [ ] **FN-061** [PARTIEL] Afficher un compteur de mots et de caractères pour une sélection et une page.
+- [x] **FN-061** Afficher un compteur de mots et de caractères pour une sélection et une page.
 
 ## 04. Catalogue des blocs — P0/P1
 
@@ -623,7 +623,7 @@ FN-012 : chaque page ouverte s’affiche à l’adresse `#<identifiant>` ; un re
 
 FN-019 : « Verrouiller la page » enregistre `locked: true` dans l’en-tête YAML, rend le contenu, le titre, l’icône et la couverture non modifiables et masque les poignées de blocs. Le badge « Verrouillée » de la barre supérieure déverrouille la page. Le verrou protège contre les modifications accidentelles dans Fotion, pas contre l’édition du fichier sur le disque.
 
-FN-058 : raccourcis propres à Notion `> ` → liste dépliante (le texte existant devient le résumé) et `" ` → citation. Les autres raccourcis Markdown viennent de Tiptap ; leur inventaire complet face à la référence reste à faire. FN-061 : nombre de mots de la page dans le pied du menu de page, selon la segmentation `Intl` ; le compteur de caractères et le comptage d’une sélection restent à faire.
+FN-058 : raccourcis propres à Notion `> ` → liste dépliante (le texte existant devient le résumé) et `" ` → citation. Les autres raccourcis Markdown viennent de Tiptap ; leur inventaire complet face à la référence reste à faire. FN-061 : nombre de mots de la page dans le pied du menu de page, selon la segmentation `Intl` ; le pied du menu de page affiche aussi les caractères (graphèmes : un emoji compte pour un, espaces compris) et, quand du texte est sélectionné, « Sélection : N mots, M caractères » (21 novembre 2026).
 
 Preuves : [raccourcis](../engine/document/shortcuts.ts), [tests du moteur](../tests/unit/engine.test.ts), [scénario navigateur URL et verrouillage](../tests/e2e/editor.spec.ts).
 

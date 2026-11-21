@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { Editor } from '@tiptap/core';
-import { documentExtensions, convertToggle, countWords, previewText, slashCommands, searchSlashCommands, slashQuery, withRecentSlashCommands, PageIndex, recencyGroup, BlockSelection, blockRange, parseDatePhrase, dateSuggestions, formatDate, type SlashCommand } from '../../engine';
+import { documentExtensions, convertToggle, countWords, countCharacters, previewText, slashCommands, searchSlashCommands, slashQuery, withRecentSlashCommands, PageIndex, recencyGroup, BlockSelection, blockRange, parseDatePhrase, dateSuggestions, formatDate, type SlashCommand } from '../../engine';
 const { JSDOM } = createRequire(import.meta.url)('jsdom');
 const dom = new JSDOM('<!doctype html><body></body>');
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, DOMParser: dom.window.DOMParser, Node: dom.window.Node, HTMLElement: dom.window.HTMLElement, getComputedStyle: dom.window.getComputedStyle });
@@ -314,4 +314,10 @@ test('previewText gives the first lines of a page as plain text', () => {
   const content = '# Titre\n\n::database-view{src=a.md}\n\nUn **texte** avec un [lien](./b.md) et `code`.\n- [ ] tâche\n> [!NOTE]\n> citation\n```js\n<!-- fotion:image -->\n1. un\n2. deux\n3. trois';
   assert.equal(previewText(content), 'Titre\nUn texte avec un lien et code.\ntâche\ncitation\nun\ndeux');
   assert.equal(previewText(''), '');
+});
+
+test('countCharacters counts graphemes, spaces included, line breaks not', () => {
+  assert.equal(countCharacters('Été 👍🏽'), 5);
+  assert.equal(countCharacters('a\nb'), 2);
+  assert.equal(countCharacters(''), 0);
 });

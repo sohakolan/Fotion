@@ -791,3 +791,16 @@ test('a block menu inside a column removes the column; the last one gives its bl
   const content = (await (await page.request.get('/api/pages')).json() as { id: string; content: string }[]).find(p => p.id === created.id)!.content;
   expect(content.trim()).toBe('Droite');
 });
+
+test('the page menu counts words and characters of the page and of the selection', async ({ page }) => {
+  await createDocument(page, 'Bonjour le monde\n\nÉté 👍🏽', 'Comptage');
+  const editor = page.getByRole('textbox', { name: 'Contenu de la page' });
+  await page.locator('.prose p', { hasText: 'Bonjour le monde' }).dblclick({ position: { x: 12, y: 10 } });
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe('Bonjour');
+  await page.getByRole('button', { name: 'Options de la page' }).click();
+  const footnote = page.locator('.kit-menu-footnote');
+  await expect(footnote).toContainText('Nombre de mots : 4 · Caractères : 21');
+  await expect(footnote).toContainText('Sélection : 1 mot, 7 caractères');
+  await page.keyboard.press('Escape');
+  await expect(editor).toBeVisible();
+});

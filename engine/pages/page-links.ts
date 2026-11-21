@@ -1,4 +1,6 @@
 // Word segmentation follows the locale rules of Intl, so accents, apostrophes and CJK text are counted correctly.
+/** Characters as a reader counts them: one per grapheme (an emoji or an accented letter is one), spaces included, line breaks not. */
+export const countCharacters = (text: string) => [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text.replace(/\n/g, ''))].length;
 export const countWords = (text: string) => [...new Intl.Segmenter(undefined, { granularity: 'word' }).segment(text)].filter(part => part.isWordLike).length;
 export const normalizeSearch = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
 export function pageIdFromHref(href: string): string | null {
