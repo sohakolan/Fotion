@@ -12,8 +12,8 @@ export interface DatabaseHost {
   open: (id: string) => void;
 }
 
-export const typeLabels: Record<PropertyType, string> = { text: 'Texte', number: 'Nombre', select: 'Sélection', 'multi-select': 'Sélection multiple', status: 'Statut', date: 'Date', checkbox: 'Case à cocher', url: 'URL', email: 'E-mail', phone: 'Téléphone' };
-export const typeIcons: Record<PropertyType, string> = { text: '≡', number: '#', select: '⌄', 'multi-select': '☰', status: '◔', date: '▦', checkbox: '☑', url: '🔗', email: '@', phone: '☏' };
+export const typeLabels: Record<PropertyType, string> = { text: 'Texte', number: 'Nombre', select: 'Sélection', 'multi-select': 'Sélection multiple', status: 'Statut', date: 'Date', checkbox: 'Case à cocher', url: 'URL', email: 'E-mail', phone: 'Téléphone', edited: 'Dernière modification' };
+export const typeIcons: Record<PropertyType, string> = { text: '≡', number: '#', select: '⌄', 'multi-select': '☰', status: '◔', date: '▦', checkbox: '☑', url: '🔗', email: '@', phone: '☏', edited: '◷' };
 const numberFormatLabels = [['number', 'Nombre'], ['comma', 'Nombre avec séparateurs'], ['percent', 'Pourcentage'], ['euro', 'Euro'], ['dollar', 'Dollar']] as const;
 const statusGroups = [['todo', 'À faire'], ['doing', 'En cours'], ['done', 'Terminé']] as const;
 const choice = (type: PropertyType) => type === 'select' || type === 'multi-select' || type === 'status';
@@ -169,8 +169,13 @@ export function datePicker(anchor: HTMLElement, target: Target) {
   });
 }
 
+/** `2026-11-21T10:42:00Z` → « 21 novembre 2026 11:42 », as Notion shows a last edited time. */
+export const formatDateTime = (iso: string) => `${formatDay(new Date(iso).toLocaleDateString('sv-SE'))} ${new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
+
 /** The editor of one value, for a table cell, a board card or the properties of an open row. */
 export function valueEditor(host: DatabaseHost, database: Page, row: Page, property: Property, options: { placeholder?: string } = {}) {
+  // Computed from the file, never edited.
+  if (property.type === 'edited') { const value = el('div', 'database-value database-value-computed', row.updated ? formatDateTime(row.updated) : ''); value.setAttribute('aria-label', `${property.name} de ${row.title || 'Sans titre'}`); return value; }
   const stored = row.values?.[property.id], value = FotionMark.readCell(property, stored);
   const label = `${property.name} de ${row.title || 'Sans titre'}`;
   if (value === undefined) {

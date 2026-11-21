@@ -260,7 +260,7 @@ Format FotionMark : [écriture YAML de chaque type](FOTIONMARK_TODO.md#types-de-
 - [ ] **FN-193** Relation vers une ou plusieurs pages.
 - [ ] **FN-194** Agrégation de propriétés liées (rollup).
 - [ ] **FN-195** Formule typée.
-- [ ] **FN-196** Date de création et de dernière modification automatiques.
+- [ ] **FN-196** [PARTIEL] Date de création et de dernière modification automatiques.
 - [ ] **FN-197** Créateur et dernier éditeur — nécessite identité/utilisateurs.
 - [ ] **FN-198** Identifiant unique avec préfixe.
 - [ ] **FN-199** Bouton de base de données.
@@ -736,3 +736,5 @@ Groupes vides du Kanban (21 novembre 2026) : Options de la vue → « Masquer le
 Taille des cartes de la galerie (21 novembre 2026) : Options de la vue → « Taille des cartes » Petite, Moyenne (défaut, non écrite) ou Grande ; écrit `cardSize` dans la directive. La couverture de la page remplit l’aperçu de sa carte ; sans couverture, l’aperçu montre le début du contenu en texte brut. Restent le choix de l’aperçu (aucun, couverture, contenu) et le cadrage (FN-207 partiel). Preuve : [scénario navigateur](../tests/e2e/database.spec.ts).
 
 URL, e-mail et téléphone (21 novembre 2026) : une valeur valide affiche « ↗ » au survol de la cellule (et sous le titre d’une ligne ouverte) : le site s’ouvre dans un nouvel onglet (`https://` ajouté s’il manque), l’e-mail en `mailto:`, le téléphone en `tel:`. Seuls ces liens sont produits : un `javascript:` ou une valeur invalide n’a pas de lien (FN-190). Preuves : test unitaire FotionMark, [scénario navigateur](../tests/e2e/database.spec.ts).
+
+Dernière modification (21 novembre 2026) : type de propriété `edited` (« Dernière modification », ◷) : la date et l’heure d’enregistrement du fichier de la ligne, en lecture seule ; filtrable (avant/après, comme une date), triable, comptable dans le pied de tableau ; une conversion vers ce type laisse les valeurs existantes intactes. Reste la date de création, qui demande la date de naissance du fichier côté serveur (FN-196 partiel). Preuves : test unitaire FotionMark, [scénario navigateur](../tests/e2e/database.spec.ts).

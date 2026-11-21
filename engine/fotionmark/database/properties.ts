@@ -7,7 +7,7 @@ import { readValue } from '../schema/attributes.ts';
  * Everything here works on plain YAML values and keeps what it does not understand.
  */
 
-export const propertyTypes = ['text', 'number', 'select', 'multi-select', 'status', 'date', 'checkbox', 'url', 'email', 'phone'] as const;
+export const propertyTypes = ['text', 'number', 'select', 'multi-select', 'status', 'date', 'checkbox', 'url', 'email', 'phone', 'edited'] as const;
 export type PropertyType = typeof propertyTypes[number];
 export interface PropertyOption { name: string; color: string; group?: 'todo' | 'doing' | 'done' }
 /** Notion's number formats: plain, with thousands separators, percent (0.5 → 50 %), euro, dollar. */
@@ -114,6 +114,8 @@ export function convertValue(value: unknown, to: PropertyType): unknown {
     case 'checkbox': return value === true || /^(true|oui|yes|1|x)$/i.test(text) ? true : value === false || /^(false|non|no|0)$/i.test(text) ? null : undefined;
     case 'number': { const number = typeof value === 'number' ? value : Number(text.replace(',', '.')); return Number.isFinite(number) && text.trim() !== '' ? number : undefined; }
     case 'date': return writeCell({ id: '', name: '', type: 'date', options: [] }, text);
+    // Computed from the file: stored values are left as they are.
+    case 'edited': return undefined;
     default: return Array.isArray(value) && to !== 'text' ? value.map(String)[0] : text;
   }
 }

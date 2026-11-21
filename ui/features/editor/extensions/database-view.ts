@@ -1,6 +1,6 @@
 import { DatabaseView as EngineDatabaseView, FotionMark, previewText, type Page } from '../../../../engine';
 import type { Transaction } from '@tiptap/pm/state';
-import { el, freeze, schemaOf, typeIcons, pill, valueEditor, propertyMenu, addPropertyMenu, openPopover, closePopover, store, formatDay, localToday, monthNames, stepMonth, monthDays, type DatabaseHost } from '../lib/database-cells';
+import { el, freeze, schemaOf, typeIcons, pill, valueEditor, propertyMenu, addPropertyMenu, openPopover, closePopover, store, formatDay, formatDateTime, localToday, monthNames, stepMonth, monthDays, type DatabaseHost } from '../lib/database-cells';
 
 export type { DatabaseHost } from '../lib/database-cells';
 type Property = FotionMark.Property;
@@ -230,14 +230,15 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           const head = el('div', 'database-rule');
           const ops = FotionMark.operatorsFor(property.id === 'title' ? 'title' : property.type);
           head.append(el('span', 'database-rule-name', property.name));
-          if (ops.length > 1) head.append(select('Condition du filtre', ops.map(op => [op, (property.type === 'date' && dateLabels[op]) || operatorLabels[op]] as const), rule.op, op => { change({ op: op as FotionMark.Operator }); value.hidden = op.startsWith('is '); }));
+          const dated = property.type === 'date' || property.type === 'edited';
+          if (ops.length > 1) head.append(select('Condition du filtre', ops.map(op => [op, (dated && dateLabels[op]) || operatorLabels[op]] as const), rule.op, op => { change({ op: op as FotionMark.Operator }); value.hidden = op.startsWith('is '); }));
           box.append(head);
           let value: HTMLElement;
           if (property.type === 'checkbox') value = select('Valeur du filtre', [['true', 'Coché'], ['false', 'Non coché']], rule.value ?? 'true', v => change({ value: v }));
           else if (property.type === 'select' || property.type === 'status' || property.type === 'multi-select') value = select('Valeur du filtre', [['', 'Choisir une option'], ...property.options.map(o => [o.name, o.name] as const)], rule.value ?? '', v => change({ value: v }));
           else {
             const input = el('input', 'database-menu-input'); input.setAttribute('aria-label', 'Valeur du filtre'); input.placeholder = 'Saisir une valeur…';
-            if (property.type === 'date') input.type = 'date';
+            if (dated) input.type = 'date';
             if (property.type === 'number') input.inputMode = 'decimal';
             input.value = rule.value === 'today' ? new Date().toISOString().slice(0, 10) : rule.value ?? '';
             input.addEventListener('input', () => change({ value: input.value }));
@@ -291,7 +292,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
       /** A new row created under a filter gets the values it asks for, so it stays visible (Notion does the same). */
       const filterValues = (database: Page) => Object.fromEntries(filters().flatMap(rule => {
         const property = propertyOf(database, rule.property);
-        if (!property || property.id === 'title' || !rule.value) return [];
+        if (!property || property.id === 'title' || property.type === 'edited' || !rule.value) return [];
         if (rule.op === '=' && property.type !== 'date') return [[property.id, FotionMark.writeCell(property, property.type === 'checkbox' ? rule.value === 'true' : rule.value)]];
         if (rule.op === 'contains' && property.type === 'multi-select') return [[property.id, [rule.value]]];
         return [];
@@ -415,8 +416,9 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
       function itemValues(properties: Property[], row: Page) {
         const values = el('div', 'database-item-values');
         for (const property of properties) {
-          const value = FotionMark.readCell(property, row.values?.[property.id]);
+          const value = FotionMark.rowCell(row, property);
           if (value === null || value === undefined || (Array.isArray(value) && !value.length)) continue;
+          if (property.type === 'edited') { values.append(el('span', 'database-item-value', formatDateTime(String(value)))); continue; }
           if (property.type === 'select' || property.type === 'multi-select' || property.type === 'status') FotionMark.optionNames(value).forEach(n => values.append(pill(property, n)));
           else values.append(el('span', 'database-item-value', property.type === 'checkbox' ? `☑ ${property.name}` : typeof value === 'number' ? FotionMark.formatNumber(value, property.format) : String(value)));
         }

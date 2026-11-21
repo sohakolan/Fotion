@@ -12,7 +12,7 @@ export type Operator = typeof operators[number];
 export interface FilterRule { property: string; op: Operator; value?: string }
 export interface SortRule { property: string; direction: 'asc' | 'desc' }
 /** A row as the query sees it: its title and its front matter values. */
-export interface QueryRow { title: string; values?: Record<string, unknown> }
+export interface QueryRow { title: string; values?: Record<string, unknown>; updated?: string }
 
 const unary: readonly Operator[] = ['is empty', 'is not empty'];
 const word = /^[a-z][a-z0-9-]{0,63}$/;
@@ -20,7 +20,7 @@ const word = /^[a-z][a-z0-9-]{0,63}$/;
 /** Operators Notion offers for a property type; `title` behaves as text. */
 export function operatorsFor(type: Property['type'] | 'title'): Operator[] {
   switch (type) {
-    case 'number': case 'date': return ['=', '!=', '<', '>', '<=', '>=', 'is empty', 'is not empty'];
+    case 'number': case 'date': case 'edited': return ['=', '!=', '<', '>', '<=', '>=', 'is empty', 'is not empty'];
     case 'select': case 'status': return ['=', '!=', 'is empty', 'is not empty'];
     case 'multi-select': return ['contains', 'not contains', 'is empty', 'is not empty'];
     case 'checkbox': return ['='];
@@ -61,7 +61,9 @@ export function parseSort(text: string | undefined): SortRule[] {
 export const writeSort = (rules: readonly SortRule[]) => rules.map(rule => `${rule.property}:${rule.direction}`).join(',');
 
 const titleProperty: Property = { id: 'title', name: 'Nom', type: 'text', options: [] };
-const cell = (row: QueryRow, property: Property): CellValue => property.id === 'title' ? row.title || null : readCell(property, row.values?.[property.id]) ?? null;
+/** A row's value for a property: the title, the file's last change (`edited`, never written), or its front matter value. */
+export const rowCell = (row: QueryRow, property: Property): CellValue => property.id === 'title' ? row.title || null : property.type === 'edited' ? row.updated || null : readCell(property, row.values?.[property.id]) ?? null;
+const cell = rowCell;
 const fold = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('fr');
 
 function matches(value: CellValue, rule: FilterRule, property: Property, today: string): boolean {
@@ -70,7 +72,8 @@ function matches(value: CellValue, rule: FilterRule, property: Property, today: 
   if (rule.op === 'is not empty') return !empty;
   // A rule still being written (no value yet) shows every row, as in Notion.
   if (!rule.value) return true;
-  const wanted = property.type === 'date' && rule.value === 'today' ? today : rule.value ?? '';
+  const dated = property.type === 'date' || property.type === 'edited';
+  const wanted = dated && rule.value === 'today' ? today : rule.value ?? '';
   if (property.type === 'checkbox') return (value === true) === (wanted === 'true');
   if (Array.isArray(value) || property.type === 'multi-select') {
     const has = (value as string[] | null ?? []).some(item => fold(item) === fold(wanted));
@@ -79,7 +82,7 @@ function matches(value: CellValue, rule: FilterRule, property: Property, today: 
   if (rule.op === 'contains' || rule.op === 'not contains') return (value !== null && fold(String(value)).includes(fold(wanted))) === (rule.op === 'contains');
   if (property.type === 'number' && (value === null || !Number.isFinite(Number(wanted)))) return rule.op === '!=';
   if (value === null) return rule.op === '!=';
-  const order = property.type === 'number' ? Math.sign(Number(value) - Number(wanted)) : property.type === 'date' ? Math.sign(String(value).slice(0, 10).localeCompare(wanted.slice(0, 10))) : fold(String(value)) === fold(wanted) ? 0 : 1;
+  const order = property.type === 'number' ? Math.sign(Number(value) - Number(wanted)) : dated ? Math.sign(String(value).slice(0, 10).localeCompare(wanted.slice(0, 10))) : fold(String(value)) === fold(wanted) ? 0 : 1;
   switch (rule.op) {
     case '=': return order === 0;
     case '!=': return order !== 0;

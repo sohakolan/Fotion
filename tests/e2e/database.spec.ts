@@ -456,3 +456,19 @@ test('URL, e-mail and phone cells offer a link that opens them', async ({ page }
   await expect(view.getByRole('link', { name: 'Ouvrir E-mail de Alice' })).toHaveAttribute('href', 'mailto:alice@example.com');
   await expect(view.getByRole('link', { name: 'Ouvrir Téléphone de Alice' })).toHaveAttribute('href', 'tel:0612345678');
 });
+
+test('a last edited property shows when each row file was saved and cannot be edited', async ({ page }) => {
+  await createDocument(page, 'Journal');
+  await slash(page, '/vue tableau', 'Vue tableau');
+  const view = page.locator('.fm-database-view');
+  await view.getByRole('button', { name: '+ Nouvelle page' }).click();
+  const title = view.getByLabel('Nom de la ligne');
+  await expect(title).toBeFocused();
+  await title.fill('Note'); await title.press('Enter');
+  await view.getByRole('button', { name: 'Ajouter une propriété' }).click();
+  await page.locator('.database-menu').getByRole('button', { name: 'Dernière modification' }).click();
+  const today = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  const cell = view.getByLabel('Dernière modification de Note');
+  await expect(cell).toContainText(today);
+  await expect(cell.locator('input')).toHaveCount(0);
+});

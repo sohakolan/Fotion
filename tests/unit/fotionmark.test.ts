@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseDirective, parseAttributes, serializeAttributes, serializeContainer, serializeLeaf, directiveStart, parse, stringify, validate, readAttributes, writeAttributes, defineBlock, createRegistry, readDatabase, readCell, writeCell, newPropertyId, updateProperty, addProperty, newDatabase, reservedKeys, convertValue, optionNames, removeProperty, contactHref, parseFilter, writeFilter, parseSort, writeSort, queryRows, parseCalc, writeCalc, calculate, calculationsFor, serializeLeaf as leaf, type Property } from '../../engine/fotionmark';
+import { parseDirective, parseAttributes, serializeAttributes, serializeContainer, serializeLeaf, directiveStart, parse, stringify, validate, readAttributes, writeAttributes, defineBlock, createRegistry, readDatabase, readCell, writeCell, newPropertyId, updateProperty, addProperty, newDatabase, reservedKeys, convertValue, optionNames, removeProperty, contactHref, parseFilter, writeFilter, parseSort, writeSort, queryRows, rowCell, parseCalc, writeCalc, calculate, calculationsFor, serializeLeaf as leaf, type Property } from '../../engine/fotionmark';
 
 test('attributes accept bare, quoted and escaped values and round-trip', () => {
   const attributes = parseAttributes('{width=50% title="Deux mots" note=\'a "b"\' flag}');
@@ -218,4 +218,15 @@ test('URL, e-mail and phone values open safe links only', () => {
   assert.equal(contactHref('phone', '+33 6 12 34 56 78'), 'tel:+33612345678');
   assert.equal(contactHref('phone', 'demain'), undefined);
   assert.equal(contactHref('text', 'https://example.com'), undefined);
+});
+
+test('a last edited property reads the file time, filters and sorts as a date, and is never converted into', () => {
+  const edited: Property = { id: 'modifie', name: 'Dernière modification', type: 'edited', options: [] };
+  const rows = [{ title: 'Ancienne', updated: '2026-11-01T09:00:00.000Z', values: { modifie: 'gardé' } }, { title: 'Récente', updated: '2026-11-20T09:00:00.000Z' }];
+  assert.equal(rowCell(rows[0], edited), '2026-11-01T09:00:00.000Z');
+  assert.equal(rowCell({ title: 'x' }, edited), null);
+  assert.deepEqual(queryRows(rows, [edited], { filter: [{ property: 'modifie', op: '>', value: '2026-11-10' }] }).map(r => r.title), ['Récente']);
+  assert.deepEqual(queryRows(rows, [edited], { sort: [{ property: 'modifie', direction: 'desc' }] }).map(r => r.title), ['Récente', 'Ancienne']);
+  assert.equal(convertValue('gardé', 'edited'), undefined);
+  assert.equal(readDatabase({ properties: [{ id: 'modifie', type: 'edited' }] })!.properties[0].type, 'edited');
 });

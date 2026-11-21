@@ -1,5 +1,5 @@
-import { readCell, type Property } from './properties.ts';
-import type { QueryRow } from './query.ts';
+import type { Property } from './properties.ts';
+import { rowCell, type QueryRow } from './query.ts';
 
 /**
  * Column calculations of a table view (Notion's « Calculer »), stored as `calc="title:count,price:sum,done:percent-checked"`.
@@ -24,7 +24,7 @@ export const writeCalc = (calc: Record<string, Calculation>) => Object.entries(c
 
 /** Result of a calculation; percentages are 0–100; undefined when there is nothing to compute (min of no number). */
 export function calculate(rows: readonly QueryRow[], property: Property, kind: Calculation): number | undefined {
-  const values = rows.map(row => property.id === 'title' ? row.title || null : readCell(property, row.values?.[property.id]) ?? null);
+  const values = rows.map(row => rowCell(row, property));
   const filled = values.filter(v => v !== null && v !== false && !(Array.isArray(v) && !v.length));
   const numbers = values.filter((v): v is number => typeof v === 'number');
   const percent = (part: number) => rows.length ? part / rows.length * 100 : 0;
