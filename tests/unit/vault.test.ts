@@ -267,3 +267,24 @@ test('Unicode names (composed or not), # and % in names, a symlinked vault folde
   assert.equal(vault.read(large.id).content.length, big.length);
   assert.throws(() => vault.create({ ...blank, content: big + big }), (error: VaultError) => error.status === 413 && /trop volumineuse/.test(error.message));
 });
+
+test('a vault folder that cannot be written, or that is gone, is explained, not « impossible to save »', async t => {
+  const vault = fixture(t), page = vault.create(blank);
+  const server = createServer((req, res) => void vaultMiddleware(vault)(req, res, () => { res.statusCode = 404; res.end(); }));
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const port = (server.address() as { port: number }).port;
+  const create = () => fetch(`http://127.0.0.1:${port}/api/pages`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(blank) });
+  const { chmodSync } = await import('node:fs');
+  chmodSync(vault.root, 0o555);
+  t.after(() => { try { chmodSync(vault.root, 0o755); } catch { /* already removed below */ } });
+  let response = await create();
+  assert.equal(response.status, 403);
+  assert.match((await response.json()).error, /pas le droit d’écrire/);
+  // Reading still works from a read-only folder.
+  assert.equal((await (await fetch(`http://127.0.0.1:${port}/api/pages`)).json()).length, 1);
+  chmodSync(vault.root, 0o755);
+  rmSync(vault.root, { recursive: true, force: true });
+  response = await fetch(`http://127.0.0.1:${port}/api/pages/${encodeURIComponent(page.id)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...page, content: 'x' }) });
+  assert.match((await response.json()).error, /introuvable/);
+});

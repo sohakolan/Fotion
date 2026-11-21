@@ -6,6 +6,16 @@ import { Vault, VaultError } from '../storage/vault.ts';
 import { AssetStore, maxAssetBytes } from '../storage/assets.ts';
 import { linkPreview } from './link-preview.ts';
 
+/** What the disk refused, said plainly (FN-314): rights, read-only disk, full disk, vault folder gone. */
+function diskError(error: unknown) {
+  const code = (error as { code?: string } | null)?.code;
+  if (code === 'EACCES' || code === 'EPERM') return new VaultError(403, 'Fotion n’a pas le droit d’écrire dans le dossier du coffre. Vérifiez ses permissions.');
+  if (code === 'EROFS') return new VaultError(403, 'Le dossier du coffre est sur un disque en lecture seule.');
+  if (code === 'ENOSPC') return new VaultError(507, 'Espace disque insuffisant : libérez de la place puis réessayez.');
+  if (code === 'ENOENT') return new VaultError(404, 'Le dossier du coffre est introuvable (déplacé ou supprimé ?).');
+  return undefined;
+}
+
 export function vaultMiddleware(vault: Vault) {
   const assets = new AssetStore(vault.root);
   // Page files changed on disk are announced to the open pages (FN-309, FN-319): one server-sent event per burst,
@@ -85,8 +95,9 @@ export function vaultMiddleware(vault: Vault) {
       else throw new VaultError(404, 'Route introuvable.');
       res.end(JSON.stringify(result));
     } catch (error) {
-      res.statusCode = error instanceof VaultError ? error.status : 500;
-      res.end(JSON.stringify({ error: error instanceof VaultError ? error.message : 'Impossible de lire ou d’enregistrer le fichier. Vérifiez le dossier vault.' }));
+      const known = error instanceof VaultError ? error : diskError(error);
+      res.statusCode = known?.status ?? 500;
+      res.end(JSON.stringify({ error: known?.message ?? 'Impossible de lire ou d’enregistrer le fichier. Vérifiez le dossier vault.' }));
     }
   };
 }

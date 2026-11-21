@@ -104,6 +104,8 @@ export class Vault {
   }
   write(id: string, value: unknown, version: string | null) {
     this.validate(value);
+    // The folder itself gone (moved, unmounted): say that, not « the file changed on disk ».
+    if (!existsSync(this.root)) throw new VaultError(404, 'Le dossier du coffre est introuvable (déplacé ou supprimé ?).');
     const path = this.path(id);
     const raw = existsSync(path) ? readFileSync(path, 'utf8') : null;
     if ((raw === null ? null : digest(raw)) !== version) throw new VaultError(409, 'Ce fichier a changé sur le disque. Exportez votre version avant de recharger la page.');
