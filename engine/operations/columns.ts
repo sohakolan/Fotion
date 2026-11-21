@@ -23,16 +23,27 @@ export function removeColumn(state: EditorState, pos: number) {
 
 /**
  * Notion's side drop: a block dropped on the left or right side of another one makes a row of two columns,
- * the target and the dropped block side by side. Both must be top-level blocks; returns null otherwise.
+ * the target and the dropped block side by side; on a row of columns, it adds a column at that end.
+ * Both must be top-level blocks; returns null otherwise.
  */
 export function dropIntoColumns(state: EditorState, source: { pos: number }, target: { pos: number }, side: 'left' | 'right') {
   const { columns, column } = state.schema.nodes;
   const sourceNode = state.doc.nodeAt(source.pos), targetNode = state.doc.nodeAt(target.pos);
   if (!columns || !column || !sourceNode || !targetNode || source.pos === target.pos) return null;
-  if (state.doc.resolve(source.pos).depth !== 0 || state.doc.resolve(target.pos).depth !== 0 || targetNode.type === columns) return null;
-  const pair = side === 'left' ? [sourceNode, targetNode] : [targetNode, sourceNode];
+  if (state.doc.resolve(source.pos).depth !== 0 || state.doc.resolve(target.pos).depth !== 0 || sourceNode.type === columns) return null;
   let row;
-  try { row = columns.create(null, pair.map(node => column.create(null, node))); } catch { return null; }
+  try {
+    // On a row of columns, the block becomes one more column at that end (a row holds five at most).
+    if (targetNode.type === columns) {
+      const added = column.create(null, sourceNode), existing: typeof added[] = [];
+      targetNode.forEach(child => existing.push(child));
+      row = columns.create(targetNode.attrs, side === 'left' ? [added, ...existing] : [...existing, added]);
+    } else {
+      const pair = side === 'left' ? [sourceNode, targetNode] : [targetNode, sourceNode];
+      row = columns.create(null, pair.map(node => column.create(null, node)));
+    }
+    row.check();
+  } catch { return null; }
   // The later position first, so the earlier one is still valid.
   const tr = state.tr;
   if (source.pos > target.pos) tr.delete(source.pos, source.pos + sourceNode.nodeSize).replaceWith(target.pos, target.pos + targetNode.nodeSize, row);

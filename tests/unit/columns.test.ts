@@ -45,3 +45,15 @@ test('a block dropped on the side of another one makes a row of two columns', ()
   assert.deepEqual([s.doc.child(1).child(0).textContent, s.doc.child(1).child(1).textContent], ['Un', 'Trois']);
   assert.equal(dropIntoColumns(s, top(s, 'Deux'), top(s, 'Deux'), 'right'), null);
 });
+
+test('a block dropped on the side of a row of columns becomes one more column, five at most', () => {
+  const top = (s: EditorState, text: string) => { let found = -1; s.doc.forEach((node, offset) => { if (node.textContent === text || (node.type.name === 'columns' && text === 'row')) found = offset; }); return { pos: found }; };
+  let s = EditorState.create({ schema, doc: schema.nodes.doc.create(null, [schema.nodes.columns.create(null, [column('A'), column('B')]), p('C'), p('D'), p('E'), p('F')]) });
+  s = s.apply(dropIntoColumns(s, top(s, 'C'), top(s, 'row'), 'right')!);
+  assert.equal(s.doc.child(0).textContent, 'ABC');
+  s = s.apply(dropIntoColumns(s, top(s, 'D'), top(s, 'row'), 'left')!);
+  assert.equal(s.doc.child(0).textContent, 'DABC');
+  s = s.apply(dropIntoColumns(s, top(s, 'E'), top(s, 'row'), 'right')!);
+  assert.equal(s.doc.child(0).childCount, 5);
+  assert.equal(dropIntoColumns(s, top(s, 'F'), top(s, 'row'), 'right'), null, 'a sixth column is refused');
+});
