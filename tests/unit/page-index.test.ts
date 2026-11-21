@@ -63,3 +63,15 @@ test('Obsidian wiki links count as backlinks to the page with that title', () =>
   const index = new PageIndex().update(pages);
   assert.deepEqual(index.backlinks(pages, 'cible').map(p => p.id), ['source']);
 });
+
+test('indexing with a deadline stops in time and resumes where it left off', () => {
+  const pages = Array.from({ length: 400 }, (_, i) => ({ id: `p${i}.md`, title: `Page ${i}`, content: `Texte ${i} `.repeat(200) + `mot${i}` })) as unknown as Parameters<PageIndex['update']>[0];
+  const index = new PageIndex();
+  index.update(pages, performance.now() + 2);
+  const left = index.stale(pages);
+  assert.ok(left > 0 && left < pages.length, `left ${left}`);
+  let slices = 1;
+  while (index.stale(pages)) { index.update(pages, performance.now() + 2); slices++; }
+  assert.ok(slices > 1);
+  assert.equal(index.search(pages, 'mot399')[0]?.page.id, 'p399.md');
+});

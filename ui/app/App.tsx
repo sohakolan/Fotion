@@ -123,7 +123,13 @@ export default function App() {
   const [indexed, setIndexed] = createSignal<Page[]>([]);
   let indexTimer: ReturnType<typeof setTimeout> | undefined;
   const indexNow = () => { clearTimeout(indexTimer); const list = untrack(pages); pageIndex.update(list); setIndexed(list); };
-  createEffect(() => { pages(); clearTimeout(indexTimer); indexTimer = setTimeout(indexNow, untrack(indexed).length ? 300 : 0); });
+  // A large vault is indexed in 15 ms slices between frames rather than at once (3 000 pages: ~0.6 s), FN-321.
+  const indexSlice = () => {
+    const list = untrack(pages);
+    pageIndex.update(list, performance.now() + 15);
+    if (pageIndex.stale(list)) indexTimer = setTimeout(indexSlice, 0); else setIndexed(list);
+  };
+  createEffect(() => { pages(); clearTimeout(indexTimer); indexTimer = setTimeout(indexSlice, untrack(indexed).length ? 300 : 0); });
   const searchResults = createMemo(() => pageIndex.search(indexed(), query()));
   const [trashQuery, setTrashQuery] = createSignal('');
   const [confirmDelete, setConfirmDelete] = createSignal('');

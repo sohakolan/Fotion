@@ -11,11 +11,18 @@ type Entry = { content: string; text: string; normalized: string; links: Set<str
 export const wikiTarget = (inner: string) => normalizeSearch(inner.split('|')[0].split('#')[0].split('/').pop()!.trim());
 export class PageIndex {
   private entries = new Map<string, Entry>();
-  update(pages: Page[]) {
+  /** Pages whose text changed since they were indexed (or never were). */
+  stale(pages: Page[]) { return pages.filter(page => this.entries.get(page.id)?.content !== page.content).length; }
+  /**
+   * Indexes the pages whose text changed. With a `deadline` (a `performance.now()` time), stops once it has passed so a
+   * large vault is indexed in slices between frames (FN-321); `stale()` then tells what is left.
+   */
+  update(pages: Page[], deadline = Infinity) {
     const ids = new Set(pages.map(page => page.id));
     for (const id of this.entries.keys()) if (!ids.has(id)) this.entries.delete(id);
     for (const page of pages) {
       if (this.entries.get(page.id)?.content === page.content) continue;
+      if (performance.now() > deadline) break;
       const links = new Set<string>(), wiki = new Set<string>(), parts: string[] = [];
       const visit = (token: Token) => {
         if (token.type === 'link') { const id = pageIdFromHref(token.href); if (id) links.add(id); }
