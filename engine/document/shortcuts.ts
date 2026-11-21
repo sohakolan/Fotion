@@ -50,7 +50,15 @@ export function moveCurrentBlock(editor: Editor, direction: -1 | 1) {
   const next = resolved.parent.child(sibling);
   const target = { pos: direction === -1 ? block.pos - next.nodeSize : block.pos + block.node.nodeSize, node: next };
   const tr = moveBlockTransaction(state, block, target, direction === 1);
-  if (tr) editor.view.dispatch(tr);
+  if (!tr) return true;
+  // A caret in the text stays at its place in the moved block (Notion), instead of selecting the whole block,
+  // which the next key would replace. Only when the block moved as it was (same size, so the same offsets).
+  const moved = tr.selection.from, { anchor, head } = state.selection;
+  const inside = (pos: number) => pos > block.pos && pos < block.pos + block.node.nodeSize;
+  if (!(state.selection instanceof NodeSelection) && inside(anchor) && inside(head) && tr.doc.nodeAt(moved)?.nodeSize === block.node.nodeSize) {
+    tr.setSelection(TextSelection.create(tr.doc, moved + anchor - block.pos, moved + head - block.pos));
+  }
+  editor.view.dispatch(tr);
   return true;
 }
 

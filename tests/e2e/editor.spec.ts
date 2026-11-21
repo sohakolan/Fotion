@@ -1893,3 +1893,30 @@ test('hovering a page mention shows a preview card of that page, which opens it'
   await card.click();
   await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue(`Cible ${tag}`);
 });
+
+test('the caret stays where it was after a save, a block move and a conversion', async ({ page }) => {
+  await createDocument(page, 'Premier\n\nSecond');
+  const lines = page.locator('.prose > *');
+  await page.locator('.prose > p').nth(1).click(); await page.keyboard.press('End');
+  await page.keyboard.type(' bloc');
+  // Saved on the way: typing goes on where it was.
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  await page.keyboard.type(' sauvé');
+  await expect(lines.nth(1)).toHaveText('Second bloc sauvé');
+  // Moved up with the keyboard: the caret moves with the block.
+  await page.keyboard.press('ControlOrMeta+Shift+ArrowUp');
+  await expect(lines.first()).toHaveText('Second bloc sauvé');
+  await page.keyboard.type(' puis monté');
+  await expect(lines.first()).toHaveText('Second bloc sauvé puis monté');
+  // Turned into a heading from the block menu: the caret is back in the text, at its place.
+  await page.keyboard.press('Home'); await page.keyboard.press('ArrowRight');
+  await lines.first().hover();
+  await page.getByRole('button', { name: 'Déplacer ou modifier le bloc', exact: true }).click();
+  const menu = page.getByRole('menu', { name: 'Options du bloc' });
+  await menu.getByRole('menuitem', { name: 'Transformer en' }).click();
+  await menu.getByRole('menuitem', { name: 'Titre 1', exact: true }).click();
+  await expect(page.locator('.prose > h1')).toHaveCount(1);
+  await page.waitForTimeout(100);
+  await page.keyboard.type('#');
+  await expect(page.locator('.prose > h1')).toHaveText('S#econd bloc sauvé puis monté');
+});

@@ -53,7 +53,7 @@ Références : [S01](NOTION_REFERENCE.md#s01), [S05](NOTION_REFERENCE.md#s05).
 - [ ] **FN-034** [PARTIEL] Normaliser les collages issus de Word, Google Docs, Notion et pages web.
 - [ ] **FN-035** [PARTIEL] Transformer un collage Markdown en blocs, sans interpréter les exemples de code comme des commandes.
 - [ ] **FN-036** Gérer correctement IME, composition, accents, emoji, caractères combinés et RTL.
-- [ ] **FN-037** Conserver la position du curseur après une sauvegarde, un déplacement ou une conversion.
+- [x] **FN-037** Conserver la position du curseur après une sauvegarde, un déplacement ou une conversion : la saisie continue au même endroit après un enregistrement ; ⌘/Ctrl+Maj+↑/↓ déplace le bloc avec le curseur à sa place (avant : le bloc entier restait sélectionné et la touche suivante le remplaçait) ; « Transformer en » depuis le menu du bloc garde le curseur où il était ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [x] **FN-038** Continuer une liste, sortir d’une liste vide, indenter et désindenter avec Tab/Maj+Tab ([scénario navigateur](../tests/e2e/editor.spec.ts), Markdown enregistré vérifié).
 - [ ] **FN-039** [PARTIEL] Annuler et rétablir les éditions de l’éditeur.
 - [ ] **FN-040** Conserver un historique cohérent pour les changements de titre et de propriétés de page.

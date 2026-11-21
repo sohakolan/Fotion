@@ -453,6 +453,9 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
   }
   function closeBlockMenu() { setBlockMenu(undefined); setTransform(false); setBlockQuery(''); }
   function selectBlock(pos: number) {
+    // A caret already in this block stays at its place through the conversion (FN-037).
+    const node = editor.state.doc.nodeAt(pos), { from, to } = editor.state.selection;
+    if (node && editor.state.selection instanceof TextSelection && from > pos && to < pos + node.nodeSize) return;
     const selection = TextSelection.near(editor.state.doc.resolve(pos + 1));
     editor.commands.setTextSelection(selection.from);
   }
