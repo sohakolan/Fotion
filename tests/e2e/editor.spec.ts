@@ -2231,3 +2231,20 @@ test('two tabs editing the same page: the later save does not overwrite the firs
   await expect(other.locator('.prose')).toHaveText('Base commune second');
   await expect(other.getByRole('button', { name: 'Exporter ma copie' })).toBeVisible();
 });
+
+test('a tab shows what another tab saved when it comes back to the front', async ({ page, context }) => {
+  const tag = Date.now().toString(36);
+  await createDocument(page, 'Texte partagé', `Synchronisée ${tag}`);
+  const other = await context.newPage();
+  await other.goto('/');
+  await expect(other.locator('.prose')).toHaveText('Texte partagé');
+  await page.bringToFront();
+  await page.locator('.prose p').click(); await page.waitForTimeout(100); await page.keyboard.press('End');
+  await page.keyboard.type(' complété');
+  await page.getByLabel('Titre de la page', { exact: true }).fill(`Synchronisée ${tag} bis`);
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  await other.bringToFront();
+  await other.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(other.locator('.prose')).toHaveText('Texte partagé complété');
+  await expect(other.getByLabel('Titre de la page', { exact: true })).toHaveValue(`Synchronisée ${tag} bis`);
+});

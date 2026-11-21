@@ -424,7 +424,7 @@ Format FotionMark : [interpréteur et aller-retour](FOTIONMARK_TODO.md#03-interp
 - [ ] **FN-316** Faire migrer les métadonnées de façon réversible et versionnée.
 - [x] **FN-317** Empêcher deux instances locales d’écraser simultanément une page : chaque enregistrement porte la version lue ; si le fichier a changé entre-temps (autre onglet, autre application), le serveur refuse (409) — le premier enregistrement est gardé, l’autre onglet garde son texte, le signale et propose « Exporter ma copie » ; un onglet sans modification en cours suit le disque ([scénario navigateur](../tests/e2e/editor.spec.ts) à deux onglets).
 - [ ] **FN-318** Gérer disque plein, écriture interrompue et sauvegarde partielle de plusieurs fichiers.
-- [ ] **FN-319** Synchroniser les états entre onglets sans perte de modifications.
+- [ ] **FN-319** [PARTIEL] Synchroniser les états entre onglets sans perte de modifications : un onglet sans modification en cours affiche, en revenant au premier plan, le texte et le titre qu’un autre onglet a enregistrés ; s’il avait des modifications, rien n’est écrasé (FN-317) ([scénario navigateur](../tests/e2e/editor.spec.ts)). Restent : la mise à jour immédiate quand les deux onglets sont visibles côte à côte (les annonces du serveur écartent ses propres enregistrements) et les préférences locales (dossiers dépliés, ordre des favoris).
 - [ ] **FN-320** Définir une rétention maîtrisée pour .history et une restauration vérifiable.
 - [ ] **FN-321** Ajouter une recherche indexée, des lectures à la demande et une limite mémoire mesurée.
 - [ ] **FN-322** Mesurer démarrage, saisie, recherche et déplacement sur des coffres de référence.
