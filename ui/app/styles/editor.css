@@ -2136,7 +2136,6 @@ h3) {
 .database-card.dragging { opacity: .4; }
 .database-card-title { display: flex; align-items: flex-start; gap: 6px; text-align: left; font-weight: 500; color: var(--text); line-height: 1.4; }
 .database-card-icon { font-size: 14px; }
-.database-card-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .database-column-add { display: flex; align-items: center; height: 32px; padding: 0 8px; color: var(--muted); border-radius: var(--radius); text-align: left; }
 /* Menus */
 .database-menu { width: 260px; max-height: 360px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }

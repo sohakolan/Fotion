@@ -388,12 +388,8 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
             const title = el('button', 'database-card-title', row.title || 'Sans titre'); title.type = 'button';
             if (row.icon) title.prepend(el('span', 'database-card-icon', row.icon));
             title.addEventListener('click', () => host.open(row.id));
-            card.append(title);
-            for (const property of properties.filter(p => p.id !== group.id && (p.type === 'select' || p.type === 'multi-select' || p.type === 'status'))) {
-              const used = FotionMark.optionNames(FotionMark.readCell(property, row.values?.[property.id]));
-              if (!used.length) continue;
-              const tags = el('div', 'database-card-tags'); used.forEach(n => tags.append(pill(property, n))); card.append(tags);
-            }
+            const values = itemValues(properties.filter(p => p.id !== group.id), row);
+            card.append(title); if (values.childElementCount) card.append(values);
             card.addEventListener('dragstart', event => { event.dataTransfer?.setData('application/x-fotion-row', row.id); card.classList.add('dragging'); });
             card.addEventListener('dragend', () => card.classList.remove('dragging'));
             column.append(card);

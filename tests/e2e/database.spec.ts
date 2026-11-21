@@ -472,3 +472,11 @@ test('a last edited property shows when each row file was saved and cannot be ed
   await expect(cell).toContainText(today);
   await expect(cell.locator('input')).toHaveCount(0);
 });
+
+test('a board card shows its visible values except the grouping one', async ({ page }) => {
+  const database = await post(page, { title: 'Ventes', database: { properties: [{ id: 'status', name: 'Statut', type: 'status' }, { id: 'prix', name: 'Prix', type: 'number', format: 'euro' }, { id: 'tags', name: 'Étiquettes', type: 'multi-select' }] } });
+  await post(page, { title: 'Vélo', parent: database.id, values: { status: 'En cours', prix: 800, tags: ['Sport'] } });
+  await createDocument(page, `::database-view{src=${database.id} layout=board}`, 'Suivi des ventes');
+  const card = page.locator('.fm-database-view .database-card', { hasText: 'Vélo' });
+  await expect(card.locator('.database-item-values')).toHaveText(/^800,00\s€Sport$/);
+});
