@@ -292,9 +292,9 @@ Format FotionMark : [directive `::database-view`](FOTIONMARK_TODO.md#vues), FM-0
 - [ ] **FN-218** [PARTIEL] Tri multiple avec priorité et direction.
 - [ ] **FN-219** [PARTIEL] Groupement et sous-groupement avec ordre manuel ou calculé.
 - [ ] **FN-220** [PARTIEL] Masquer les groupes vides et déplier/replier les groupes.
-- [ ] **FN-221** Rechercher uniquement dans la vue courante.
+- [x] **FN-221** Rechercher uniquement dans la vue courante : « Rechercher » filtre la vue où il est ouvert, pas une autre vue de la même base sur la page, et n’est pas enregistré ([scénario navigateur](../tests/e2e/database.spec.ts)).
 - [ ] **FN-222** Conserver les paramètres propres à chaque vue.
-- [ ] **FN-223** Préremplir les valeurs d’une nouvelle entrée selon les filtres/groupes applicables.
+- [x] **FN-223** Préremplir les valeurs d’une nouvelle entrée selon les filtres/groupes applicables : une ligne créée sous un filtre « = » ou « contient » (en mode « et ») prend sa valeur ; « + Nouvelle page » d’une colonne de tableau Kanban prend la valeur du groupe ([scénarios navigateur](../tests/e2e/database.spec.ts)).
 - [ ] **FN-224** [PARTIEL] Afficher comptages, sommes, moyennes et agrégations compatibles.
 - [ ] **FN-225** [PARTIEL] Gérer pagination/virtualisation et chargement des grandes bases.
 

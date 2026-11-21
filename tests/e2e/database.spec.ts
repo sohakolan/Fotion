@@ -1174,3 +1174,18 @@ test('a row opens in side or centre peek, the choice is remembered, the backdrop
   await expect(peek).not.toHaveClass(/peek-center/);
   await expect(page.locator('.peek-backdrop')).toHaveCount(0);
 });
+
+test('searching a view filters that view only, not another view of the same database', async ({ page }) => {
+  const database = await post(page, { title: 'Fruits', database: { properties: [] } });
+  for (const title of ['Pomme', 'Poire', 'Banane']) await post(page, { title, parent: database.id });
+  await createDocument(page, `::database-view{src=${database.id}}\n\n::database-view{src=${database.id}}`, 'Deux vues');
+  const [first, second] = [page.locator('.fm-database-view').first(), page.locator('.fm-database-view').nth(1)];
+  await expect(second.getByLabel('Nom de la ligne')).toHaveCount(3);
+  await first.getByRole('button', { name: 'Rechercher' }).click();
+  await first.getByLabel('Rechercher dans la base').fill('po');
+  await expect(first.getByLabel('Nom de la ligne')).toHaveCount(2);
+  await expect(second.getByLabel('Nom de la ligne')).toHaveCount(3);
+  // Not saved: the view's file is unchanged.
+  await page.waitForTimeout(300);
+  expect((await stored(page)).find(p => p.title === 'Deux vues')!.content).toBe(`::database-view{src=${database.id}}\n\n::database-view{src=${database.id}}`);
+});
