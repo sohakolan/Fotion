@@ -348,6 +348,10 @@ test('a calendar places pages on their date, creates one on a day and moves it b
   await view.getByRole('button', { name: 'Sans date 1' }).click();
   await page.locator('.undated-menu').getByRole('button', { name: /Plus tard/ }).dragTo(view.locator(`.database-calendar-day[data-day="${tenth}"]`));
   await expect(view.locator(`.database-calendar-day[data-day="${tenth}"] .database-calendar-card`)).toHaveText('Plus tard');
+  // Visible properties other than the date show on the entry.
+  await post(page, { title: 'Réunion', parent: database.id, values: { date: tenth, tags: ['Équipe'] } });
+  await page.reload();
+  await expect(view.locator('.database-calendar-card', { hasText: 'Réunion' }).locator('.database-item-values')).toHaveText('Équipe');
   await expect(view.getByRole('button', { name: /^Sans date/ })).toHaveCount(0);
 });
 

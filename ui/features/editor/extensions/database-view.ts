@@ -403,6 +403,18 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         return wrap;
       }
 
+      /** The non-empty visible values of a row, as list items, gallery cards and calendar entries show them. */
+      function itemValues(properties: Property[], row: Page) {
+        const values = el('div', 'database-item-values');
+        for (const property of properties) {
+          const value = FotionMark.readCell(property, row.values?.[property.id]);
+          if (value === null || value === undefined || (Array.isArray(value) && !value.length)) continue;
+          if (property.type === 'select' || property.type === 'multi-select' || property.type === 'status') FotionMark.optionNames(value).forEach(n => values.append(pill(property, n)));
+          else values.append(el('span', 'database-item-value', property.type === 'checkbox' ? `☑ ${property.name}` : typeof value === 'number' ? FotionMark.formatNumber(value, property.format) : String(value)));
+        }
+        return values;
+      }
+
       /** Notion's list and gallery: each page with its title (opens the peek) and its non-empty visible properties. */
       function pages(database: Page, properties: Property[], rows: Page[], kind: 'list' | 'gallery') {
         const wrap = el('div', `database-${kind}`);
@@ -412,13 +424,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           const title = el('button', 'database-card-title', row.title || 'Sans titre'); title.type = 'button';
           title.prepend(el('span', 'database-card-icon', row.icon || '📄'));
           title.addEventListener('click', () => host.open(row.id));
-          const values = el('div', 'database-item-values');
-          for (const property of properties) {
-            const value = FotionMark.readCell(property, row.values?.[property.id]);
-            if (value === null || value === undefined || (Array.isArray(value) && !value.length)) continue;
-            if (property.type === 'select' || property.type === 'multi-select' || property.type === 'status') FotionMark.optionNames(value).forEach(n => values.append(pill(property, n)));
-            else values.append(el('span', 'database-item-value', property.type === 'checkbox' ? `☑ ${property.name}` : typeof value === 'number' ? FotionMark.formatNumber(value, property.format) : String(value)));
-          }
+          const values = itemValues(properties, row);
           if (kind === 'gallery') {
             // The page cover fills the preview, as Notion's « Couverture de la page ».
             const preview = el('div', `database-gallery-preview${row.cover ? ` cover-${row.cover}` : ''}`);
@@ -436,7 +442,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
       }
 
       /** Notion's calendar: the weeks of a month, each page on the day of its date; « + » on a day, drag to move. */
-      function calendar(database: Page, rows: Page[]) {
+      function calendar(database: Page, properties: Property[], rows: Page[]) {
         const date = dateProperty(database), wrap = el('div', 'database-calendar');
         if (!date) { wrap.append(el('div', 'database-missing', 'Ajoutez une propriété Date pour placer les pages sur le calendrier.')); return wrap; }
         const dayOf = (row: Page) => { const value = FotionMark.readCell(date, row.values?.[date.id]); return typeof value === 'string' ? value.slice(0, 10) : ''; };
@@ -484,7 +490,8 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
             title.addEventListener('click', () => host.open(row.id));
             card.addEventListener('dragstart', event => { event.dataTransfer?.setData('application/x-fotion-row', row.id); card.classList.add('dragging'); });
             card.addEventListener('dragend', () => card.classList.remove('dragging'));
-            card.append(title); cell.append(card);
+            const values = itemValues(properties.filter(p => p.id !== date.id), row);
+            card.append(title); if (values.childElementCount) card.append(values); cell.append(card);
           }
           cell.addEventListener('dragover', event => { if (event.dataTransfer?.types.includes('application/x-fotion-row')) { event.preventDefault(); cell.classList.add('drop-target'); } });
           cell.addEventListener('dragleave', () => cell.classList.remove('drop-target'));
@@ -528,7 +535,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         const content = el('div', 'database-content');
         const body = () => {
           const shown = FotionMark.queryRows(rows, schemaOf(database), { filter: filters(), sort: sorts(), search });
-          content.replaceChildren(layout[0] === 'board' ? board(database, properties, shown) : layout[0] === 'table' ? table(database, properties, shown) : layout[0] === 'calendar' ? calendar(database, shown) : pages(database, properties, shown, layout[0]));
+          content.replaceChildren(layout[0] === 'board' ? board(database, properties, shown) : layout[0] === 'table' ? table(database, properties, shown) : layout[0] === 'calendar' ? calendar(database, properties, shown) : pages(database, properties, shown, layout[0]));
           if (!editor.isEditable) freeze(content);
         };
         const chips = toolbar(database, tabs, body);
