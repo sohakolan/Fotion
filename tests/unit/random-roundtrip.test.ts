@@ -199,3 +199,43 @@ test('random rich blocks typed in the editor (FM-022): callouts, toggles, column
   }
   assert.deepEqual(failures.slice(0, 3), []);
 });
+
+test('random pages (FM-025): unchanged pages are saved byte for byte; one edited block leaves the others as written', async () => {
+  const { readSources, writeWithSources } = await import('../../engine/document/source-preserve');
+  const failures: string[] = [];
+  for (let seed = 1; seed <= 300; seed++) {
+    const source = document(seed);
+    const editor = new Editor({ extensions: documentExtensions(), content: source, contentType: 'markdown' });
+    try {
+      const sources = readSources(editor, source);
+      const untouched = writeWithSources(editor, sources);
+      if (untouched !== source) { failures.push(`graine ${seed} : réécrite sans modification\n${JSON.stringify(source).slice(0, 200)}\n${JSON.stringify(untouched).slice(0, 200)}`); continue; }
+      // Edit one top-level block: a word added at the end of its first line of text.
+      const r = random(seed * 31), blocks: { pos: number; size: number }[] = [];
+      editor.state.doc.forEach((node, pos) => { if (node.textContent) blocks.push({ pos, size: node.nodeSize }); });
+      if (!blocks.length) continue;
+      const chosen = r.pick(blocks);
+      let at = -1; editor.state.doc.nodesBetween(chosen.pos, chosen.pos + chosen.size, (node, pos) => { if (at < 0 && node.isTextblock && node.type.name !== 'codeBlock') at = pos + node.nodeSize - 1; return at < 0; });
+      if (at < 0) continue;
+      // Blocks read from one same text as the edited block are written again with it, by design: noted before the edit.
+      const before = editor.state.doc.nodeAt(chosen.pos)!, own = sources.get(before) as { group?: unknown[]; coveredBy?: unknown } | undefined;
+      const head = (own?.coveredBy ?? before) as typeof before, related = new Set<unknown>([head, ...(((sources.get(head) as { group?: unknown[] } | undefined)?.group) ?? [])]);
+      editor.commands.insertContentAt(at, ' ajouté');
+      const edited = writeWithSources(editor, sources);
+      const reread = new Editor({ extensions: documentExtensions(), content: edited, contentType: 'markdown' });
+      // The editor keeps an empty paragraph at the end to type into; it is not written.
+      const trimmed = (json: Record<string, unknown>) => { const doc = normalize(json), content = [...(doc.content as { type: string; content?: unknown }[])]; while (content.length && content[content.length - 1].type === 'paragraph' && !content[content.length - 1].content) content.pop(); return { ...doc, content }; };
+      const want = trimmed(editor.getJSON() as Record<string, unknown>), got = trimmed(reread.getJSON() as Record<string, unknown>);
+      if (JSON.stringify(got) !== JSON.stringify(want)) failures.push(`graine ${seed} : relu autrement après modification\n    ${firstDifference(want, got)}`);
+      reread.destroy();
+      // Every other top-level block is still written as it was.
+      for (const node of editor.state.doc.content.content) {
+        if (related.has(node)) continue;
+        const text = (sources.get(node) as { text?: string } | undefined)?.text;
+        if (text && !edited.includes(text)) { failures.push(`graine ${seed} : bloc voisin réécrit`); break; }
+      }
+    } catch (error) { failures.push(`graine ${seed} : ${(error as Error).message}`); }
+    finally { editor.destroy(); }
+  }
+  assert.deepEqual(failures.slice(0, 3), []);
+});

@@ -34,3 +34,18 @@ test('a moved or deleted block keeps a valid separator', () => {
   fresh.editor.view.dispatch(fresh.editor.state.tr.delete(fresh.editor.state.doc.child(0).nodeSize, fresh.editor.state.doc.child(0).nodeSize + fresh.editor.state.doc.child(1).nodeSize));
   assert.equal(writeWithSources(fresh.editor, fresh.sources), 'Un\n\nTrois');
 });
+
+test('a list mixing bullets and tasks (two blocks from one text) keeps its bytes, and loses nothing when edited', () => {
+  const page = '* puce\n- [ ] tâche\n\nAutre paragraphe\n';
+  const { editor, sources } = open(page);
+  assert.equal(writeWithSources(editor, sources), page);
+  // An edit elsewhere leaves the list as written.
+  let other = -1; editor.state.doc.forEach((node, offset) => { if (node.textContent === 'Autre paragraphe') other = offset; });
+  editor.commands.insertContentAt(other + 1 + 'Autre paragraphe'.length, ' modifié');
+  assert.equal(writeWithSources(editor, sources), page.replace('Autre paragraphe\n', 'Autre paragraphe modifié'));
+  // An edit inside the list writes both of its blocks again, nothing dropped.
+  let task = -1; editor.state.doc.descendants((node, pos) => { if (node.isTextblock && node.textContent === 'tâche') task = pos + node.nodeSize - 1; });
+  editor.commands.insertContentAt(task, ' faite');
+  const out = writeWithSources(editor, sources);
+  assert.match(out, /puce/); assert.match(out, /- \[ \] tâche faite/); assert.match(out, /Autre paragraphe modifié/);
+});

@@ -4,7 +4,7 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 type Token = { type: string; raw: string };
 type Manager = { createLexer(): { lex(source: string): Token[] }; parseTokens(tokens: Token[], top: boolean): unknown[]; serialize(content: unknown): string };
 /** The source of one top-level block as read: its text, and the separator that followed it in the file. */
-interface Source { text: string; after: string; next?: ProseMirrorNode; last: boolean }
+interface Source { text: string; after: string; next?: ProseMirrorNode; last: boolean; group?: ProseMirrorNode[]; coveredBy?: ProseMirrorNode }
 export type SourceMap = Map<ProseMirrorNode, Source>;
 
 const managerOf = (editor: Editor) => (editor as unknown as { markdown?: Manager }).markdown;
@@ -31,17 +31,21 @@ export function readSources(editor: Editor, markdown: string): SourceMap {
     try { parsed = manager.parseTokens([token], true); } catch { previous = undefined; continue; }
     // Read alone, a heading or a list gets an empty paragraph after it (room to type): not part of the block.
     while (parsed.length > 1 && JSON.stringify(parsed.at(-1)) === '{"type":"paragraph","content":[]}') parsed = parsed.slice(0, -1);
-    let node: ProseMirrorNode | undefined;
+    let node: ProseMirrorNode | undefined, group: ProseMirrorNode[] = [];
     try {
-      // Compared as schema nodes: the parser leaves out default attributes that the document's nodes carry.
-      const expected = parsed.length === 1 ? editor.schema.nodeFromJSON(parsed[0]) : undefined;
-      for (let index = at; expected && index < Math.min(doc.childCount, at + 4); index++) if (doc.child(index).eq(expected)) { node = doc.child(index); at = index + 1; break; }
+      // Compared as schema nodes: the parser leaves out default attributes that the document's nodes carry. One text
+      // may give several blocks in a row (a list mixing bullets and tasks gives a bullet list then a task list).
+      const expected = parsed.map(json => editor.schema.nodeFromJSON(json));
+      for (let index = at; expected.length && index + expected.length <= Math.min(doc.childCount, at + 3 + expected.length); index++) {
+        if (expected.every((want, k) => doc.child(index + k).eq(want))) { node = doc.child(index); group = expected.slice(1).map((_, k) => doc.child(index + 1 + k)); at = index + expected.length; break; }
+      }
     } catch { /* not a node of this schema */ }
     if (!node) { previous = undefined; continue; }
     // marked keeps a block's own line ending in its raw; it belongs with the separator.
-    const text = token.raw.replace(/\s+$/, ''), source: Source = { text, after: token.raw.slice(text.length) + after, last: position === blocks.length - 1 };
+    const text = token.raw.replace(/\s+$/, ''), source: Source = { text, after: token.raw.slice(text.length) + after, last: position === blocks.length - 1, ...(group.length ? { group } : {}) };
     if (previous) previous.next = node;
     map.set(node, source); previous = source;
+    for (const covered of group) map.set(covered, { text: '', after: '', last: false, coveredBy: node });
   }
   return map;
 }
@@ -51,11 +55,16 @@ export function writeWithSources(editor: Editor, sources: SourceMap): string {
   const manager = managerOf(editor), doc = editor.state.doc;
   if (!manager || !sources.size) return editor.getMarkdown();
   const parts: { node: ProseMirrorNode; text: string }[] = [];
-  doc.forEach(node => {
+  const children: ProseMirrorNode[] = []; doc.forEach(node => children.push(node));
+  // A text that gave several blocks is reused only while all of them are still there, untouched and in a row.
+  const intact = (head: ProseMirrorNode) => { const at = children.indexOf(head), group = sources.get(head)?.group ?? []; return at >= 0 && group.every((node, k) => children[at + 1 + k] === node); };
+  const write = (node: ProseMirrorNode) => manager.serialize({ type: 'doc', content: [node.toJSON()] }).replace(/\s+$/, '');
+  for (const node of children) {
     const source = sources.get(node);
-    const text = source ? source.text : manager.serialize({ type: 'doc', content: [node.toJSON()] }).replace(/\s+$/, '');
+    if (source?.coveredBy) { if (intact(source.coveredBy)) continue; const text = write(node); if (text) parts.push({ node, text }); continue; }
+    const text = source && (!source.group || intact(node)) ? source.text : write(node);
     if (text) parts.push({ node, text });
-  });
+  }
   let out = '';
   parts.forEach((part, index) => {
     if (index) {
