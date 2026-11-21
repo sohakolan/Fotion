@@ -429,6 +429,21 @@ test('sidebar sections collapse, limit their rows and list every page in the “
   await expect(page.getByRole('region', { name: 'Privé' }).locator('.page-row')).toHaveCount(0);
 });
 
+test('search lists the pages visited last first, before the others by date', async ({ page }) => {
+  const tag = Date.now().toString(36);
+  const old = await createDocument(page, 'Vieille', `Visitée ${tag}`);
+  await page.request.post('/api/pages', { data: { title: `Modifiée ${tag}`, icon: '', parent: null, favorite: false, cover: '', content: 'récente', trashed: false } });
+  await page.reload();
+  await page.getByRole('button', { name: 'Accueil', exact: true }).click();
+  await page.keyboard.press('ControlOrMeta+p');
+  const dialog = page.getByRole('dialog', { name: 'Rechercher une page' });
+  await expect(dialog.locator('.search-group').first()).toHaveText('Visitées récemment');
+  await expect(dialog.locator('.search-results button').first()).toContainText(`Visitée ${tag}`);
+  await dialog.getByLabel('Rechercher').press('Enter');
+  await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue(`Visitée ${tag}`);
+  expect(old.id).toBeTruthy();
+});
+
 test('search groups pages by date, shows parents and filters titles like Notion', async ({ page }) => {
   const tag = Date.now().toString(36);
   const parent = await (await page.request.post('/api/pages', { data: { title: `Dossier parent ${tag}`, icon: '📁', parent: null, favorite: false, cover: '', content: '', trashed: false } })).json();
@@ -436,7 +451,8 @@ test('search groups pages by date, shows parents and filters titles like Notion'
   await page.goto('/');
   await page.keyboard.press('ControlOrMeta+p');
   const dialog = page.getByRole('dialog', { name: 'Rechercher une page' });
-  await expect(dialog.locator('.search-group').first()).toHaveText('Aujourd’hui');
+  // The page opened at load comes first; the others follow grouped by date.
+  await expect(dialog.locator('.search-group')).toContainText(['Visitées récemment', 'Aujourd’hui']);
   await expect(dialog.getByRole('button', { name: new RegExp(`Fiche enfant ${tag} — Dossier parent ${tag}`) })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('search-recent.png') });
   await dialog.getByLabel('Rechercher').fill(`zephyr${tag}`);

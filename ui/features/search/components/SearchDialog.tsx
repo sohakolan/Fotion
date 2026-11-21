@@ -10,19 +10,24 @@ const shortDate = (updated: string) => recencyGroup(updated) === 'Aujourd’hui'
  * a titles-only filter, parent path, and ⌘/Ctrl+Enter to open in a new tab.
  */
 export default function SearchDialog(props: {
-  pages: Page[]; index: PageIndex; workspace: string; parentTitle: (page: Page) => string;
+  pages: Page[]; index: PageIndex; workspace: string; parentTitle: (page: Page) => string; recent: string[];
   onOpen: (id: string) => void; onOpenInNewTab: (id: string) => void; onClose: () => void;
 }) {
   let input!: HTMLInputElement;
   const [query, setQuery] = createSignal('');
   const [titleOnly, setTitleOnly] = createSignal(false);
   const [chosen, setChosen] = createSignal(0);
-  const results = createMemo(() => props.index.search(props.pages, query(), { titleOnly: titleOnly() }));
+  // Without a query, the pages visited last come first (Notion's « Récents »), then the others by last edit.
+  const visited = (list: ReturnType<typeof props.index.search>) => query().trim() ? [] : props.recent.flatMap(id => list.filter(result => result.page.id === id));
+  const results = createMemo(() => {
+    const found = props.index.search(props.pages, query(), { titleOnly: titleOnly() }), first = visited(found);
+    return [...first, ...found.filter(result => !first.includes(result))];
+  });
   const groups = createMemo(() => {
     if (query().trim()) return [{ label: 'Meilleurs résultats', items: results() }];
-    const byDate = new Map<string, ReturnType<typeof results>>();
-    for (const result of results()) { const label = recencyGroup(result.page.updated); byDate.set(label, [...(byDate.get(label) || []), result]); }
-    return [...byDate].map(([label, items]) => ({ label, items }));
+    const first = visited(results()), byDate = new Map<string, ReturnType<typeof results>>();
+    for (const result of results().slice(first.length)) { const label = recencyGroup(result.page.updated); byDate.set(label, [...(byDate.get(label) || []), result]); }
+    return [...(first.length ? [{ label: 'Visitées récemment', items: first }] : []), ...[...byDate].map(([label, items]) => ({ label, items }))];
   });
   const open = (id: string, newTab: boolean) => { if (newTab) { props.onOpenInNewTab(id); props.onClose(); } else props.onOpen(id); };
   onMount(() => requestAnimationFrame(() => input.focus()));
