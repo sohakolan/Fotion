@@ -59,3 +59,13 @@ Proposition déjà écrite dans [FOTIONMARK_TODO.md](FOTIONMARK_TODO.md) : origi
 ## D7 — Directives en ligne (FM-010)
 
 Forme `:nom[libellé]{attributs}` (remark-directive) pour les mentions et couleurs, à arbitrer face au `:` ordinaire (heures, `:smile:`). **Recommandation : reporter** — les formes actuelles (liens et `<span>`) fonctionnent et restent lisibles dans Obsidian.
+
+## D8 — Rétention de l’historique `.history/` (FN-320)
+
+**Besoin.** Chaque enregistrement garde la version précédente dans `vault/.history/` ; rien n’est jamais effacé, le dossier grossit sans limite.
+
+- **A. Garder les 50 dernières versions par page et toutes celles des 7 derniers jours**, le reste effacé au fil des enregistrements.
+- B. Garder 30 jours, quel que soit le nombre (comme l’historique des versions de Notion en offre payante).
+- C. Ne rien effacer ; afficher la taille de l’historique dans « Mes fichiers » avec un bouton de nettoyage manuel.
+
+**Recommandation : C d’abord** (aucune donnée effacée sans geste de l’utilisateur), A ensuite si le dossier devient gênant. Rien n’est implémenté sans ton accord : c’est une suppression.
