@@ -414,7 +414,7 @@ Format FotionMark : [interpréteur et aller-retour](FOTIONMARK_TODO.md#03-interp
 - [ ] **FN-306** [PARTIEL] Sauvegarder automatiquement après la saisie et avant une navigation.
 - [ ] **FN-307** [PARTIEL] Récupérer un brouillon navigateur après interruption.
 - [ ] **FN-308** Fournir un écran de résolution de conflit : comparer, exporter, fusionner ou abandonner explicitement.
-- [ ] **FN-309** Surveiller les modifications, renommages et suppressions effectués par Obsidian.
+- [ ] **FN-309** [PARTIEL] Surveiller les modifications, renommages et suppressions effectués par Obsidian : quand la fenêtre de Fotion revient au premier plan, les pages sont relues sur le disque — pages modifiées, ajoutées ou supprimées par une autre application suivent le disque, la page ouverte est rechargée si son fichier a changé ; une page en cours de modification ici n’est jamais remplacée (son enregistrement signale alors la version plus récente du disque) ([scénario navigateur](../tests/e2e/editor.spec.ts), fichier supprimé directement sur le disque). Restent : suivre les changements sans attendre le retour au premier plan (surveillance du dossier) et reconnaître un renommage comme tel (aujourd’hui : une page disparaît, une autre apparaît).
 - [ ] **FN-310** Conserver espaces, échappements et constructions Markdown non supportées sans les réécrire silencieusement.
 - [ ] **FN-311** Garantir l’aller-retour de chaque bloc avant de le déclarer disponible.
 - [ ] **FN-312** [PARTIEL] Décider le format persistant des colonnes, blocs synchronisés et bases de données avant leur UI : colonnes (FM-043) et bases (FM-053/FM-054/FM-069) faites ; blocs synchronisés FM-085 à décider.

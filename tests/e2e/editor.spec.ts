@@ -2163,3 +2163,30 @@ test('« Mes fichiers » lists the attachments no page uses any more, without de
   await expect(region.getByRole('link', { name: `utilise-${tag}.txt` })).toHaveCount(0);
   expect((await page.request.get(`/${unused.path}`)).ok()).toBe(true);
 });
+
+test('changes made to the files by another app show up when the window comes back to the front', async ({ page }) => {
+  const tag = Date.now().toString(36);
+  const created = await createDocument(page, 'Texte de Fotion', `Suivie ${tag}`);
+  const stored = async () => (await (await page.request.get('/api/pages')).json()) as { id: string; title: string; content: string; version: string }[];
+  const focus = () => page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  // Another app (Obsidian) edits the open page and adds one: back in Fotion, both are there.
+  const current = (await stored()).find(p => p.id === created.id)!;
+  await page.request.put(`/api/pages/${created.id}`, { data: { ...current, content: 'Texte changé ailleurs' } });
+  const added = (await (await page.request.post('/api/pages', { data: { title: `Ajoutée ailleurs ${tag}`, icon: '', parent: null, favorite: false, cover: '', content: '', trashed: false, order: -9 } })).json()) as { id: string; version: string };
+  await focus();
+  await expect(page.locator('.prose')).toHaveText('Texte changé ailleurs');
+  await expect(page.getByRole('region', { name: 'Privé' }).locator('.page-row', { hasText: `Ajoutée ailleurs ${tag}` })).toBeVisible();
+  // Its file removed outside (straight from the disk, as Obsidian would): gone from the sidebar.
+  const { readdirSync, existsSync, rmSync } = await import('node:fs'), { tmpdir } = await import('node:os'), { join } = await import('node:path');
+  const vault = readdirSync(tmpdir()).filter(name => name.startsWith('fotion-browser-test-')).map(name => join(tmpdir(), name)).find(dir => existsSync(join(dir, added.id)))!;
+  rmSync(join(vault, added.id));
+  await focus();
+  await expect(page.getByRole('region', { name: 'Privé' }).locator('.page-row', { hasText: `Ajoutée ailleurs ${tag}` })).toHaveCount(0);
+  // Text being typed here and not yet saved is not replaced by the disk.
+  const again = (await stored()).find(p => p.id === created.id)!;
+  await page.request.put(`/api/pages/${created.id}`, { data: { ...again, content: 'Encore changé ailleurs' } });
+  await page.locator('.prose p').click(); await page.waitForTimeout(100); await page.keyboard.press('End');
+  await page.keyboard.type(' et ici');
+  await focus();
+  await expect(page.locator('.prose')).toHaveText('Texte changé ailleurs et ici');
+});

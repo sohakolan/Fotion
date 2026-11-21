@@ -321,6 +321,25 @@ export default function App() {
     toast(`Bloc déplacé vers « ${target.title || 'Sans titre'} »`);
     return true;
   }
+  /**
+   * Changes made to the files by another app (Obsidian…), read back when Fotion's window comes to the front (FN-309):
+   * edited, new and removed pages follow the disk. A page with edits not yet saved here is left as it is (its save
+   * then meets the disk's newer version and says so); the open page's editor is reloaded only if its file changed.
+   */
+  async function followDisk() {
+    if (loading() || running || loadFailed()) return;
+    let fetched: Page[];
+    try { fetched = await api<Page[]>('/api/pages'); } catch { return; }
+    if (running) return;
+    const before = new Map(pages().map(page => [page.id, page]));
+    const changed = fetched.length !== before.size || fetched.some(page => before.get(page.id)?.version !== page.version);
+    if (!changed) return;
+    const kept = pages().filter(page => dirty.has(page.id) && !fetched.some(other => other.id === page.id));
+    setPages([...fetched.map(page => dirty.has(page.id) ? before.get(page.id) ?? page : page), ...kept]);
+    const id = activeId(), was = before.get(id), now = fetched.find(page => page.id === id);
+    if (id && !dirty.has(id) && was && now && was.content !== now.content) setEditorEpoch(n => n + 1);
+    if (id && !now && !dirty.has(id)) { const next = visible()[0]; if (next) await navigate(next.id, false); else setActiveId(''); toast('La page ouverte a été supprimée ou renommée sur le disque.'); }
+  }
   async function load() {
     setLoading(true); setLoadFailed('');
     try {
@@ -575,6 +594,9 @@ export default function App() {
     };
     const followUrl = () => { const id = pageFromUrl(); if (id && id !== activeId()) void navigate(id); };
     const unload = (e: BeforeUnloadEvent) => { if (dirty.size || running) { e.preventDefault(); e.returnValue = ''; } };
+    const follow = () => { if (document.visibilityState === 'visible') void followDisk(); };
+    window.addEventListener('focus', follow); document.addEventListener('visibilitychange', follow);
+    onCleanup(() => { window.removeEventListener('focus', follow); document.removeEventListener('visibilitychange', follow); });
     window.addEventListener('keydown', keydown); window.addEventListener('beforeunload', unload); window.addEventListener('hashchange', followUrl);
     onCleanup(() => { clearTimeout(timer); clearTimeout(noticeTimer); window.removeEventListener('keydown', keydown); window.removeEventListener('beforeunload', unload); window.removeEventListener('hashchange', followUrl); });
   });
