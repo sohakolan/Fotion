@@ -379,8 +379,9 @@ export default function App() {
   }
   createEffect(() => { document.title = `${active()?.title || 'Sans titre'} — Fotion`; });
   async function openVersions() {
+    setMenu(null);
     if (!(await flush())) return;
-    setMenu(null); setModal('versions');
+    setModal('versions');
   }
   async function restoreVersion(snapshotVersion: string) {
     if (restoringHistory()) return;
@@ -561,9 +562,9 @@ export default function App() {
   async function trash(id = activeId()) {
     if (!pages().some(p => p.id === id)) return;
     setTrashed(id, true);
-    setPageContext(undefined);
+    // Closed first: if the save fails, its error and « Réessayer » must not stay under the menu.
+    setPageContext(undefined); setMenu(null);
     if (!(await flush())) return;
-    setMenu(null);
     const title = pages().find(p => p.id === id)?.title || 'Sans titre';
     const undo = { label: 'Annuler', run: () => { setTrashed(id, false); void flush(); } };
     if (id !== activeId()) { toast(`« ${title} » déplacée dans la corbeille`, undo); return; }

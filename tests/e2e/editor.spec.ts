@@ -2261,3 +2261,40 @@ test('unfolding a page in one tab unfolds it in the other', async ({ page, conte
   await expect(page.getByRole('region', { name: 'Privé' }).locator('.page-row', { hasText: `Dedans ${tag}` })).toBeVisible();
   await expect(inside).toBeVisible();
 });
+
+test('a full disk keeps the text: the error says so, the draft survives a reload, « Réessayer » saves it', async ({ page }) => {
+  const created = await createDocument(page, 'Avant', 'Disque plein');
+  let full = true;
+  await page.route(`**/api/pages/${encodeURIComponent(created.id)}`, route => full && route.request().method() === 'PUT' ? route.fulfill({ status: 507, contentType: 'application/json', body: JSON.stringify({ error: 'Espace disque insuffisant.' }) }) : route.fallback());
+  await page.locator('.prose p').click(); await page.waitForTimeout(100); await page.keyboard.press('End');
+  await page.keyboard.type(' après');
+  const alert = page.getByRole('alert').filter({ hasText: 'Espace disque insuffisant.' });
+  await expect(alert).toBeVisible();
+  await expect(page.locator('.prose')).toHaveText('Avant après');
+  // Closed and reopened while the disk is still full: the draft is back.
+  await page.reload();
+  await expect(page.locator('.prose')).toHaveText('Avant après');
+  full = false;
+  await page.getByRole('button', { name: 'Réessayer' }).first().click();
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  expect(((await (await page.request.get('/api/pages')).json()) as { id: string; content: string }[]).find(p => p.id === created.id)!.content).toBe('Avant après');
+});
+
+test('an operation writing several files that fails halfway loses nothing and finishes on retry', async ({ page }) => {
+  const tag = Date.now().toString(36);
+  const parent = (await (await page.request.post('/api/pages', { data: { title: `Parent partiel ${tag}`, icon: '', parent: null, favorite: false, cover: '', content: '', trashed: false, order: -9 } })).json()) as { id: string };
+  const child = (await (await page.request.post('/api/pages', { data: { title: `Enfant partiel ${tag}`, icon: '', parent: parent.id, favorite: false, cover: '', content: '', trashed: false } })).json()) as { id: string };
+  await page.addInitScript(id => localStorage.setItem('fotion-active', id), parent.id);
+  await page.goto('/');
+  let fail = true;
+  await page.route(`**/api/pages/${encodeURIComponent(child.id)}`, route => fail && route.request().method() === 'PUT' ? route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Écriture interrompue.' }) }) : route.fallback());
+  // Trashing the parent writes both files; the child's write fails.
+  await page.getByRole('button', { name: 'Options de la page' }).click();
+  await page.getByRole('menuitem', { name: 'Supprimer' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Écriture interrompue.' })).toBeVisible();
+  const stored = async () => (await (await page.request.get('/api/pages')).json()) as { id: string; trashed: boolean }[];
+  expect((await stored()).find(p => p.id === child.id)!.trashed).toBe(false);
+  fail = false;
+  await page.getByRole('alert').filter({ hasText: 'Écriture interrompue.' }).getByRole('button', { name: 'Réessayer' }).click({ timeout: 5000 });
+  await expect.poll(async () => (await stored()).filter(p => [parent.id, child.id].includes(p.id)).map(p => p.trashed), { timeout: 8000 }).toEqual([true, true]);
+});
