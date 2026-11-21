@@ -2348,3 +2348,25 @@ test('a table pasted from Google Docs becomes a table with its bold and italic, 
   // Reading direction is styling only: never written (it once leaked as dir="auto" into saved tables).
   expect(saved).not.toMatch(/\sdir=|style="font-|docs-internal/);
 });
+
+test('blocks copied in one Fotion window paste whole in another; the plain text copied is Markdown', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const source = '> [!NOTE]\n> Un **encadré**\n\n<details>\n<summary>Plier</summary>\n\nCorps\n\n</details>\n\n::::columns\n:::column\nGauche\n:::\n:::column\nDroite\n:::\n::::\n\n- [ ] tâche\n\nFin';
+  const a = await (await page.request.post('/api/pages', { data: { title: 'Presse-papiers source', icon: '', parent: null, favorite: false, cover: '', content: source, trashed: false } })).json() as { id: string };
+  const b = await (await page.request.post('/api/pages', { data: { title: 'Presse-papiers cible', icon: '', parent: null, favorite: false, cover: '', content: 'Cible', trashed: false } })).json() as { id: string };
+  await page.addInitScript(id => localStorage.setItem('fotion-active', id), a.id);
+  await page.goto('/');
+  await page.locator('.prose p').last().click(); await page.waitForTimeout(100);
+  await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('ControlOrMeta+c');
+  // What another app (Obsidian, a text editor) receives as plain text: the Markdown itself.
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(source);
+  const other = await context.newPage();
+  await other.addInitScript(id => localStorage.setItem('fotion-active', id), b.id);
+  await other.goto('/');
+  await other.locator('.prose p').click(); await other.waitForTimeout(100); await other.keyboard.press('End'); await other.keyboard.press('Enter');
+  await other.keyboard.press('ControlOrMeta+v');
+  await expect(other.locator('.prose .fm-column')).toHaveCount(2);
+  await expect(other.locator('.save-status')).toHaveText('Enregistré');
+  expect(((await (await page.request.get('/api/pages')).json()) as { id: string; content: string }[]).find(p => p.id === b.id)!.content).toBe(`Cible\n\n${source}`);
+});

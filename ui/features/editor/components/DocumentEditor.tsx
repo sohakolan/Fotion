@@ -10,6 +10,7 @@ import { previewText, normalizeSearch, pageIdFromHref, pageHref, dateSuggestions
 import { textColors, colorId, type ColorId } from '../../../../engine';
 import { editorExtensions } from '../extensions/editor-extensions';
 import { TextSelection, AllSelection, NodeSelection } from '@tiptap/pm/state';
+import { DOMSerializer } from '@tiptap/pm/model';
 import BlockControls from './BlockControls';
 import SelectionRectangle from './SelectionRectangle';
 import { WikiLinks } from '../extensions/wiki-links';
@@ -511,6 +512,8 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
   };
   // Leaving the link closes the card after a moment, so the pointer can cross the gap to it.
   const leavePage = () => { clearTimeout(hoverTimer); hoverTimer = setTimeout(() => setHoverCard(undefined), 250); };
+  /** A copy inside one paragraph or code block: plain words, no Markdown, pasted the usual way. */
+  const withinOneText = (fragment: { childCount: number; firstChild: { type: { name: string } } | null }) => fragment.childCount === 1 && ['paragraph', 'codeBlock'].includes(fragment.firstChild?.type.name ?? '');
   onMount(() => {
     try {
       const saved = JSON.parse(localStorage.getItem('fotion-last-color') || 'null');
@@ -532,8 +535,32 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
           void importFiles(files, target?.pos ?? editor.state.selection.from);
           return true;
         },
+        // FN-031/032: what Fotion copies carries its Markdown as plain text (other apps, Obsidian get Markdown) and a
+        // marker in its HTML; pasted back into Fotion, in any window, the Markdown is read: columns, mentions, colours
+        // and every FotionMark block survive, which the HTML alone loses.
+        // Words within one paragraph or code block stay plain text and paste as usual (⌘⇧V gives bare words).
+        clipboardTextSerializer: slice => {
+          if (withinOneText(slice.content)) return slice.content.textBetween(0, slice.content.size, '\n');
+          try { return editor.markdown?.serialize({ type: 'doc', content: slice.content.toJSON() }) ?? slice.content.textBetween(0, slice.content.size, '\n\n'); }
+          catch { return slice.content.textBetween(0, slice.content.size, '\n\n'); }
+        },
+        clipboardSerializer: {
+          serializeFragment: (fragment: Parameters<DOMSerializer['serializeFragment']>[0], options?: { document?: Document }, target?: HTMLElement | DocumentFragment) => {
+            const out = DOMSerializer.fromSchema(editor.schema).serializeFragment(fragment, options ?? {}, target);
+            if (withinOneText(fragment)) return out;
+            const marker = (options?.document ?? document).createElement('meta'); marker.setAttribute('name', 'fotion-clipboard');
+            out.insertBefore(marker, out.firstChild);
+            return out;
+          },
+        } as unknown as DOMSerializer,
         handlePaste: (view, event) => {
           const files = [...(event.clipboardData?.files || [])];
+          const html = event.clipboardData?.getData('text/html') ?? '', markdown = event.clipboardData?.getData('text/plain') ?? '';
+          if (!files.length && editor.isEditable && html.includes('name="fotion-clipboard"') && markdown.trim() && view.state.selection.$from.parent.type.name !== 'codeBlock') {
+            event.preventDefault();
+            editor.chain().focus().insertContent(markdown, { contentType: 'markdown' }).run();
+            return true;
+          }
           // Plain-text Markdown (no HTML beside it) becomes blocks, as in Notion; never inside a code block.
           const text = event.clipboardData?.getData('text/plain') ?? '';
           if (!files.length && editor.isEditable && !event.clipboardData?.types.includes('text/html') && view.state.selection.$from.parent.type.name !== 'codeBlock' && looksLikeMarkdown(text)) {
