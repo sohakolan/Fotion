@@ -529,3 +529,21 @@ test('an ID property numbers existing rows, then each new or duplicated row, wit
   const saved = (await stored(page)).find(p => p.id === database.id)!;
   expect(saved.database!.properties[0]).toMatchObject({ type: 'unique-id', prefix: 'BUG', next: 5 });
 });
+
+test('a number can show as a bar or a ring filled to value / divideBy', async ({ page }) => {
+  const database = await post(page, { title: 'Projets', database: { properties: [{ id: 'avancement', name: 'Avancement', type: 'number', display: 'bar' }] } });
+  await post(page, { title: 'Site', parent: database.id, values: { avancement: 25 } });
+  await createDocument(page, `::database-view{src=${database.id}}`, 'Portefeuille');
+  const view = page.locator('.fm-database-view');
+  await expect(view.getByRole('meter', { name: /^Avancement de Site/ })).toHaveAttribute('aria-valuenow', '25');
+  await expect(view.locator('.database-number-bar')).toBeVisible();
+
+  await view.getByRole('button', { name: /Avancement$/ }).click();
+  await page.locator('.property-menu').getByRole('button', { name: 'Anneau' }).click();
+  await view.getByRole('button', { name: /Avancement$/ }).click();
+  await page.getByLabel('Diviser par').fill('50'); await page.keyboard.press('Enter');
+  await expect(view.locator('.database-number-ring')).toHaveAttribute('aria-valuenow', '50');
+  await page.screenshot({ path: test.info().outputPath('number-ring.png') });
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  expect((await stored(page)).find(p => p.id === database.id)!.database!.properties[0]).toMatchObject({ display: 'ring', divideBy: 50 });
+});

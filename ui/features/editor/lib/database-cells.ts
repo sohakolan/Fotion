@@ -223,6 +223,7 @@ export function valueEditor(host: DatabaseHost, database: Page, row: Page, prope
   if (options.placeholder) input.placeholder = options.placeholder;
   const shown = value === null ? '' : String(value);
   input.value = shown;
+  let visual: HTMLElement | undefined;
   if (property.type === 'number') {
     input.inputMode = 'decimal';
     // Shown in its format; the plain number comes back while it is edited.
@@ -230,11 +231,19 @@ export function valueEditor(host: DatabaseHost, database: Page, row: Page, prope
     input.value = formatted;
     input.addEventListener('focus', () => { input.value = shown; });
     input.addEventListener('blur', () => { if (input.value === shown) input.value = formatted; });
+    // « Afficher comme » Barre or Anneau: the value, then how much of divideBy it fills.
+    if (typeof value === 'number' && property.display) {
+      const percent = Math.round(FotionMark.numberShare(value, property) * 100);
+      visual = el('span', `database-number-${property.display}`); visual.style.setProperty('--share', `${percent}%`);
+      visual.setAttribute('role', 'meter'); visual.setAttribute('aria-valuenow', String(percent)); visual.setAttribute('aria-valuemin', '0'); visual.setAttribute('aria-valuemax', '100');
+      visual.setAttribute('aria-label', `${label} : ${percent} %`);
+    }
   }
   if (property.type === 'email') input.type = 'email';
   if (property.type === 'url') input.type = 'url';
   input.addEventListener('change', () => store(host, database, row, property, FotionMark.writeCell(property, input.value)));
   input.addEventListener('keydown', event => { if (event.key === 'Enter') input.blur(); if (event.key === 'Escape') { input.value = shown; input.blur(); } });
+  if (visual) { const wrap = el('div', 'database-value-visual'); wrap.append(input, visual); return wrap; }
   // A URL, e-mail or phone gets Notion's action: ↗ opens the site, the mail or the call.
   const href = typeof value === 'string' ? FotionMark.contactHref(property.type, value) : undefined;
   if (!href) return input;
@@ -301,6 +310,24 @@ export function propertyMenu(anchor: HTMLElement, host: DatabaseHost, databaseId
       box.append(el('div', 'popover-heading', 'Préfixe'), prefix);
     }
     if (property.type === 'number') {
+      box.append(el('div', 'popover-heading', 'Afficher comme'));
+      for (const [display, text] of [['number', 'Nombre'], ['bar', 'Barre'], ['ring', 'Anneau']] as const) {
+        const label = el('span', 'database-menu-label', text);
+        if (display === (property.display ?? 'number')) label.append(el('span', 'database-menu-check', '✓'));
+        box.append(item(label, () => { host.update(database.id, { database: FotionMark.updateProperty(database.database, property.id, { display }) }); closePopover(); }));
+      }
+      if (property.display) {
+        const divide = el('input', 'database-menu-input'); divide.inputMode = 'decimal'; divide.value = String(property.divideBy ?? 100); divide.setAttribute('aria-label', 'Diviser par');
+        divide.addEventListener('keydown', event => {
+          if (event.key !== 'Enter') return;
+          const n = Number(divide.value.replace(',', '.'));
+          if (!(n > 0) || !Number.isFinite(n)) { divide.setAttribute('aria-invalid', 'true'); return; }
+          const { database: db } = fresh({ host, database: databaseId, property: propertyId });
+          if (db) host.update(db.id, { database: FotionMark.updateProperty(db.database, propertyId, { divideBy: n }) });
+          closePopover();
+        });
+        box.append(el('div', 'popover-heading', 'Diviser par'), divide);
+      }
       box.append(el('div', 'popover-heading', 'Format du nombre'));
       for (const [format, text] of numberFormatLabels) {
         const label = el('span', 'database-menu-label', text);

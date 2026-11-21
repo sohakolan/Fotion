@@ -13,7 +13,10 @@ export interface PropertyOption { name: string; color: string; group?: 'todo' | 
 /** Notion's number formats: plain, with thousands separators, percent (0.5 → 50 %), euro, dollar. */
 export const numberFormats = ['number', 'comma', 'percent', 'euro', 'dollar'] as const;
 export type NumberFormat = typeof numberFormats[number];
-export interface Property { id: string; name: string; type: PropertyType; options: PropertyOption[]; format?: NumberFormat; prefix?: string; next?: number }
+/** Notion's « Afficher comme » for a number: the value, or a bar or ring filled to value / divideBy. */
+export const numberDisplays = ['number', 'bar', 'ring'] as const;
+export type NumberDisplay = typeof numberDisplays[number];
+export interface Property { id: string; name: string; type: PropertyType; options: PropertyOption[]; format?: NumberFormat; display?: NumberDisplay; divideBy?: number; prefix?: string; next?: number }
 /** Empty is null; a value of the wrong type reads as undefined and stays untouched in the file. */
 export type CellValue = string | number | boolean | string[] | null;
 
@@ -46,7 +49,11 @@ export function readDatabase(raw: unknown): DatabaseReading | undefined {
     seen.add(entry.id);
     const options = Array.isArray(entry.options) ? entry.options.filter(record).filter(o => typeof o.name === 'string' && o.name).map(o => ({ name: o.name as string, color: optionColors.includes(o.color as string) ? o.color as string : 'default', ...(['todo', 'doing', 'done'].includes(o.group as string) ? { group: o.group as PropertyOption['group'] } : {}) })) : [];
     const type = entry.type as PropertyType;
-    const format = type === 'number' && (numberFormats as readonly string[]).includes(entry.format as string) && entry.format !== 'number' ? { format: entry.format as NumberFormat } : {};
+    const format = type !== 'number' ? {} : {
+      ...((numberFormats as readonly string[]).includes(entry.format as string) && entry.format !== 'number' ? { format: entry.format as NumberFormat } : {}),
+      ...(entry.display === 'bar' || entry.display === 'ring' ? { display: entry.display as NumberDisplay } : {}),
+      ...(typeof entry.divideBy === 'number' && Number.isFinite(entry.divideBy) && entry.divideBy > 0 ? { divideBy: entry.divideBy } : {}),
+    };
     const counter = type !== 'unique-id' ? {} : {
       ...(typeof entry.prefix === 'string' && uniquePrefix.test(entry.prefix) ? { prefix: entry.prefix } : {}),
       ...(Number.isInteger(entry.next) && (entry.next as number) > 0 ? { next: entry.next as number } : {}),
@@ -94,6 +101,9 @@ export function contactHref(type: PropertyType, value: string): string | undefin
   if (type === 'phone') { const digits = text.replace(/[\s().-]/g, ''); return /^\+?\d{3,20}$/.test(digits) ? `tel:${digits}` : undefined; }
   return undefined;
 }
+
+/** Share of a bar or ring a number fills, 0 to 1 (Notion divides by 100 unless told otherwise). */
+export const numberShare = (value: number, property: Property) => Math.min(1, Math.max(0, value / (property.divideBy ?? 100)));
 
 export const formatUniqueId = (property: Property, n: number) => property.prefix ? `${property.prefix}-${n}` : String(n);
 

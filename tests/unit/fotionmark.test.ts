@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseDirective, parseAttributes, serializeAttributes, serializeContainer, serializeLeaf, directiveStart, parse, stringify, validate, readAttributes, writeAttributes, defineBlock, createRegistry, readDatabase, readCell, writeCell, newPropertyId, updateProperty, addProperty, newDatabase, reservedKeys, convertValue, optionNames, removeProperty, contactHref, assignUniqueIds, formatUniqueId, parseFilter, writeFilter, parseSort, writeSort, queryRows, rowCell, parseCalc, writeCalc, calculate, calculationsFor, serializeLeaf as leaf, type Property } from '../../engine/fotionmark';
+import { parseDirective, parseAttributes, serializeAttributes, serializeContainer, serializeLeaf, directiveStart, parse, stringify, validate, readAttributes, writeAttributes, defineBlock, createRegistry, readDatabase, readCell, writeCell, newPropertyId, updateProperty, addProperty, newDatabase, reservedKeys, convertValue, optionNames, removeProperty, contactHref, assignUniqueIds, formatUniqueId, numberShare, parseFilter, writeFilter, parseSort, writeSort, queryRows, rowCell, parseCalc, writeCalc, calculate, calculationsFor, serializeLeaf as leaf, type Property } from '../../engine/fotionmark';
 
 test('attributes accept bare, quoted and escaped values and round-trip', () => {
   const attributes = parseAttributes('{width=50% title="Deux mots" note=\'a "b"\' flag}');
@@ -246,4 +246,13 @@ test('unique IDs number existing rows in order, then each new row, and keep the 
   assert.equal(readCell(ref, 'T-1'), undefined);
   assert.equal(convertValue(3, 'unique-id'), undefined);
   assert.deepEqual(queryRows([{ title: 'a', values: { ref: 2 } }, { title: 'b', values: { ref: 10 } }], [ref], { filter: [{ property: 'ref', op: '>', value: '3' }] }).map(r => r.title), ['b']);
+});
+
+test('a number shown as a bar or ring fills value / divideBy, clamped', () => {
+  const [bar, ring, plain] = readDatabase({ properties: [{ id: 'a', type: 'number', display: 'bar' }, { id: 'b', type: 'number', display: 'ring', divideBy: 10 }, { id: 'c', type: 'number', display: 'pie', divideBy: -1 }] })!.properties;
+  assert.deepEqual([bar.display, bar.divideBy, ring.display, ring.divideBy, plain.display, plain.divideBy], ['bar', undefined, 'ring', 10, undefined, undefined]);
+  assert.equal(numberShare(25, bar), .25);
+  assert.equal(numberShare(4, ring), .4);
+  assert.equal(numberShare(150, bar), 1);
+  assert.equal(numberShare(-3, bar), 0);
 });

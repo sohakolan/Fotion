@@ -248,7 +248,7 @@ Format FotionMark : [écriture YAML de chaque type](FOTIONMARK_TODO.md#types-de-
 
 - [ ] **FN-182** [PARTIEL] Titre et texte riche.
 - [ ] **FN-183** [PARTIEL] Nombre et formats numériques, devise, pourcentage.
-- [ ] **FN-184** Affichage numérique en nombre, barre ou anneau selon la référence.
+- [ ] **FN-184** [PARTIEL] Affichage numérique en nombre, barre ou anneau selon la référence.
 - [ ] **FN-185** [PARTIEL] Sélection simple avec options ordonnées et colorées.
 - [ ] **FN-186** [PARTIEL] Sélection multiple avec création et fusion d’options.
 - [ ] **FN-187** [PARTIEL] Statut avec groupes et ordre des états.
@@ -742,3 +742,5 @@ Dernière modification (21 novembre 2026) : type de propriété `edited` (« Der
 Cartes Kanban (21 novembre 2026) : une carte affiche toutes ses valeurs visibles non vides (nombres formatés, dates, cases, options), sauf celle du regroupement, comme la liste et la galerie (FN-206). Date de création (FN-196) en attente d’une décision de format : le coffre enregistre par renommage atomique, la date de naissance du fichier change donc à chaque sauvegarde ; il faudrait une clé `created` écrite à la création de la page.
 
 Identifiant unique (21 novembre 2026) : type « ID » (№). À l’ajout (ou à la conversion vers ce type), les lignes existantes sont numérotées de la plus anciennement enregistrée à la plus récente — le coffre ne connaît pas la date de création —, puis chaque nouvelle ligne et chaque copie reçoit le numéro suivant ; le compteur `next` vit dans le schéma, la ligne garde un entier. Préfixe facultatif dans le menu de propriété (`BUG` → « BUG-3 »). En lecture seule, filtrable et triable comme un nombre. Reste l’ordre exact de création (FN-196). Preuves : test unitaire FotionMark, [scénario navigateur](../tests/e2e/database.spec.ts).
+
+Barre et anneau (21 novembre 2026) : menu d’une propriété Nombre → « Afficher comme » Nombre, Barre ou Anneau ; « Diviser par » (100 par défaut) fixe la valeur pleine. La cellule garde le nombre éditable suivi de la jauge (rôle `meter`, pourcentage annoncé). Restent la couleur de la jauge et l’option « Afficher le nombre » (FN-184 partiel). Preuves : test unitaire FotionMark, capture `number-ring.png`.
