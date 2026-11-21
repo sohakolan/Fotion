@@ -2336,3 +2336,18 @@ textarea.database-wrap { display: block; resize: none; height: auto; min-height:
 .database-column-header[draggable="true"] { cursor: grab; }
 .database-column-header.drop-before { box-shadow: inset 2px 0 0 var(--blue); }
 .database-calendar-grid.weekly .database-calendar-day { min-height: 320px; }
+
+/* Database chart: bars counting pages per option, or a ring with its legend. */
+.database-chart { display: flex; align-items: flex-end; gap: 16px; height: 240px; padding: 16px 4px 8px; border-bottom: 1px solid var(--line); }
+.database-chart-bar { flex: 1; min-width: 40px; max-width: 120px; height: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.database-chart-track { flex: 1; width: 100%; display: flex; align-items: flex-end; }
+.database-chart-fill { width: 100%; min-height: 2px; border-radius: 4px 4px 0 0; opacity: .85; }
+.database-chart-count { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.database-chart-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--muted); }
+.database-chart.donut { align-items: center; gap: 32px; border-bottom: 0; }
+.database-chart-ring-box { position: relative; width: 180px; height: 180px; flex: none; }
+.database-chart-ring { position: absolute; inset: 0; width: 180px; height: 180px; flex: none; border-radius: 50%; -webkit-mask: radial-gradient(circle, transparent 52px, #000 53px); mask: radial-gradient(circle, transparent 52px, #000 53px); }
+.database-chart-total { position: absolute; inset: 0; display: grid; place-items: center; font-size: 24px; font-weight: 600; color: var(--text); }
+.database-chart-legend { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.database-chart-legend-item { display: flex; align-items: center; gap: 8px; }
+.database-chart-dot { width: 10px; height: 10px; border-radius: 50%; }

@@ -4,7 +4,7 @@ import { el, freeze, schemaOf, calcLabels, rollupText, typeIcons, pill, valueEdi
 
 export type { DatabaseHost } from '../lib/database-cells';
 type Property = FotionMark.Property;
-const layouts = [['table', 'Tableau', '⊞'], ['board', 'Kanban', '▥'], ['list', 'Liste', '☰'], ['gallery', 'Galerie', '▦'], ['calendar', 'Calendrier', '▤']] as const;
+const layouts = [['table', 'Tableau', '⊞'], ['board', 'Kanban', '▥'], ['list', 'Liste', '☰'], ['gallery', 'Galerie', '▦'], ['calendar', 'Calendrier', '▤'], ['chart', 'Graphique', '▮']] as const;
 const groupable = (property: Property) => property.type === 'select' || property.type === 'status';
 const titleProperty: Property = { id: 'title', name: 'Nom', type: 'text', options: [] };
 const operatorLabels: Record<FotionMark.Operator, string> = { '=': 'Est', '!=': 'N’est pas', '<': 'Inférieur à', '>': 'Supérieur à', '<=': 'Inférieur ou égal à', '>=': 'Supérieur ou égal à', contains: 'Contient', 'not contains': 'Ne contient pas', 'is empty': 'Est vide', 'is not empty': 'N’est pas vide' };
@@ -62,7 +62,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
       const setAttributes = (patch: Record<string, string | undefined>) => {
         const pos = getPos(); if (typeof pos !== 'number' || !editor.isEditable) return;
         const next = { ...attributes(), ...patch };
-        for (const [key, value] of Object.entries(next)) if (!value || (key === 'layout' && value === 'table') || (key === 'cardSize' && value === 'medium') || (key === 'limit' && value === '50') || (key === 'scale' && value === 'month')) delete next[key];
+        for (const [key, value] of Object.entries(next)) if (!value || (key === 'layout' && value === 'table') || (key === 'cardSize' && value === 'medium') || (key === 'limit' && value === '50') || (key === 'scale' && value === 'month') || (key === 'chartType' && value === 'bar')) delete next[key];
         editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...current.attrs, attributes: next }));
       };
 
@@ -142,7 +142,16 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
               box.append(button);
             }
           }
-          if (settings().layout !== 'board') return;
+          if (settings().layout === 'chart') {
+            box.append(el('div', 'popover-heading', 'Type de graphique'));
+            for (const [type, text] of [['bar', 'Barres'], ['donut', 'Anneau']] as const) {
+              const button = el('button', 'kit-menu-item', text); button.type = 'button';
+              if (settings().chartType === type) button.append(el('span', 'database-menu-check', '✓'));
+              button.addEventListener('click', () => { closePopover(); setAttributes({ chartType: type }); });
+              box.append(button);
+            }
+          }
+          if (settings().layout !== 'board' && settings().layout !== 'chart') return;
           box.append(el('div', 'popover-heading', 'Grouper par'));
           for (const property of schemaOf(database).filter(groupable)) {
             const button = el('button', 'kit-menu-item'); button.type = 'button';
@@ -720,6 +729,39 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         return wrap;
       }
 
+      /** Notion's chart: how many pages per option of the grouping property, as bars or a ring, with a text summary. */
+      function chart(database: Page, rows: Page[]) {
+        const group = groupBy(database), wrap = el('div', 'database-chart');
+        if (!group) { wrap.append(el('div', 'database-missing', 'Ajoutez une propriété Sélection ou Statut pour faire un graphique.')); return wrap; }
+        const valueOf = (row: Page) => { const value = FotionMark.readCell(group, row.values?.[group.id]); return typeof value === 'string' ? value : ''; };
+        const names = group.options.map(o => o.name);
+        const bars = [...group.options.map(o => ({ name: o.name, color: o.color, count: rows.filter(r => valueOf(r) === o.name).length })),
+          { name: '', color: 'default', count: rows.filter(r => !names.includes(valueOf(r))).length }].filter(bar => bar.name || bar.count);
+        const label = (name: string) => name || `Sans ${group.name.toLocaleLowerCase()}`;
+        const max = Math.max(1, ...bars.map(bar => bar.count)), total = bars.reduce((sum, bar) => sum + bar.count, 0);
+        wrap.setAttribute('role', 'img');
+        wrap.setAttribute('aria-label', `${group.name} : ${bars.map(bar => `${label(bar.name)} ${bar.count}`).join(', ')}`);
+        const color = (name: string) => `var(--tag-${name}-text, var(--muted))`;
+        if (settings().chartType === 'donut') {
+          let at = 0;
+          const stops = bars.map(bar => { const from = at; at += total ? bar.count / total * 100 : 0; return `${color(bar.color)} ${from}% ${at}%`; });
+          const ring = el('div', 'database-chart-ring'); ring.style.background = total ? `conic-gradient(${stops.join(', ')})` : 'var(--line)';
+          // The total sits beside the ring, not in it: the ring is masked to its band.
+          const holder = el('div', 'database-chart-ring-box'); holder.append(ring, el('span', 'database-chart-total', String(total)));
+          const legend = el('div', 'database-chart-legend');
+          for (const bar of bars) { const line = el('div', 'database-chart-legend-item'); const dot = el('span', 'database-chart-dot'); dot.style.background = color(bar.color); line.append(dot, label(bar.name), el('span', 'database-count', String(bar.count))); legend.append(line); }
+          wrap.classList.add('donut'); wrap.append(holder, legend); return wrap;
+        }
+        for (const bar of bars) {
+          const column = el('div', 'database-chart-bar'); column.dataset.group = bar.name;
+          const fill = el('div', 'database-chart-fill'); fill.style.height = `${bar.count / max * 100}%`; fill.style.background = color(bar.color);
+          const track = el('div', 'database-chart-track'); track.append(fill);
+          column.append(el('span', 'database-chart-count', String(bar.count)), track, el('span', 'database-chart-label', label(bar.name)));
+          wrap.append(column);
+        }
+        return wrap;
+      }
+
       /** Notion's calendar: the weeks of a month, each page on the day of its date; « + » on a day, drag to move. */
       function calendar(database: Page, properties: Property[], rows: Page[]) {
         const date = dateProperty(database), wrap = el('div', 'database-calendar');
@@ -831,7 +873,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           // Table, list and gallery load `limit` pages, then « Charger plus » adds as many again.
           const paged = layout[0] === 'table' || layout[0] === 'list' || layout[0] === 'gallery';
           const limit = Number(settings().limit) + extra, loaded = paged ? shown.slice(0, limit) : shown;
-          content.replaceChildren(layout[0] === 'board' ? board(database, properties, shown) : layout[0] === 'table' ? table(database, properties, loaded, shown) : layout[0] === 'calendar' ? calendar(database, properties, shown) : pages(database, properties, loaded, layout[0]));
+          content.replaceChildren(layout[0] === 'board' ? board(database, properties, shown) : layout[0] === 'table' ? table(database, properties, loaded, shown) : layout[0] === 'calendar' ? calendar(database, properties, shown) : layout[0] === 'chart' ? chart(database, shown) : pages(database, properties, loaded, layout[0]));
           if (loaded.length < shown.length) {
             const more = el('button', 'database-load-more', `Charger plus (${shown.length - loaded.length} restantes)`); more.type = 'button';
             more.addEventListener('click', () => { extra += Number(settings().limit); body(); });

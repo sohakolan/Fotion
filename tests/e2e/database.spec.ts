@@ -930,3 +930,22 @@ test('cards keep a manual order stored in the schema: new ones at the end, dragg
   await deux.locator('.database-row-grip').dragTo(view.locator(`tr[data-row="${ids[2]}"]`));
   await names().toEqual(['Deux', 'Trois', 'Un', '']);
 });
+
+test('a chart counts the pages of each status, as bars or as a ring', async ({ page }) => {
+  const host = await createDocument(page, 'Bilan');
+  await slash(page, '/vue graphique', 'Vue graphique');
+  const view = page.locator('.fm-database-view');
+  const database = (await stored(page)).find(p => p.database && p.parent === host.id)!;
+  for (const [title, status] of [['A', 'En cours'], ['B', 'En cours'], ['C', 'Terminé']]) await post(page, { title, parent: database.id, values: { status } });
+  await page.reload();
+  await expect(view.getByRole('img', { name: 'Statut : Pas commencé 0, En cours 2, Terminé 1' })).toBeVisible();
+  await expect(view.locator('.database-chart-bar[data-group="En cours"] .database-chart-fill')).toHaveAttribute('style', /height: 100%/);
+  await expect(view.locator('.database-chart-bar[data-group="Terminé"] .database-chart-fill')).toHaveAttribute('style', /height: 50%/);
+  await view.getByRole('button', { name: 'Options de la vue' }).click();
+  await page.locator('.view-menu').getByRole('button', { name: 'Anneau' }).click();
+  await expect(view.locator('.database-chart-total')).toHaveText('3');
+  await expect(view.locator('.database-chart-legend-item')).toHaveText(['Pas commencé0', 'En cours2', 'Terminé1']);
+  await page.screenshot({ path: test.info().outputPath('database-chart.png') });
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  expect((await stored(page)).find(p => p.id === host.id)!.content).toContain('layout=chart chartType=donut');
+});
