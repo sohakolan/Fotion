@@ -1342,3 +1342,21 @@ test('modals keep Tab inside, close on Escape and give focus back to what opened
     await expect(opener).toBeFocused();
   }
 });
+
+test('a click outside a menu only closes it; Escape closes it and gives focus back', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue('Mon espace');
+  const home = page.getByRole('complementary', { name: 'Navigation principale' }).getByRole('button', { name: 'Accueil', exact: true });
+  const box = (await home.boundingBox())!;
+  const options = page.getByRole('button', { name: 'Options de la page' });
+  await options.click();
+  await expect(page.locator('.kit-menu')).toHaveCount(1);
+  // The click lands on « Accueil » behind the menu: it closes the menu, it does not open Home.
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.locator('.kit-menu')).toHaveCount(0);
+  await expect(page.locator('.home')).toHaveCount(0);
+  await options.click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.kit-menu')).toHaveCount(0);
+  await expect(options).toBeFocused();
+});
