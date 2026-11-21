@@ -1,3 +1,4 @@
+import { withinParagraph } from '../fotionmark';
 import { Node } from '@tiptap/core';
 import { colorId, textColors } from './colors';
 
@@ -22,7 +23,7 @@ export const Callout = Node.create({
   renderHTML: ({ node }) => ['aside', { ...calloutAppearance(node.attrs), 'data-callout-kind': node.attrs.kind, 'data-callout-fold': node.attrs.fold, 'data-callout-title': node.attrs.title }, ['span', { contenteditable: 'false', class: 'callout-icon' }, calloutIconValue(node.attrs.icon)],
     ['div', { class: 'callout-content' }, ...(node.attrs.title ? [['div', { contenteditable: 'false', class: 'callout-title' }, node.attrs.title]] : []), ['div', {}, 0]]],
   markdownTokenizer: {
-    name: 'callout', level: 'block', start: source => source.search(/^> \[![A-Za-z]+\]/m),
+    name: 'callout', level: 'block', start: withinParagraph(source => source.search(/^> \[![A-Za-z]+\]/m)),
     tokenize(source, _tokens, lexer) {
       const match = source.match(/^> \[!([A-Za-z]+)\]([+-]?)([^\n]*)\n((?:>[^\n]*(?:\n|$))*)/);
       if (!match) return;

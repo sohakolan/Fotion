@@ -59,11 +59,21 @@ export function parseDirective(source: string): Directive | null {
   return null;
 }
 
+/**
+ * A block tokenizer's `start` for marked: where the block may begin within the current paragraph, or -1. marked
+ * calls it once per paragraph on all the remaining text; a blank line ends a paragraph anyway, so looking further
+ * only makes opening a long page quadratic (3 000 paragraphs: 2.7 s → ms).
+ */
+export const withinParagraph = (find: (source: string) => number) => (source: string) => {
+  const end = source.indexOf('\n\n');
+  return find(end < 0 ? source : source.slice(0, end + 1));
+};
+
 /** Index of the first line that may start a directive, for Markdown block lexers. */
-export function directiveStart(source: string) {
+export const directiveStart = withinParagraph(source => {
   const match = source.match(/(?:^|\n)(:{2,}[A-Za-z])/);
   return match ? match.index! + (match[0].startsWith('\n') ? 1 : 0) : -1;
-}
+});
 
 const head = (name: string, label: string | undefined, attributes: Attributes) => `${name}${label !== undefined ? `[${label}]` : ''}${serializeAttributes(attributes)}`;
 

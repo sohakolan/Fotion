@@ -4,7 +4,7 @@ import { validate as validateWith, validateNode as validateNodeWith, type Diagno
 import type { FotionNode, BlockNode } from './tree/document.ts';
 import { blocks } from './blocks/index.ts';
 
-export { parseDirective, parseAttributes, serializeAttributes, serializeContainer, serializeLeaf, directiveStart, type Directive, type Container, type Leaf, type Attributes } from './syntax/directives.ts';
+export { parseDirective, parseAttributes, serializeAttributes, serializeContainer, serializeLeaf, directiveStart, withinParagraph, type Directive, type Container, type Leaf, type Attributes } from './syntax/directives.ts';
 export { parse, parseBlocks, stringify, stringifyBlocks, type FotionDocument, type FotionNode, type MarkdownNode, type BlockNode, type LeafNode } from './tree/document.ts';
 export { readValue, writeValue, readAttributes, writeAttributes, type AttributeType, type AttributeTypes, type Value } from './schema/attributes.ts';
 export { defineBlock, type BlockDefinition, type Content } from './schema/define-block.ts';

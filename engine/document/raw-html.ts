@@ -1,3 +1,4 @@
+import { withinParagraph } from '../fotionmark';
 import { Node } from '@tiptap/core';
 
 /**
@@ -7,6 +8,8 @@ import { Node } from '@tiptap/core';
  */
 const blockTags = 'div|section|article|aside|header|footer|main|figure|figcaption|center|p|iframe|video|audio|picture|br|hr|dl|address|form|fieldset|hgroup';
 const start = new RegExp(`^(?:<!--|<(?:${blockTags})(?:[\\s/>]|$))`, 'im');
+// The same test at the very beginning only: tokenize is tried at every block, the multiline one would read all the rest.
+const startHere = new RegExp(start.source, 'i');
 
 export const RawHtml = Node.create({
   name: 'rawHtml', group: 'block', atom: true, selectable: true,
@@ -15,9 +18,9 @@ export const RawHtml = Node.create({
   renderHTML: ({ node }) => ['div', { 'data-fotion-html': node.attrs.raw, class: 'fotion-directive fotion-raw-html', contenteditable: 'false', title: node.attrs.raw }, node.attrs.raw.startsWith('<!--') ? 'Commentaire HTML — conservé tel quel' : 'HTML — conservé tel quel'],
   markdownTokenizer: {
     name: 'rawHtml', level: 'block',
-    start: source => source.search(start),
+    start: withinParagraph(source => source.search(start)),
     tokenize(source) {
-      if (!start.test(source) || source.search(start) !== 0) return;
+      if (!startHere.test(source)) return;
       let raw: string;
       if (source.startsWith('<!--')) {
         // A comment ends with the line holding `-->` (CommonMark HTML block, kind 2).

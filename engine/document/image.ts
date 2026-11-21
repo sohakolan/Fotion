@@ -1,3 +1,4 @@
+import { withinParagraph } from '../fotionmark';
 import Image from '@tiptap/extension-image';
 
 /** Appearance data attached to an image through a reversible `fotion:image` metadata comment:
@@ -61,7 +62,7 @@ export function imageExtension() {
     markdownTokenizer: {
       name: 'image',
       level: 'block',
-      start: source => source.search(/!\[/),
+      start: withinParagraph(source => source.search(/!\[/)),
       tokenize(source, _tokens, _lexer) {
         const match = source.match(imageLine);
         if (!match) return undefined;

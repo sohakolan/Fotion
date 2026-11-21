@@ -1,3 +1,4 @@
+import { withinParagraph } from '../fotionmark';
 import { Node } from '@tiptap/core';
 
 /**
@@ -37,7 +38,7 @@ export const FootnoteDefinition = Node.create({
   renderHTML: ({ node }) => ['div', { 'data-fotion-footnote': node.attrs.raw, class: 'fotion-footnote', contenteditable: 'false' }, node.attrs.raw],
   markdownTokenizer: {
     name: 'footnoteDefinition', level: 'block',
-    start: source => source.search(/^\[\^[^\]\s]+\]:/m),
+    start: withinParagraph(source => source.search(/^\[\^[^\]\s]+\]:/m)),
     tokenize(source) {
       if (!/^\[\^[^\]\s]+\]:/.test(source)) return;
       // Definitions that follow each other, with their indented continuation lines, form one block.

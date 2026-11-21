@@ -1,3 +1,4 @@
+import { withinParagraph } from '../fotionmark';
 import { Node, InputRule } from '@tiptap/core';
 
 /**
@@ -12,7 +13,7 @@ export const BlockMath = Node.create({
   parseHTML: () => [{ tag: 'div[data-latex]' }],
   renderHTML: ({ node }) => ['div', { 'data-latex': node.attrs.latex, class: 'math-block' }, node.attrs.latex],
   markdownTokenizer: {
-    name: 'blockMath', level: 'block', start: source => source.indexOf('$$'),
+    name: 'blockMath', level: 'block', start: withinParagraph(source => source.indexOf('$$')),
     tokenize(source) {
       const match = source.match(/^\$\$[ \t]*\n?([\s\S]*?)\n?[ \t]*\$\$[ \t]*(?:\n|$)/);
       if (!match || !match[1].trim()) return;

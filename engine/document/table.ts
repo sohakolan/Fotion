@@ -1,10 +1,15 @@
 import { Table as BaseTable } from '@tiptap/extension-table';
 import { DOMSerializer, type Schema } from '@tiptap/pm/model';
+import { withinParagraph } from '../fotionmark';
+
+const tableTokenizer = BaseTable.config.markdownTokenizer!;
 
 export function tableExtension() {
   let schema: Schema | undefined;
   return BaseTable.extend({
     onBeforeCreate() { schema = this.editor.schema; },
+    // Tiptap's start splits all the remaining text into lines, once per paragraph: bounded like the other blocks.
+    markdownTokenizer: { ...tableTokenizer, start: withinParagraph(source => (tableTokenizer.start as (src: string) => number)(source)) },
     parseHTML() { return [{ tag: 'table[data-fotion-table]', preserveWhitespace: 'full' }, ...(this.parent?.() || [])]; },
     renderMarkdown(node, helpers, context) {
       const rows = node.content || [];

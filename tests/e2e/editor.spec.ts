@@ -1779,6 +1779,8 @@ test('a search result found in the text opens at its words, selected and in view
   await page.keyboard.press('ControlOrMeta+p');
   const dialog = page.getByRole('dialog', { name: 'Rechercher une page' });
   await dialog.getByLabel('Rechercher').fill(`aiguille${tag}`);
+  // The result is listed before Enter (a large vault from the other scenarios takes a moment to load).
+  await expect(dialog.locator('.search-results button').first()).toContainText(`Longue ${tag}`);
   await dialog.getByLabel('Rechercher').press('Enter');
   await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue(`Longue ${tag}`);
   await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe(`aiguille${tag}`);

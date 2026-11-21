@@ -1,3 +1,4 @@
+import { withinParagraph } from '../fotionmark';
 import { Node } from '@tiptap/core';
 
 export const ToggleSummary = Node.create({
@@ -22,7 +23,7 @@ export const Toggle = Node.create({
   parseHTML: () => [{ tag: 'details' }],
   renderHTML: () => ['details', { open: '', class: 'toggle-block' }, 0],
   markdownTokenizer: {
-    name: 'toggle', level: 'block', start: src => src.search(/<details[\s>]/),
+    name: 'toggle', level: 'block', start: withinParagraph(src => src.search(/<details[\s>]/)),
     tokenize(src, _tokens, lexer) {
       const open = src.match(opening);
       if (!open) return;

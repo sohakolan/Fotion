@@ -28,6 +28,17 @@ import { RawInline, FootnoteDefinition } from './obsidian-marks';
 import { MarkdownText } from './markdown-text';
 
 import { UndoUnits } from './undo-units';
+/**
+ * Tiptap's task list tokenizer splits all the remaining text into lines before checking the block is a task:
+ * tried at every block, that made opening a long page quadratic. It now runs only on a task line.
+ */
+const taskTokenizer = TaskList.config.markdownTokenizer!;
+const QuickTaskList = TaskList.extend({
+  markdownTokenizer: {
+    ...taskTokenizer,
+    tokenize(src, tokens, lexer) { return /^\s*[-+*]\s+\[[ xX]\]\s/.test(src) ? taskTokenizer.tokenize.call(this, src, tokens, lexer) : undefined; },
+  },
+});
 export function documentExtensions(getPage: (id: string) => Pick<Page, 'title' | 'icon' | 'trashed'> | undefined = () => undefined) {
-  return [StarterKit.configure({ link: { openOnClick: false }, dropcursor: false, codeBlock: false }), UndoUnits, Markdown.configure({ markedOptions: { gfm: true } }), TaskList, TaskItem.configure({ nested: true }), TableKit.configure({ table: false }), tableExtension(), imageExtension(), TableOfContents, Callout, Toggle, ToggleSummary, TextColor, CodeBlock, PageMention.configure({ getPage }), NotionShortcuts, Columns, Column, Indent, DateMention, LinkToPage, DatabaseView, ...mediaNodes, Breadcrumb, ButtonBlock, BlockMath, InlineMath, DirectiveBlock, RawHtml, RawInline, FootnoteDefinition, MarkdownText];
+  return [StarterKit.configure({ link: { openOnClick: false }, dropcursor: false, codeBlock: false }), UndoUnits, Markdown.configure({ markedOptions: { gfm: true } }), QuickTaskList, TaskItem.configure({ nested: true }), TableKit.configure({ table: false }), tableExtension(), imageExtension(), TableOfContents, Callout, Toggle, ToggleSummary, TextColor, CodeBlock, PageMention.configure({ getPage }), NotionShortcuts, Columns, Column, Indent, DateMention, LinkToPage, DatabaseView, ...mediaNodes, Breadcrumb, ButtonBlock, BlockMath, InlineMath, DirectiveBlock, RawHtml, RawInline, FootnoteDefinition, MarkdownText];
 }

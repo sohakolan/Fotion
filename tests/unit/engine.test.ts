@@ -381,3 +381,14 @@ test('undo steps: typing groups, a new block or a conversion is its own step', a
   step();
   assert.equal(step(), 'Un');
 });
+
+test('reading a long page stays linear: block tokenizers look within the paragraph only', () => {
+  const page = (n: number) => Array.from({ length: n }, (_, i) => `Paragraphe **${i}** avec un [lien](https://example.com/${i}).`).join('\n\n')
+    + '\n\n| A | B |\n| - | - |\n| 1 | 2 |\n\n- [ ] tâche\n\n> [!NOTE]\n> encadré\n\n<details>\n<summary>Plier</summary>\n\nCorps\n\n</details>\n\n<!-- commentaire -->';
+  const time = (n: number) => { const start = performance.now(); const editor = new Editor({ extensions: documentExtensions(), content: page(n), contentType: 'markdown' }); const ms = performance.now() - start; const types = editor.getJSON().content!.slice(-5).map(node => node.type); editor.destroy(); return { ms, types }; };
+  time(200);
+  const small = time(500), large = time(3000);
+  assert.deepEqual(large.types, ['table', 'taskList', 'callout', 'toggle', 'rawHtml']);
+  // Six times the text: about six times the time when linear; quadratic tokenizers made it ~36 times.
+  assert.ok(large.ms < small.ms * 15 + 200, `${Math.round(small.ms)} ms → ${Math.round(large.ms)} ms`);
+});
