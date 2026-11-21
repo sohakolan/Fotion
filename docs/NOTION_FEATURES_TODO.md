@@ -228,7 +228,7 @@ Format FotionMark : [format disque des bases](FOTIONMARK_TODO.md#format-disque) 
 - [ ] **FN-168** Distinguer base de données, source de données et vue.
 - [ ] **FN-169** [PARTIEL] Relier une source existante sans dupliquer les données.
 - [ ] **FN-170** Gérer plusieurs sources lorsque la référence le permet.
-- [ ] **FN-171** Renommer, décrire, déplacer et dupliquer une base.
+- [ ] **FN-171** [PARTIEL] Renommer, décrire, déplacer et dupliquer une base.
 - [ ] **FN-172** [PARTIEL] Créer, renommer, réordonner, masquer et supprimer des propriétés.
 - [ ] **FN-173** [PARTIEL] Changer le type d’une propriété avec aperçu de conversion et protection contre les pertes.
 - [ ] **FN-174** [PARTIEL] Créer, dupliquer, archiver et supprimer des entrées individuellement ou en lot.
@@ -766,3 +766,5 @@ Ordre manuel (21 novembre 2026) : sans tri, toutes les vues suivent l’ordre de
 Vue graphique (21 novembre 2026) : `/vue graphique` (base avec Statut) ou Options de la vue → Graphique ; compte les pages par option de la propriété de regroupement (« Grouper par », comme le Kanban, « Sans … » si besoin) ; « Type de graphique » Barres (hauteur relative, nombre au-dessus) ou Anneau (total au centre, légende) ; couleurs des options ; résumé texte pour les lecteurs d’écran. Filtres et recherche s’appliquent. « Axe Y » : nombre de pages, ou somme, moyenne, min, max d’une propriété Nombre par groupe (`chartValue=prix:sum`), affichés dans le format du nombre. « Lignes » (`chartType=line`) relie un point par groupe, dans l’ordre des options. Restent l’axe X sur une date, les barres horizontales et l’export (FN-210, FN-211 partiels). Preuve : capture `database-chart.png`.
 
 Vue liée (21 novembre 2026) : `/vue liée` (« Vue liée de base de données ») ouvre la recherche limitée aux bases du coffre ; le choix insère `::database-view{src=<base>}` à la place de la ligne vide : la base s’affiche ici sans qu’aucune page ne soit copiée, avec ses propres réglages de vue. Restent plusieurs vues d’une même base dans un bloc à onglets (FN-202) et les sources multiples (FN-169, FN-170 partiels). Preuve : [scénario navigateur](../tests/e2e/database.spec.ts).
+
+Dupliquer une base (21 novembre 2026) : Options d’une vue en ligne → « Dupliquer la base » : nouvelle base « … (copie) » à côté de l’originale (même parent), même schéma, copie de chaque page (titre, icône, contenu, valeurs, modèles compris) dans le même ordre manuel ; une vue vers la copie est insérée sous la vue actuelle avec les mêmes réglages (sauf le modèle par défaut). Une relation réciproque devient à sens unique dans la copie. Restent la description et le déplacement d’une base (FN-171 partiel). Preuve : [scénario navigateur](../tests/e2e/database.spec.ts).

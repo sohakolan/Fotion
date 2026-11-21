@@ -988,3 +988,33 @@ test('a linked view shows an existing database without copying it', async ({ pag
   expect(pages.find(p => p.id === host.id)!.content).toContain(`::database-view{src=${database.id}}`);
   expect(pages).toHaveLength(before);
 });
+
+test('duplicating a database copies its schema and pages into a new database shown below', async ({ page }) => {
+  const host = await createDocument(page, 'Projets 2026');
+  const database = await post(page, { title: 'Jalons', parent: host.id, database: { properties: [{ id: 'etat', name: 'État', type: 'select', options: [{ name: 'Prévu', color: 'blue' }] }] } });
+  const a = await post(page, { title: 'Cadrage', parent: database.id, values: { etat: 'Prévu' }, content: 'Notes' });
+  const b = await post(page, { title: 'Livraison', parent: database.id });
+  await post(page, { title: 'Modèle de jalon', parent: database.id, template: true });
+  const current = (await stored(page)).find(p => p.id === database.id)! as Stored & { version?: string };
+  await page.request.put(`/api/pages/${database.id}`, { data: { ...current, database: { ...current.database, order: [b.id, a.id] } } });
+  const hostNow = (await stored(page)).find(p => p.id === host.id)! as Stored & { version?: string };
+  await page.request.put(`/api/pages/${host.id}`, { data: { ...hostNow, content: `::database-view{src=${database.id}}` } });
+  await page.reload();
+  const views = page.locator('.fm-database-view');
+  await expect(views).toHaveCount(1);
+  await views.first().getByRole('button', { name: 'Options de la vue' }).click();
+  await page.locator('.view-menu').getByRole('button', { name: 'Dupliquer la base' }).click();
+  await expect(views).toHaveCount(2);
+  const copyView = views.nth(1);
+  await expect(copyView.getByLabel('Nom de la base de données')).toHaveValue('Jalons (copie)');
+  await expect.poll(() => copyView.getByLabel('Nom de la ligne').evaluateAll(inputs => inputs.map(input => (input as HTMLInputElement).value))).toEqual(['Livraison', 'Cadrage']);
+  await expect(copyView.getByLabel('État de Cadrage')).toContainText('Prévu');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const pages = await stored(page);
+  const copy = pages.find(p => p.title === 'Jalons (copie)')!;
+  expect(copy.parent).toBe(host.id);
+  expect(pages.filter(p => p.parent === copy.id)).toHaveLength(3);
+  expect(pages.find(p => p.parent === copy.id && p.title === 'Cadrage')!.content.trim()).toBe('Notes');
+  expect(pages.filter(p => p.parent === database.id)).toHaveLength(3);
+  expect(pages.find(p => p.id === host.id)!.content).toContain(`::database-view{src=${database.id}}\n\n::database-view{src=${copy.id}}`);
+});

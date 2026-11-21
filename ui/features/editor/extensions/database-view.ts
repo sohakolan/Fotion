@@ -66,8 +66,36 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...current.attrs, attributes: next }));
       };
 
+      /**
+       * Notion's « Dupliquer » on a database: a new database beside it with the same schema and a copy of every page
+       * (templates included, same manual order), shown by a view inserted under this one.
+       * A two-way relation stays one-way in the copy: the other database keeps pointing at the original.
+       */
+      async function duplicateDatabase(database: Page) {
+        const raw = database.database ?? {};
+        const properties = (Array.isArray(raw.properties) ? raw.properties : []).map(p => (p && typeof p === 'object' && 'reciprocal' in p ? { ...p, reciprocal: '' } : p));
+        const copy = await host.createRow(database.parent ?? '', undefined, { parent: database.parent, title: `${database.title || 'Sans titre'} (copie)`, icon: database.icon, database: { ...raw, properties, order: [] } });
+        if (!copy) return;
+        const ids = new Map<string, string>();
+        for (const row of host.pages().filter(p => p.parent === database.id && !p.trashed)) {
+          const made = await host.createRow(copy.id, row.values && Object.keys(row.values).length ? { ...row.values } : undefined, { title: row.title, icon: row.icon, content: row.content, ...(row.template ? { template: true } : {}) });
+          if (made) ids.set(row.id, made.id);
+        }
+        const fresh = host.pages().find(p => p.id === copy.id);
+        if (fresh) host.update(copy.id, { database: { ...fresh.database, order: FotionMark.rowOrder(raw).flatMap(id => ids.get(id) ?? []) } });
+        const pos = getPos(); if (typeof pos !== 'number') return;
+        // The copy's view keeps this view's settings, but not its default template (a page of the original).
+        const { template: _, ...kept } = attributes();
+        editor.view.dispatch(editor.state.tr.insert(pos + current.nodeSize, current.type.create({ ...current.attrs, attributes: { ...kept, src: copy.id } })));
+      }
+
       function viewMenu(anchor: HTMLElement, database: Page) {
         openPopover(anchor, 'view-menu', box => {
+          if (editor.isEditable && database.id !== host.pageId()) {
+            const copy = el('button', 'kit-menu-item', 'Dupliquer la base'); copy.type = 'button';
+            copy.addEventListener('click', () => { closePopover(); void duplicateDatabase(database); });
+            box.append(copy, el('div', 'popover-divider'));
+          }
           box.append(el('div', 'popover-heading', 'Disposition'));
           for (const [id, label, icon] of layouts) {
             const button = el('button', 'kit-menu-item'); button.type = 'button';
