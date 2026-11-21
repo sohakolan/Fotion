@@ -24,6 +24,15 @@ async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> 
   return data;
 }
 
+/** The help catalogue: every shortcut Fotion handles, with the platform's key (⌘ on a Mac, Ctrl elsewhere). */
+const shortcutGroups: { title: string; items: [string, string][] }[] = [
+  { title: 'Navigation', items: [['Retrouver une page', `${modKey} P`], ['Afficher ou masquer la barre latérale', `${modKey} \\`], ['Enregistrer maintenant', `${modKey} S`]] },
+  { title: 'Texte', items: [['Gras', `${modKey} B`], ['Italique', `${modKey} I`], ['Souligné', `${modKey} U`], ['Barré', `${modKey} Maj S`], ['Code en ligne', `${modKey} E`], ['Lien', `${modKey} K`], ['Dernière couleur utilisée', `${modKey} Maj H`], ['Mentionner une page', '@ ou [['], ['Coller sans mise en forme', `${modKey} Maj V`]] },
+  { title: 'Blocs', items: [['Menu des blocs', '/'], ['Options du bloc', `${modKey} /`], ['Dupliquer le bloc', `${modKey} D`], ['Sélectionner le bloc', 'Échap'], ['Étendre la sélection de blocs', 'Maj ↑ ↓'], ['Indenter, désindenter', 'Tab, Maj Tab'], ['Liste à puces', `${modKey} Maj 8`], ['Liste numérotée', `${modKey} Maj 7`]] },
+  { title: 'Raccourcis Markdown', items: [['Titre 1, 2, 3', '#, ##, ###'], ['Liste à puces', '- espace'], ['Liste numérotée', '1. espace'], ['Tâche', '[] espace'], ['Liste dépliante', '> espace'], ['Citation', '" espace'], ['Bloc de code', '```']] },
+  { title: 'Historique', items: [['Annuler', `${modKey} Z`], ['Rétablir', `${modKey} Maj Z`]] },
+];
+
 export default function App() {
   const [pages, setPages] = createSignal<Page[]>([]);
   const [activeId, setActiveId] = createSignal('');
@@ -507,7 +516,7 @@ export default function App() {
         <Show when={!trashed().length}><div class="empty-trash"><Trash2 size={28}/><p>{trashQuery() ? 'Aucune page correspondante dans la corbeille.' : 'La corbeille est vide.'}</p></div></Show></div>
         <Show when={confirmDelete()}>{id => <div class="trash-confirm" role="alertdialog" aria-label="Confirmer la suppression définitive"><p>Supprimer définitivement « {pages().find(p => p.id === id())?.title || 'Sans titre'} » ? Une copie reste dans l’historique du coffre.</p><div><button class="kit-button kit-button-secondary" onClick={() => setConfirmDelete('')}>Annuler</button><button class="kit-button kit-button-danger" onClick={() => void removeForever(id())}>Oui, supprimer cette page</button></div></div>}</Show>
       </div></Show>
-      <Show when={modal() === 'help'}><div class="modal-content"><span class="modal-symbol">👋</span><h2>Faites place à vos idées.</h2><p>Les gestes essentiels pour vous sentir chez vous.</p><div class="shortcut-row"><span>Retrouver une page</span><kbd>⌘ / Ctrl P</kbd></div><div class="shortcut-row"><span>Insérer un lien dans le texte</span><kbd>⌘ / Ctrl K</kbd></div><div class="shortcut-row"><span>Enregistrer maintenant</span><kbd>⌘ / Ctrl S</kbd></div><div class="shortcut-row"><span>Insérer un bloc</span><kbd>/</kbd></div><div class="shortcut-row"><span>Mettre en gras</span><kbd>⌘ / Ctrl B</kbd></div><div class="shortcut-row"><span>Annuler une modification</span><kbd>⌘ / Ctrl Z</kbd></div><p class="help-tip">Survolez un bloc et utilisez sa poignée ⋮⋮ pour le déplacer. Sélectionnez du texte pour faire apparaître les options de mise en forme.</p><button class="primary-button" onClick={() => { const guide = visible().find(p => p.id === 'guide.md'); if (guide) void navigate(guide.id); else setModal(null); }}>C’est parti <ArrowRight size={15}/></button></div></Show>
+      <Show when={modal() === 'help'}><div class="modal-content"><span class="modal-symbol">👋</span><h2>Faites place à vos idées.</h2><p>Les gestes essentiels pour vous sentir chez vous.</p><div class="shortcut-groups"><For each={shortcutGroups}>{group => <section><h3>{group.title}</h3><For each={group.items}>{([label, keys]) => <div class="shortcut-row"><span>{label}</span><kbd>{keys}</kbd></div>}</For></section>}</For></div></div></Show>
     </section></div></Show>
     <Show when={notice()}><div class="toast" role="status"><Check size={16}/>{notice()}</div></Show>
   </div>;

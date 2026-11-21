@@ -627,3 +627,7 @@
 .media-error {
   padding: 0 16px 14px;
 }
+
+/* Help: shortcuts by theme, two columns when there is room. */
+.shortcut-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 4px 24px; max-height: 60vh; overflow-y: auto; text-align: left; }
+.shortcut-groups h3 { margin: 12px 0 4px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .02em; }

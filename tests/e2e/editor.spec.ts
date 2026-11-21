@@ -1121,3 +1121,21 @@ test('a page reopens where it was being read, also after a reload', async ({ pag
   await page.reload();
   await expect.poll(() => scroller.evaluate(element => element.scrollTop)).toBe(1500);
 });
+
+test('the help lists shortcuts by theme, and block shortcuts it names work', async ({ page }) => {
+  const created = await createDocument(page, 'Un\n\nDeux');
+  await page.getByRole('button', { name: 'Afficher l’aide' }).click();
+  const help = page.locator('.shortcut-groups');
+  await expect(help.locator('h3')).toHaveText(['Navigation', 'Texte', 'Blocs', 'Raccourcis Markdown', 'Historique']);
+  await expect(help.locator('.shortcut-row', { hasText: 'Coller sans mise en forme' }).locator('kbd')).toHaveText(/(⌘|Ctrl) Maj V/);
+  await page.getByRole('button', { name: 'Fermer la fenêtre', exact: true }).click();
+  await page.locator('.prose > p', { hasText: 'Un' }).click();
+  await page.waitForTimeout(100);
+  await page.keyboard.press('ControlOrMeta+Shift+8');
+  await page.locator('.prose > p', { hasText: 'Deux' }).click();
+  await page.waitForTimeout(100);
+  await page.keyboard.press('ControlOrMeta+Shift+7');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const content = (await (await page.request.get('/api/pages')).json() as { id: string; content: string }[]).find(p => p.id === created.id)!.content;
+  expect(content.trim()).toBe('- Un\n\n1. Deux');
+});
