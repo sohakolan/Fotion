@@ -195,4 +195,4 @@ FM-070, FM-073 (suite) : disposition `calendar` et attribut `dateProperty` (iden
 
 FM-059 (suite) : propriété `number` avec `format` facultatif dans le schéma (`number` par défaut, `comma`, `percent`, `euro`, `dollar`) ; valeur inconnue ignorée à la lecture et conservée dans le fichier.
 
-FM-074 (suite) : `columnWidths` est un attribut de la vue (`id:px,…`), comme dans Notion où chaque vue a ses largeurs, et non une clé du schéma ; l’ordre manuel des cartes reste à faire.
+FM-074 (suite) : l’ordre manuel des lignes est `database.order` dans le schéma (identifiants de pages), suivi par toute vue sans tri. `columnWidths` est un attribut de la vue (`id:px,…`), comme dans Notion où chaque vue a ses largeurs, et non une clé du schéma .

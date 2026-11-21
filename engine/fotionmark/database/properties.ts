@@ -240,6 +240,17 @@ export function addProperty(raw: unknown, property: Omit<Property, 'options'> & 
   return { ...base, properties: [...(Array.isArray(base.properties) ? base.properties : []), options?.length ? { ...rest, options } : rest] };
 }
 
+/** The manual order of a database's rows (`database.order`, page ids); rows it does not list come after, as they are. */
+export const rowOrder = (raw: unknown): string[] => record(raw) && Array.isArray(raw.order) ? raw.order.filter((id): id is string => typeof id === 'string') : [];
+/** New `database` with `id` placed before `before` (or at the end), dropping ids of rows that no longer exist. */
+export function moveRow(raw: unknown, existing: readonly string[], id: string, before?: string): Record<string, unknown> {
+  const base = record(raw) ? raw : {};
+  const known = new Set(existing), order = [...rowOrder(base).filter(other => known.has(other) && other !== id), ...existing.filter(other => !rowOrder(base).includes(other) && other !== id)];
+  const at = before ? order.indexOf(before) : -1;
+  order.splice(at < 0 ? order.length : at, 0, id);
+  return { ...base, order };
+}
+
 /** Front matter of a new database, as Notion creates it: a title column (the page title) and « Étiquettes ». */
 export const newDatabase = () => ({ properties: [{ id: 'tags', name: 'Étiquettes', type: 'multi-select' }] });
 /** Front matter of a new board database: Notion starts it with a status property. */

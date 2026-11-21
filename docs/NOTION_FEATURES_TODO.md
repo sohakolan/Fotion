@@ -290,7 +290,7 @@ Format FotionMark : [directive `::database-view`](FOTIONMARK_TODO.md#vues), FM-0
 - [ ] **FN-216** [PARTIEL] Filtres simples par propriété et opérateur.
 - [ ] **FN-217** [PARTIEL] Groupes de filtres imbriqués ET/OU.
 - [ ] **FN-218** [PARTIEL] Tri multiple avec priorité et direction.
-- [ ] **FN-219** Groupement et sous-groupement avec ordre manuel ou calculé.
+- [ ] **FN-219** [PARTIEL] Groupement et sous-groupement avec ordre manuel ou calculé.
 - [ ] **FN-220** [PARTIEL] Masquer les groupes vides et déplier/replier les groupes.
 - [ ] **FN-221** Rechercher uniquement dans la vue courante.
 - [ ] **FN-222** Conserver les paramètres propres à chaque vue.
@@ -760,3 +760,5 @@ Relation (21 novembre 2026) : type de propriété ↗ ; le menu de la propriét�
 Agrégation (21 novembre 2026) : type de propriété ⤴ ; son menu choisit la relation, la propriété des pages liées (Nom compris) et « Afficher l’original » (valeurs listées) ou un calcul (total, valeurs, vides, pourcentages, somme, moyenne, min, max, cochées…). Le résultat est recalculé à chaque affichage et jamais écrit ; les sommes d’un nombre suivent son format. Elle n’est pas encore filtrable ni triable (FN-194 partiel). Preuves : test unitaire FotionMark, [scénario navigateur](../tests/e2e/database.spec.ts).
 
 Modèles de base (21 novembre 2026) : « Modèles ⌄ » dans la barre de la vue liste les modèles de la base (pages de la base avec `template: true`, jamais affichées comme lignes, ni proposées dans les relations, agrégations et numérotations) ; un clic crée une page avec leur titre, icône, contenu et valeurs (filtres de la vue appliqués, nouveaux ID) et l’ouvre ; ✎ ouvre le modèle ; « + Nouveau modèle » en crée un. Le coffre lit et écrit `template: true` (false retire la clé). Un modèle ouvert affiche « Vous modifiez un modèle de … ». ☆/★ fait d’un modèle le modèle par défaut de la vue (attribut `template`) : « + Nouvelle page », « + » d’une colonne ou d’un jour l’utilisent, avec la valeur de la colonne ou du jour en plus. Restent le modèle par défaut au niveau de la base et les variables `@aujourd’hui`, `@moi` (FN-244, FN-245, FM-077). Preuves : test unitaire du coffre, [scénario navigateur](../tests/e2e/database.spec.ts).
+
+Ordre manuel (21 novembre 2026) : sans tri, toutes les vues suivent l’ordre de la base (`database.order` dans le schéma, jamais dans les lignes) ; une nouvelle page, une copie ou une page créée depuis un modèle s’ajoute à la fin ; dans le Kanban, une carte lâchée sur une autre se place avant elle (et prend la valeur de sa colonne). Avant, l’ordre sans tri dépendait de la lecture du dossier. Restent le glisser des lignes du tableau et de la liste, et l’ordre manuel des groupes (FN-219 partiel). Preuves : test unitaire FotionMark, [scénario navigateur](../tests/e2e/database.spec.ts).

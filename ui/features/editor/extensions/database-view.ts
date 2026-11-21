@@ -361,12 +361,19 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         host.update(database.id, { database: assigned.database });
         return assigned.values.get('') ?? values;
       };
+      /** Puts a row in the database's manual order, before another one or at the end (`database.order` in the schema). */
+      const place = (stale: Page, id: string, before?: string) => {
+        const database = host.pages().find(page => page.id === stale.id) ?? stale;
+        const existing = host.pages().filter(page => page.parent === database.id && !page.trashed && !page.template).map(page => page.id);
+        host.update(database.id, { database: FotionMark.moveRow(database.database, existing, id, before) });
+      };
       const newRow = async (database: Page, values?: Record<string, unknown>) => {
         // The view's default template, when it still exists, makes the page (its values under the column's or the filter's).
         const preset = host.pages().find(p => p.id === settings().template && p.parent === database.id && p.template && !p.trashed);
         if (preset) return fromTemplate(database, preset, values);
         const merged = withIds(database, { ...filterValues(database), ...values });
         const created = await host.createRow(database.id, Object.keys(merged).length ? merged : undefined);
+        if (created) place(database, created.id);
         if (created) requestAnimationFrame(() => dom.querySelector<HTMLInputElement>(`[data-row="${CSS.escape(created.id)}"] .database-title-input`)?.focus());
       };
       const titleInput = (row: Page) => {
@@ -402,13 +409,15 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         const kept = Object.fromEntries(Object.entries(template.values ?? {}).filter(([key]) => schemaOf(database).find(p => p.id === key)?.type !== 'unique-id'));
         const values = withIds(database, { ...kept, ...filterValues(database), ...extra });
         const created = await host.createRow(database.id, Object.keys(values).length ? values : undefined, { title: template.title, icon: template.icon, content: template.content });
-        if (created) host.open(created.id);
+        if (created) { place(database, created.id); host.open(created.id); }
       }
 
       /** A copy of a row: « (copie) » after its title, its icon, content and values, but its own unique IDs. */
-      const duplicate = (database: Page, row: Page) => {
+      const duplicate = async (database: Page, row: Page) => {
         const values = withIds(database, Object.fromEntries(Object.entries(row.values ?? {}).filter(([key]) => schemaOf(database).find(p => p.id === key)?.type !== 'unique-id')));
-        return host.createRow(database.id, Object.keys(values).length ? values : undefined, { title: row.title ? `${row.title} (copie)` : '', icon: row.icon, content: row.content });
+        const copy = await host.createRow(database.id, Object.keys(values).length ? values : undefined, { title: row.title ? `${row.title} (copie)` : '', icon: row.icon, content: row.content });
+        if (copy) place(database, copy.id);
+        return copy;
       };
       /** Rows ticked in the table for a bulk action; not saved, emptied of rows that left the view. */
       const selected = new Set<string>();
@@ -574,6 +583,14 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
             card.append(title); if (values.childElementCount) card.append(values);
             card.addEventListener('dragstart', event => { event.dataTransfer?.setData('application/x-fotion-row', row.id); card.classList.add('dragging'); });
             card.addEventListener('dragend', () => card.classList.remove('dragging'));
+            // Dropped on a card, a card goes before it (manual order, only without a sort) and takes its column's value.
+            card.addEventListener('drop', event => {
+              const moved = host.pages().find(page => page.id === event.dataTransfer?.getData('application/x-fotion-row'));
+              if (!moved || moved.id === row.id) return;
+              event.preventDefault(); event.stopPropagation(); column.classList.remove('drop-target');
+              if (valueOf(moved) !== name) store(host, database, moved, group, FotionMark.writeCell(group, name));
+              if (!sorts().length) place(database, moved.id, row.id);
+            });
             column.append(card);
           }
           column.addEventListener('dragover', event => { if (event.dataTransfer?.types.includes('application/x-fotion-row')) { event.preventDefault(); column.classList.add('drop-target'); } });
@@ -753,7 +770,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         tabs.append(tab);
         const content = el('div', 'database-content');
         const body = () => {
-          const shown = FotionMark.queryRows(rows, schemaOf(database), { filter: filters(), join: join(), sort: sorts(), search });
+          const shown = FotionMark.queryRows(rows, schemaOf(database), { filter: filters(), join: join(), sort: sorts(), search, order: FotionMark.rowOrder(database.database) });
           // Table, list and gallery load `limit` pages, then « Charger plus » adds as many again.
           const paged = layout[0] === 'table' || layout[0] === 'list' || layout[0] === 'gallery';
           const limit = Number(settings().limit) + extra, loaded = paged ? shown.slice(0, limit) : shown;

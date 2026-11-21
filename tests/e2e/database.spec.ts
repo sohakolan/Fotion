@@ -879,3 +879,25 @@ test('rows ticked in a table are duplicated or deleted together', async ({ page 
   await expect(page.locator('.save-status')).toHaveText('Enregistré');
   expect((await stored(page)).filter(p => p.parent === database.id && (p as Stored & { trashed: boolean }).trashed)).toHaveLength(4);
 });
+
+test('cards keep a manual order stored in the schema: new ones at the end, dragged ones before their target', async ({ page }) => {
+  const database = await post(page, { title: 'Sprint', database: { properties: [{ id: 'status', name: 'Statut', type: 'status' }] } });
+  const ids: string[] = [];
+  for (const title of ['Un', 'Deux', 'Trois']) ids.push((await post(page, { title, parent: database.id, values: { status: 'En cours' } })).id);
+  // The order is in the schema, not in the rows (FotionMark: `database.order`).
+  const schema = { properties: [{ id: 'status', name: 'Statut', type: 'status' }], order: ids };
+  const current = (await stored(page)).find(p => p.id === database.id)! as Stored & { version?: string };
+  expect((await page.request.put(`/api/pages/${database.id}`, { data: { ...current, database: schema } })).ok()).toBeTruthy();
+  await createDocument(page, `::database-view{src=${database.id} layout=board}`, 'Tableau du sprint');
+  const view = page.locator('.fm-database-view');
+  const cards = view.locator('.database-column[data-group="En cours"] .database-card-title');
+  await expect(cards).toHaveText(['Un', 'Deux', 'Trois']);
+  await view.locator('.database-card', { hasText: 'Trois' }).dragTo(view.locator('.database-card', { hasText: 'Un' }));
+  await expect(cards).toHaveText(['Trois', 'Un', 'Deux']);
+  await view.locator('.database-column[data-group="En cours"]').getByRole('button', { name: '+ Nouvelle page' }).click();
+  await expect(cards).toHaveText(['Trois', 'Un', 'Deux', 'Sans titre']);
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const order = ((await stored(page)).find(p => p.id === database.id)!.database as unknown as { order: string[] }).order;
+  expect(order.slice(0, 3)).toEqual([ids[2], ids[0], ids[1]]);
+  expect(order).toHaveLength(4);
+});

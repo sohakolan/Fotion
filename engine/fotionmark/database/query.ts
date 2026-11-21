@@ -139,7 +139,7 @@ function compare(a: CellValue, b: CellValue, property: Property): number {
  * Rows a view shows, in its order. Unknown properties in a rule are ignored (the rule stays in the file);
  * empty values sort last in both directions, as in Notion. `search` matches the title and text values.
  */
-export function queryRows<T extends QueryRow>(rows: readonly T[], properties: readonly Property[], view: { filter?: readonly FilterRule[]; join?: 'and' | 'or'; sort?: readonly SortRule[]; search?: string; today?: string }): T[] {
+export function queryRows<T extends QueryRow>(rows: readonly T[], properties: readonly Property[], view: { filter?: readonly FilterRule[]; join?: 'and' | 'or'; sort?: readonly SortRule[]; search?: string; today?: string; order?: readonly string[] }): T[] {
   const find = (id: string) => id === 'title' ? titleProperty : properties.find(p => p.id === id);
   // The local day, as the user sees it: a UTC day would shift near midnight.
   const today = view.today ?? new Date().toLocaleDateString('sv-SE');
@@ -151,7 +151,13 @@ export function queryRows<T extends QueryRow>(rows: readonly T[], properties: re
   const shown = rows.filter(row => kept(row)
     && (!search || [titleProperty, ...properties].some(p => { const value = cell(row, p); return value !== null && typeof value !== 'boolean' && fold(Array.isArray(value) ? value.join(' ') : String(value)).includes(search); })));
   const sorts = (view.sort ?? []).flatMap(rule => { const property = find(rule.property); return property ? [{ property, sign: rule.direction === 'desc' ? -1 : 1 }] : []; });
-  if (!sorts.length) return shown;
+  // Without a sort, the database's manual order (row ids), then the rows it does not list, as given.
+  if (!sorts.length) {
+    if (!view.order?.length) return shown;
+    const rank = new Map(view.order.map((id, index) => [id, index]));
+    const at = (row: T, index: number) => { const id = (row as T & { id?: string }).id; return id !== undefined && rank.has(id) ? rank.get(id)! : view.order!.length + index; };
+    return shown.map((row, index) => ({ row, key: at(row, index) })).sort((a, b) => a.key - b.key).map(entry => entry.row);
+  }
   return shown.map((row, index) => ({ row, index })).sort((x, y) => {
     for (const { property, sign } of sorts) {
       const a = cell(x.row, property), b = cell(y.row, property);

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseDirective, parseAttributes, serializeAttributes, serializeContainer, serializeLeaf, directiveStart, parse, stringify, validate, readAttributes, writeAttributes, defineBlock, createRegistry, readDatabase, readCell, writeCell, newPropertyId, updateProperty, addProperty, newDatabase, reservedKeys, convertValue, optionNames, removeProperty, contactHref, assignUniqueIds, formatUniqueId, numberShare, fileLink, isImageFile, mirrorRelation, parseFilter, filterJoin, writeFilter, resolveDay, parseSort, writeSort, queryRows, rowCell, parseCalc, writeCalc, calculate, calculationsFor, rollupValue, serializeLeaf as leaf, type Property } from '../../engine/fotionmark';
+import { parseDirective, parseAttributes, serializeAttributes, serializeContainer, serializeLeaf, directiveStart, parse, stringify, validate, readAttributes, writeAttributes, defineBlock, createRegistry, readDatabase, readCell, writeCell, newPropertyId, updateProperty, addProperty, newDatabase, reservedKeys, convertValue, optionNames, removeProperty, contactHref, assignUniqueIds, formatUniqueId, numberShare, fileLink, isImageFile, mirrorRelation, moveRow, rowOrder, parseFilter, filterJoin, writeFilter, resolveDay, parseSort, writeSort, queryRows, rowCell, parseCalc, writeCalc, calculate, calculationsFor, rollupValue, serializeLeaf as leaf, type Property } from '../../engine/fotionmark';
 
 test('attributes accept bare, quoted and escaped values and round-trip', () => {
   const attributes = parseAttributes('{width=50% title="Deux mots" note=\'a "b"\' flag}');
@@ -341,4 +341,14 @@ test('a rollup shows or reduces a property of the related pages, and is never st
   assert.equal(rollupValue({ ...total, rollup: { relation: 'taches', property: 'heures', calc: 'bogus' } }, tasks, hours, row, related), undefined);
   assert.deepEqual(readDatabase({ properties: [{ id: 'total', type: 'rollup', rollup: { relation: 'taches', property: 'heures', calc: 'sum' } }] })!.properties[0].rollup, { relation: 'taches', property: 'heures', calc: 'sum' });
   assert.equal(convertValue(3, 'rollup'), undefined);
+});
+
+test('a manual row order lives in the schema and orders unsorted views', () => {
+  const rows = [{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }, { id: 'c', title: 'C' }, { id: 'd', title: 'D' }];
+  const moved = moveRow({ properties: [], order: ['c', 'gone', 'a'] }, rows.map(r => r.id), 'd', 'a');
+  assert.deepEqual(rowOrder(moved), ['c', 'd', 'a', 'b']);
+  assert.deepEqual(rowOrder(moveRow(moved, ['a', 'b', 'c', 'd'], 'c')), ['d', 'a', 'b', 'c']);
+  assert.deepEqual(queryRows(rows, [], { order: ['c', 'a'] }).map(r => r.title), ['C', 'A', 'B', 'D']);
+  assert.deepEqual(queryRows(rows, [], { order: ['c', 'a'], sort: [{ property: 'title', direction: 'asc' }] }).map(r => r.title), ['A', 'B', 'C', 'D']);
+  assert.deepEqual(rowOrder({ properties: [], order: 'x' }), []);
 });
