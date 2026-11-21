@@ -284,7 +284,7 @@ Format FotionMark : [directive `::database-view`](FOTIONMARK_TODO.md#vues), FM-0
 - [ ] **FN-210** [PARTIEL] Vue graphique : barres, lignes, anneaux et variantes documentées.
 - [ ] **FN-211** Graphiques : axes, agrégations, couleurs, légendes et export selon référence.
 - [ ] **FN-212** Vue formulaire : construction et collecte des réponses.
-- [ ] **FN-213** Vue fil : cartes empilées, contenu et réactions selon droits disponibles.
+- [ ] **FN-213** [PARTIEL] Vue fil : cartes empilées, contenu et réactions selon droits disponibles.
 - [ ] **FN-214** Vue carte : propriété de lieu, marqueurs, regroupement et ouverture d’une entrée.
 - [ ] **FN-215** Mode tableau de bord et composition de vues lorsque disponible dans la version retenue — à confirmer visuellement.
 - [ ] **FN-216** [PARTIEL] Filtres simples par propriété et opérateur.
@@ -768,3 +768,5 @@ Vue graphique (21 novembre 2026) : `/vue graphique` (base avec Statut) ou Option
 Vue liée (21 novembre 2026) : `/vue liée` (« Vue liée de base de données ») ouvre la recherche limitée aux bases du coffre ; le choix insère `::database-view{src=<base>}` à la place de la ligne vide : la base s’affiche ici sans qu’aucune page ne soit copiée, avec ses propres réglages de vue. Restent plusieurs vues d’une même base dans un bloc à onglets (FN-202) et les sources multiples (FN-169, FN-170 partiels). Preuve : [scénario navigateur](../tests/e2e/database.spec.ts).
 
 Dupliquer une base (21 novembre 2026) : Options d’une vue en ligne → « Dupliquer la base » : nouvelle base « … (copie) » à côté de l’originale (même parent), même schéma, copie de chaque page (titre, icône, contenu, valeurs, modèles compris) dans le même ordre manuel ; une vue vers la copie est insérée sous la vue actuelle avec les mêmes réglages (sauf le modèle par défaut). Une relation réciproque devient à sens unique dans la copie. « Ajouter une description » (Options de la vue) affiche un champ sous le titre ; le texte est écrit dans `database.description`, vidé il disparaît. Reste le déplacement d’une base (FN-171 partiel). Preuve : [scénario navigateur](../tests/e2e/database.spec.ts).
+
+Vue flux (21 novembre 2026) : Options de la vue → Flux (`layout=feed`) : les pages l’une sous l’autre, chacune avec son icône, son titre (ouvre l’aperçu), ses valeurs visibles et le début de son contenu (12 lignes au plus, en texte brut) ; filtres, tris, recherche, limite de chargement, menu au clic droit et ordre manuel s’appliquent. Restent les réactions et commentaires, qui dépendent de la collaboration (FN-213 partiel). Preuve : [scénario navigateur](../tests/e2e/database.spec.ts).

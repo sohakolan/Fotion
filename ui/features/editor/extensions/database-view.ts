@@ -4,7 +4,7 @@ import { el, freeze, schemaOf, calcLabels, rollupText, typeIcons, pill, valueEdi
 
 export type { DatabaseHost } from '../lib/database-cells';
 type Property = FotionMark.Property;
-const layouts = [['table', 'Tableau', '⊞'], ['board', 'Kanban', '▥'], ['list', 'Liste', '☰'], ['gallery', 'Galerie', '▦'], ['calendar', 'Calendrier', '▤'], ['chart', 'Graphique', '▮']] as const;
+const layouts = [['table', 'Tableau', '⊞'], ['board', 'Kanban', '▥'], ['list', 'Liste', '☰'], ['gallery', 'Galerie', '▦'], ['calendar', 'Calendrier', '▤'], ['chart', 'Graphique', '▮'], ['feed', 'Flux', '≣']] as const;
 const groupable = (property: Property) => property.type === 'select' || property.type === 'status';
 const titleProperty: Property = { id: 'title', name: 'Nom', type: 'text', options: [] };
 const operatorLabels: Record<FotionMark.Operator, string> = { '=': 'Est', '!=': 'N’est pas', '<': 'Inférieur à', '>': 'Supérieur à', '<=': 'Inférieur ou égal à', '>=': 'Supérieur ou égal à', contains: 'Contient', 'not contains': 'Ne contient pas', 'is empty': 'Est vide', 'is not empty': 'N’est pas vide' };
@@ -135,7 +135,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
             wrap.addEventListener('click', () => { closePopover(); setAttributes({ wrap: on ? undefined : 'true' }); });
             box.append(el('div', 'popover-divider'), wrap);
           }
-          if (['table', 'list', 'gallery'].includes(settings().layout as string)) {
+          if (['table', 'list', 'gallery', 'feed'].includes(settings().layout as string)) {
             box.append(el('div', 'popover-heading', 'Limite de chargement'));
             for (const n of ['10', '25', '50', '100']) {
               const button = el('button', 'kit-menu-item', `${n} pages`); button.type = 'button';
@@ -772,6 +772,25 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         return wrap;
       }
 
+      /** Notion's feed: pages one under the other, each with its title, values and the start of its content. */
+      function feed(database: Page, properties: Property[], rows: Page[]) {
+        const wrap = el('div', 'database-feed');
+        for (const row of rows) {
+          const post = el('article', 'database-feed-item'); post.dataset.row = row.id; withRowMenu(post, database, row);
+          const title = el('button', 'database-card-title database-feed-title', row.title || 'Sans titre'); title.type = 'button';
+          title.prepend(el('span', 'database-card-icon', row.icon || '📄'));
+          title.addEventListener('click', () => host.open(row.id));
+          const values = itemValues(properties, row), text = previewText(row.content ?? '', 12);
+          post.append(title); if (values.childElementCount) post.append(values);
+          if (text) post.append(el('p', 'database-feed-text', text));
+          wrap.append(post);
+        }
+        const button = el('button', 'database-new-row', '+ Nouvelle page'); button.type = 'button';
+        button.addEventListener('click', () => void newRow(database));
+        wrap.append(button);
+        return wrap;
+      }
+
       /** Notion's chart: how many pages per option of the grouping property, as bars or a ring, with a text summary. */
       function chart(database: Page, rows: Page[]) {
         const group = groupBy(database), wrap = el('div', 'database-chart');
@@ -944,9 +963,9 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         const body = () => {
           const shown = FotionMark.queryRows(rows, schemaOf(database), { filter: filters(), join: join(), sort: sorts(), search, order: FotionMark.rowOrder(database.database) });
           // Table, list and gallery load `limit` pages, then « Charger plus » adds as many again.
-          const paged = layout[0] === 'table' || layout[0] === 'list' || layout[0] === 'gallery';
+          const paged = layout[0] === 'table' || layout[0] === 'list' || layout[0] === 'gallery' || layout[0] === 'feed';
           const limit = Number(settings().limit) + extra, loaded = paged ? shown.slice(0, limit) : shown;
-          content.replaceChildren(layout[0] === 'board' ? board(database, properties, shown) : layout[0] === 'table' ? table(database, properties, loaded, shown) : layout[0] === 'calendar' ? calendar(database, properties, shown) : layout[0] === 'chart' ? chart(database, shown) : pages(database, properties, loaded, layout[0]));
+          content.replaceChildren(layout[0] === 'board' ? board(database, properties, shown) : layout[0] === 'table' ? table(database, properties, loaded, shown) : layout[0] === 'calendar' ? calendar(database, properties, shown) : layout[0] === 'chart' ? chart(database, shown) : layout[0] === 'feed' ? feed(database, properties, loaded) : pages(database, properties, loaded, layout[0]));
           if (loaded.length < shown.length) {
             const more = el('button', 'database-load-more', `Charger plus (${shown.length - loaded.length} restantes)`); more.type = 'button';
             more.addEventListener('click', () => { extra += Number(settings().limit); body(); });

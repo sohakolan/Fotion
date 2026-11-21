@@ -507,6 +507,14 @@ test('a gallery card shows the cover of its page, or the start of its content', 
   // Without a cover, the card previews the start of the page as plain text.
   await expect(view.locator('.database-gallery-item', { hasText: 'Notes' }).locator('.database-gallery-preview')).toHaveText('Départ\nPrendre le train de 8 h.', { useInnerText: true });
 
+  // « Flux »: each page with its title and the start of its content, one under the other.
+  await view.getByRole('button', { name: 'Options de la vue' }).click();
+  await page.locator('.view-menu').getByRole('button', { name: 'Flux' }).click();
+  await expect(view.locator('.database-feed-item')).toHaveCount(3);
+  await expect(view.locator('.database-feed-item', { hasText: 'Notes' }).locator('.database-feed-text')).toHaveText('Départ\nPrendre le train de 8 h.', { useInnerText: true });
+  await view.getByRole('button', { name: 'Options de la vue' }).click();
+  await page.locator('.view-menu').getByRole('button', { name: 'Galerie' }).click();
+
   // « Aperçu de la carte »: page content everywhere, then no preview at all.
   await view.getByRole('button', { name: 'Options de la vue' }).click();
   await page.locator('.view-menu').getByRole('button', { name: 'Contenu de la page' }).click();
