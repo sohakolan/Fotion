@@ -438,4 +438,8 @@ test('a Markdown file is imported up to 2 million characters, whatever its scrip
   const japanese = '日本'.repeat(500_000);
   assert.equal(vault.import('japonais.md', japanese).content.length, japanese.length);
   assert.throws(() => vault.import('trop.md', 'x'.repeat(2_200_000)), /2 millions de caractères/);
+  // Just over the limit once the front matter is set aside: refused, as a save would be.
+  assert.throws(() => vault.import('juste.md', `---\ntitle: Juste\n---\n\n${'x'.repeat(2_050_000)}`), (error: VaultError) => error.status === 413);
+  const fits = vault.import('tient.md', `---\ntitle: Tient\n---\n\n${'x'.repeat(1_999_000)}`);
+  assert.equal(vault.write(fits.id, { ...fits, content: fits.content }, fits.version).content.length, fits.content.length);
 });

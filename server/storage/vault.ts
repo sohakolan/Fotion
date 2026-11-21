@@ -175,9 +175,10 @@ export class Vault {
   create(value: unknown) { return this.write(`${randomUUID()}.md`, value, null); }
   import(name: unknown, raw: unknown) {
     if (typeof name !== 'string' || !/\.(md|markdown)$/i.test(name) || typeof raw !== 'string' || raw.length > 2_100_000) throw new VaultError(400, 'Fichier Markdown invalide (2 millions de caractères maximum).');
-    decode(raw);
     const id = `${randomUUID()}.md`;
     const parsed = decode(raw);
+    // The page's own text measured like a save, so an imported page can always be saved again.
+    if (parsed.content.length > 2_000_000) throw new VaultError(413, 'Page trop volumineuse : 2 millions de caractères au plus. Découpez-la en sous-pages.');
     const text = `---\n${stringify({ ...parsed.meta, title: parsed.meta.title || name.replace(/\.(md|markdown)$/i, ''), parent: null, trashed: false })}---\n\n${parsed.content}`;
     writeFileSync(this.path(id), text, { flag: 'wx' });
     return this.read(id);
