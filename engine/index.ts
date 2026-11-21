@@ -34,3 +34,4 @@ export { TableOfContents } from './document/table-of-contents';
 export { tableExtension } from './document/table';
 export { imageExtension } from './document/image';
 export { TextColor, textColors, colorId, type ColorId } from './document/colors';
+export { readZip, withoutNotionId } from './pages/zip';

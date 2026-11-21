@@ -1490,3 +1490,34 @@ test('a folder imports with its sub-folders, attachments and relative links', as
   expect(notes.parent).toBe(carnet.id);
   expect(all.filter(p => p.parent === notes.id).map(p => p.title).sort()).toEqual(['Jour du dossier', 'Suite du dossier']);
 });
+
+test('a Notion export ZIP imports with its hierarchy, without Notion ids or repeated titles', async ({ page }) => {
+  const { deflateRawSync } = await import('node:zlib');
+  const zip = (entries: [string, string][]) => {
+    const locals: Buffer[] = [], central: Buffer[] = []; let offset = 0;
+    for (const [path, text] of entries) {
+      const name = Buffer.from(path, 'utf8'), data = Buffer.from(text, 'utf8'), body = deflateRawSync(data);
+      const local = Buffer.alloc(30); local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(0x0800, 6); local.writeUInt16LE(8, 8); local.writeUInt32LE(body.length, 18); local.writeUInt32LE(data.length, 22); local.writeUInt16LE(name.length, 26);
+      const head = Buffer.alloc(46); head.writeUInt32LE(0x02014b50, 0); head.writeUInt16LE(0x0800, 8); head.writeUInt16LE(8, 10); head.writeUInt32LE(body.length, 20); head.writeUInt32LE(data.length, 24); head.writeUInt16LE(name.length, 28); head.writeUInt32LE(offset, 42);
+      locals.push(local, name, body); central.push(head, name); offset += 30 + name.length + body.length;
+    }
+    const dir = Buffer.concat(central), end = Buffer.alloc(22);
+    end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(entries.length, 8); end.writeUInt16LE(entries.length, 10); end.writeUInt32LE(dir.length, 12); end.writeUInt32LE(offset, 16);
+    return Buffer.concat([...locals, dir, end]);
+  };
+  const a = '0123456789abcdef0123456789abcdef', b = 'fedcba9876543210fedcba9876543210';
+  const archive = zip([
+    [`Export Notion/Projets Notion ${a}.md`, `# Projets Notion\n\nVoir [Tâche](Projets%20Notion%20${a}/T%C3%A2che%20import%C3%A9e%20${b}.md).`],
+    [`Export Notion/Projets Notion ${a}/Tâche importée ${b}.md`, '# Tâche importée\n\nÀ faire.'],
+  ]);
+  await createDocument(page, 'Départ', 'Avant import Notion');
+  await page.locator('input[type=file][accept*=".zip"]').setInputFiles({ name: 'Export.zip', mimeType: 'application/zip', buffer: archive });
+  await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue('Export Notion');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const pages = await (await page.request.get('/api/pages')).json() as { id: string; title: string; parent: string | null; content: string }[];
+  const top = pages.find(p => p.title === 'Export Notion')!, projects = pages.find(p => p.title === 'Projets Notion')!, task = pages.find(p => p.title === 'Tâche importée')!;
+  expect(projects.parent).toBe(top.id);
+  expect(task.parent).toBe(projects.id);
+  expect(projects.content.trim()).toBe(`Voir [Tâche](./${encodeURIComponent(task.id)}).`);
+  expect(task.content.trim()).toBe('À faire.');
+});
