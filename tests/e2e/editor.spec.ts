@@ -1294,3 +1294,20 @@ test('a block dropped on the right side of another one makes two columns', async
   const content = (await (await page.request.get('/api/pages')).json() as { id: string; content: string }[]).find(p => p.id === created.id)!.content;
   expect(content.trim()).toBe('::::columns\n:::column\nUn\n:::\n:::column\nTrois\n:::\n::::\n\nDeux');
 });
+
+test('a block dropped in the middle of a callout goes inside it', async ({ page }) => {
+  const created = await createDocument(page, '> [!NOTE]\n> Première ligne\n>\n> Deuxième ligne\n>\n> Troisième ligne\n\nÀ ranger');
+  await page.locator('.prose > p', { hasText: 'À ranger' }).hover();
+  const grip = (await page.getByRole('button', { name: 'Déplacer ou modifier le bloc', exact: true }).boundingBox())!;
+  const callout = (await page.locator('.prose aside').boundingBox())!;
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2); await page.mouse.down();
+  await page.mouse.move(callout.x + callout.width / 3, callout.y + callout.height / 2, { steps: 12 });
+  await expect(page.locator('.block-drop-line.inside')).toBeVisible();
+  await page.mouse.up();
+  await expect(page.locator('.prose aside p').last()).toHaveText('À ranger');
+  // Only the empty line the editor keeps after a block ending the page stays outside.
+  await expect(page.locator('.prose > p')).toHaveText(['']);
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const content = (await (await page.request.get('/api/pages')).json() as { id: string; content: string }[]).find(p => p.id === created.id)!.content;
+  expect(content.trim()).toBe('> [!NOTE]\n> Première ligne\n>\n> Deuxième ligne\n>\n> Troisième ligne\n>\n> À ranger');
+});

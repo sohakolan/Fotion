@@ -57,3 +57,20 @@ test('a block dropped on the side of a row of columns becomes one more column, f
   assert.equal(s.doc.child(0).childCount, 5);
   assert.equal(dropIntoColumns(s, top(s, 'F'), top(s, 'row'), 'right'), null, 'a sixth column is refused');
 });
+
+test('a block dropped inside a callout, quote or toggle goes to the end of its content', async () => {
+  const { dropInside } = await import('../../engine/operations/block-move');
+  const make = (container: string) => {
+    const inner = container === 'toggle' ? [schema.nodes.toggleSummary.create(null, schema.text('Titre')), p('Corps')] : [p('Corps')];
+    return EditorState.create({ schema, doc: schema.nodes.doc.create(null, [schema.nodes[container].create(null, inner), p('Avant'), p('Bloc')]) });
+  };
+  for (const container of ['callout', 'blockquote', 'toggle']) {
+    const s = make(container);
+    let sourcePos = -1; s.doc.forEach((node, offset) => { if (node.textContent === 'Bloc') sourcePos = offset; });
+    const next = s.apply(dropInside(s, { pos: sourcePos, node: s.doc.nodeAt(sourcePos)! }, { pos: 0, node: s.doc.child(0) })!);
+    assert.equal(next.doc.childCount, 2, container);
+    assert.equal(next.doc.child(0).lastChild!.textContent, 'Bloc', container);
+  }
+  const plain = EditorState.create({ schema, doc: schema.nodes.doc.create(null, [p('A'), p('B')]) });
+  assert.equal(dropInside(plain, { pos: 3, node: plain.doc.child(1) }, { pos: 0, node: plain.doc.child(0) }), null, 'a paragraph holds no blocks');
+});

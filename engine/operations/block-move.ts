@@ -50,3 +50,22 @@ export function moveBlockTransaction(state: EditorState, source: Block, target: 
   tr.setSelection(NodeSelection.create(tr.doc, destination));
   return tr;
 }
+
+/** Blocks that hold other blocks a dragged block can be dropped into (Notion's nesting drop). */
+export const dropContainers = ['callout', 'blockquote', 'toggle'];
+
+/**
+ * Drops a top-level block at the end of a container block (callout, quote, toggle), as one undo step.
+ * Returns null when the target holds no blocks or the schema refuses the block there.
+ */
+export function dropInside(state: EditorState, source: Block, target: Block): Transaction | null {
+  if (state.doc.nodeAt(source.pos) !== source.node || state.doc.nodeAt(target.pos) !== target.node) return null;
+  if (!dropContainers.includes(target.node.type.name) || source.pos === target.pos) return null;
+  if (target.pos > source.pos && target.pos < source.pos + source.node.nodeSize) return null;
+  const end = target.pos + target.node.nodeSize - 1;
+  if (!target.node.type.validContent(target.node.content.append(Fragment.from(source.node)))) return null;
+  const tr = state.tr;
+  if (source.pos > target.pos) tr.delete(source.pos, source.pos + source.node.nodeSize).insert(end, source.node);
+  else tr.insert(end, source.node).delete(source.pos, source.pos + source.node.nodeSize);
+  return tr;
+}

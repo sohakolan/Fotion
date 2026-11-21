@@ -2,7 +2,7 @@ export type { Page, PageEdit, PageVersion, PageSnapshot } from './models/page';
 export { pageHref, pageIdFromHref, normalizeSearch, countWords, countCharacters, previewText, coverImage } from './pages/page-links';
 export { PageIndex, recencyGroup, wikiTarget, type RecencyGroup } from './pages/page-index';
 export { byOrder, planPageMove, type PagePlacement } from './pages/page-move';
-export { blockAt, moveBlockTransaction, isListItem, type Block } from './operations/block-move';
+export { blockAt, moveBlockTransaction, isListItem, dropInside, dropContainers, type Block } from './operations/block-move';
 export { BlockSelection, blockRange, extendBlockSelection, duplicateBlocks, moveBlocks, moveSelectionTo } from './operations/block-selection';
 export { convertToggle, type ToggleTarget } from './operations/toggle-conversion';
 export { slashCommands, searchSlashCommands, slashQuery, turnTargets, withRecentSlashCommands, type SlashCommand, type SlashGroup } from './operations/slash-commands';

@@ -1,7 +1,7 @@
 import { createSignal, onMount, onCleanup, Show } from 'solid-js';
 import type { Editor } from '@tiptap/core';
 import { GripVertical, Plus } from 'lucide-solid';
-import { blockAt, moveBlockTransaction, moveSelectionTo, dropIntoColumns, BlockSelection, type Block } from '../../../../engine';
+import { blockAt, moveBlockTransaction, moveSelectionTo, dropIntoColumns, dropInside, dropContainers, BlockSelection, type Block } from '../../../../engine';
 import { Tooltip, altKey } from '../../../kit';
 
 type PositionedBlock = Block & { element: HTMLElement; left: number; top: number };
@@ -9,9 +9,9 @@ export default function BlockControls(props: { editor: Editor; onMenu: (block: B
   const [hovered, setHovered] = createSignal<PositionedBlock>();
   const [drag, setDrag] = createSignal<{ text: string; x: number; y: number }>();
   /** The drop marker: a horizontal line between blocks, or a vertical one (`height`) beside a block for columns. */
-  const [line, setLine] = createSignal<{ x: number; y: number; width: number; height?: number }>();
+  const [line, setLine] = createSignal<{ x: number; y: number; width: number; height?: number; inside?: boolean }>();
   let source: PositionedBlock | undefined;
-  let target: { block: Block; after: boolean; side?: 'left' | 'right' } | undefined;
+  let target: { block: Block; after: boolean; side?: 'left' | 'right'; inside?: boolean } | undefined;
   let startX = 0, startY = 0, pointerX = 0, pointerY = 0;
   let dragging = false, suppressClick = false;
   /** The sidebar page row under the pointer while dragging, if any. */
@@ -53,6 +53,12 @@ export default function BlockControls(props: { editor: Editor; onMenu: (block: B
     if (side && dropIntoColumns(props.editor.state, source, block, side)) {
       target = { block, after: false, side };
       setLine({ x: side === 'right' ? rect.right + 4 : rect.left - 8, y: rect.top, width: 3, height: rect.height });
+      return;
+    }
+    // The middle of a callout, quote or toggle takes the block in, at the end of its content; its edges keep before/after.
+    if (!selected && dropContainers.includes(block.node.type.name) && y > rect.top + rect.height / 4 && y < rect.bottom - rect.height / 4 && dropInside(props.editor.state, source, block)) {
+      target = { block, after: false, inside: true };
+      setLine({ x: rect.left, y: rect.top, width: rect.width, height: rect.height, inside: true });
       return;
     }
     const after = y > (rect.top + rect.bottom) / 2;
@@ -123,7 +129,7 @@ export default function BlockControls(props: { editor: Editor; onMenu: (block: B
         // A block of a multi-block selection carries the whole selection along, in its order. The selection
         // seen when the drag started is set back first: the editor may have lost it with its focus.
         if (selected) props.editor.view.dispatch(props.editor.state.tr.setSelection(selected));
-        const tr = target.side ? dropIntoColumns(props.editor.state, source, target.block, target.side) : selected ? moveSelectionTo(props.editor.state, target.block, target.after) : moveBlockTransaction(props.editor.state, source, target.block, target.after);
+        const tr = target.inside ? dropInside(props.editor.state, source, target.block) : target.side ? dropIntoColumns(props.editor.state, source, target.block, target.side) : selected ? moveSelectionTo(props.editor.state, target.block, target.after) : moveBlockTransaction(props.editor.state, source, target.block, target.after);
         if (tr) props.editor.view.dispatch(tr);
       }
       // Keep the hovered block for a simple click; a drag must never open the block menu.
@@ -146,7 +152,7 @@ export default function BlockControls(props: { editor: Editor; onMenu: (block: B
       <button class="block-add" aria-label="Ajouter un bloc en dessous" onMouseDown={e => e.preventDefault()} onClick={e => props.onAdd(block(), e.altKey)}><Plus size={18}/><Tooltip><b>Cliquer</b> pour ajouter en dessous<br/><b>{altKey}-clic</b> pour ajouter au-dessus</Tooltip></button>
       <button class="block-grip" aria-label="Déplacer ou modifier le bloc" onPointerDown={start} onClick={() => { if (!suppressClick) props.onMenu(block(), block().left, block().top + 26); }}><GripVertical size={18}/><Tooltip><b>Faire glisser</b> pour déplacer<br/><b>Cliquer</b> pour ouvrir le menu</Tooltip></button>
     </div>}</Show>
-    <Show when={line()}>{marker => <div class="block-drop-line" classList={{ vertical: !!marker().height }} style={{ left: `${marker().x}px`, top: `${marker().y}px`, width: `${marker().width}px`, ...(marker().height ? { height: `${marker().height}px` } : {}) }}/>}</Show>
+    <Show when={line()}>{marker => <div class="block-drop-line" classList={{ vertical: !!marker().height && !marker().inside, inside: !!marker().inside }} style={{ left: `${marker().x}px`, top: `${marker().y}px`, width: `${marker().width}px`, ...(marker().height ? { height: `${marker().height}px` } : {}) }}/>}</Show>
     <Show when={drag()}>{ghost => <div class="block-drag-preview" style={{ left: `${ghost().x}px`, top: `${ghost().y}px` }}><GripVertical size={15}/>{ghost().text}</div>}</Show>
   </>;
 }

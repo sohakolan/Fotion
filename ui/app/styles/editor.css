@@ -2397,3 +2397,5 @@ textarea.database-wrap { display: block; resize: none; height: auto; min-height:
 .prose .callout-title { font-weight: 600; margin-bottom: 2px; }
 .prose .fotion-wiki-link.unresolved { color: var(--muted); text-decoration-style: dashed; }
 .block-drop-line.vertical:before { display: none; }
+.block-drop-line.inside { background: color-mix(in srgb, #87c5f9 18%, transparent); box-shadow: inset 0 0 0 2px #87c5f9; border-radius: 6px; }
+.block-drop-line.inside:before { display: none; }
