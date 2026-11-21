@@ -17,7 +17,7 @@ FotionMark est la surcouche Markdown de Fotion : **chaque fonctionnalité de Not
 - [x] **FM-005** Libellé conservé pour tous les blocs ; refus de `]` et des sauts de ligne dans un libellé.
 - [ ] **FM-006** Directives indentées dans une liste ou une citation : décider si elles sont permises, puis tester les deux réponses (lecture et conservation).
 - [x] **FM-007** Fins de ligne `\r\n`, BOM, tabulations et espaces en fin de ligne : lecture tolérante (marque BOM retirée, `\r\n` lus comme `\n` ; avant, l’en-tête d’un fichier écrit sous Windows n’était pas reconnu et un second en-tête était ajouté à l’enregistrement), tabulations et espaces de fin gardés ; écriture canonique en `\n` au prochain enregistrement seulement ([test du coffre](../tests/unit/vault.test.ts)).
-- [ ] **FM-008** Directive non fermée en fin de fichier : conservée telle quelle, signalée par un diagnostic, jamais refermée en silence.
+- [x] **FM-008** Directive non fermée en fin de fichier : conservée telle quelle jusqu’à la fin du fichier (comme remark-directive), affichée « Bloc « … » non fermé (il manque « ::: ») — conservé tel quel », jamais refermée ni coupée — avant, `:::columns` non fermé était réécrit en un paragraphe « : » suivi de `::columns` ; un paragraphe tapé « :::nom » s’écrit `&#58;::nom` (pas `\:`, que le découpage en paragraphes coupait) et se relit comme tapé ([tests](../tests/unit/roundtrip.test.ts), [markdown](../tests/unit/markdown.test.ts)).
 - [ ] **FM-009** Jeu de fichiers adverses (imbrication profonde, 10 000 attributs, lignes de 1 Mo) lu en temps linéaire ; budget mesuré dans [PERFORMANCE.md](PERFORMANCE.md).
 
 ## 02. Directives en ligne — P1

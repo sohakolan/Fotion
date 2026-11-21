@@ -338,3 +338,13 @@ test('text that starts like a heading or a list item stays text when written and
     assert.equal(reread.state.doc.textContent, text, written);
   }
 });
+
+test('a paragraph typed as « :::columns » stays text: written escaped, read back as typed', () => {
+  for (const text of [':::columns', '::video{src=x}', 'Avant ::pas en début']) {
+    const editor = new Editor({ extensions: editorExtensions(), content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }, { type: 'paragraph', content: [{ type: 'text', text: 'Suite' }] }] } });
+    const written = editor.getMarkdown();
+    const reread = new Editor({ extensions: editorExtensions(), content: written, contentType: 'markdown' });
+    assert.deepEqual(reread.getJSON().content?.map(node => node.type), ['paragraph', 'paragraph'], written);
+    assert.equal(reread.state.doc.firstChild?.textContent, text, written);
+  }
+});

@@ -134,3 +134,12 @@ test('a table saved with dir="auto" (an earlier version leaked it) is written ba
   assert.match(written, /Cellule/);
   assert.doesNotMatch(written, /dir=/);
 });
+
+test('a container directive left unclosed is kept as written to the end of the file, never split or closed', () => {
+  for (const source of ['Avant\n\n:::columns\n:::column\nGauche\n:::\n\nFin du fichier', 'Avant\n\n:::indent\nRetrait sans fin', ':::button[Ok]\n- x']) {
+    const { json, written } = read(source);
+    assert.equal(written, source, source);
+    assert.equal(json.content!.at(-1)!.type, 'directiveBlock', source);
+    assert.equal(read(written).written, source);
+  }
+});
