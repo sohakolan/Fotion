@@ -11,8 +11,9 @@ import { Breadcrumb, type Trail } from './breadcrumb';
 import { ButtonBlock } from './button';
 import { BlockMath, InlineMath } from './math';
 import { DatabaseView, type DatabaseHost } from './database-view';
+import { ColumnResize } from './column-resize';
 
 export function editorExtensions(getPage: (id: string) => Pick<Page, 'title' | 'icon' | 'trashed'> | undefined = () => undefined, getTrail: () => Trail = () => [], database?: DatabaseHost) {
   const views = [TableOfContents, CodeBlock, Toggle, ToggleSummary, Callout, PageMention.configure({ getPage }), LinkToPage.configure({ getPage }), ...mediaViews, ImageView, Breadcrumb.configure({ getTrail }), ButtonBlock, BlockMath, InlineMath, database ? DatabaseView.configure({ host: database }) : DatabaseView, tableExtension().configure({ resizable: true })];
-  return documentExtensions(getPage).map(extension => views.find(view => view.name === extension.name) || extension);
+  return [...documentExtensions(getPage).map(extension => views.find(view => view.name === extension.name) || extension), ColumnResize];
 }

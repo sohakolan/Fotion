@@ -758,3 +758,23 @@ test('block and inline equations render with KaTeX and save as $$ and $', async 
   expect(content).toContain('Formules avec $x^2$');
   expect(content).toContain('$$\n\\frac{a}{b} = c\n$$');
 });
+
+test('dragging the gap between two columns resizes them and writes their widths', async ({ page }) => {
+  const created = await createDocument(page, '::::columns\n:::column\nGauche\n:::\n:::column\nDroite\n:::\n::::');
+  const columns = page.locator('.prose .fm-column');
+  await expect(columns).toHaveCount(2);
+  const left = (await columns.first().boundingBox())!, before = left.width;
+  // The edge sits in the middle of the 46 px gap after the first column.
+  const x = left.x + left.width + 23, y = left.y + left.height / 2;
+  await page.mouse.move(x, y); await page.mouse.down();
+  await page.mouse.move(x + 120, y, { steps: 6 }); await page.mouse.up();
+  expect((await columns.first().boundingBox())!.width).toBeGreaterThan(before + 80);
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const content = (await (await page.request.get('/api/pages')).json() as { id: string; content: string }[]).find(p => p.id === created.id)!.content;
+  const [a, b] = [...content.matchAll(/:::column\{width=([\d.]+)%\}/g)].map(match => Number(match[1]));
+  expect(a).toBeGreaterThan(b);
+  expect(a + b).toBeGreaterThan(85);
+  expect(a + b).toBeLessThan(100);
+  await page.reload();
+  await expect(columns.first()).toHaveAttribute('style', `flex: 0 0 ${a}%;`);
+});

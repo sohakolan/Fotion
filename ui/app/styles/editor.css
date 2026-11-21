@@ -1511,9 +1511,25 @@ h3) {
 }
 
 .prose .fm-column {
+  position: relative;
   flex: 1 1 0;
   min-width: 0;
 }
+
+/* The gap after a column is its edge: drag it to resize (column-resize.ts). */
+.prose .fm-columns:not(:hover) .fm-column::after { opacity: 0; }
+.prose .fm-column:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -27px;
+  width: 8px;
+  border-radius: 4px;
+  cursor: col-resize;
+  transition: background .1s;
+}
+.prose .fm-column:not(:last-child):hover::after { background: var(--line); }
 
 .prose .fotion-directive {
   margin: 6px 0;

@@ -104,7 +104,7 @@ Format FotionMark : [vocabulaire v1](FOTIONMARK_TODO.md#06-vocabulaire-v1-exista
 - [x] **FN-073** Équations mathématiques en bloc et en ligne avec édition et erreurs lisibles.
 - [ ] **FN-074** [PARTIEL] Tableaux simples : compléter en-têtes, déplacements et sélection des cellules.
 - [ ] **FN-075** [PARTIEL] Colonnes de contenu avec création par dépôt latéral.
-- [ ] **FN-076** Redimensionnement, réorganisation et suppression des colonnes.
+- [ ] **FN-076** [PARTIEL] Redimensionnement, réorganisation et suppression des colonnes.
 - [x] **FN-077** Table des matières liée aux titres et mise à jour après renommage.
 - [x] **FN-078** Lien vers une page sous forme de bloc ; distinct d’une vraie sous-page.
 - [ ] **FN-079** Mentions de pages, dates, personnes et références de base de données.
@@ -112,7 +112,7 @@ Format FotionMark : [vocabulaire v1](FOTIONMARK_TODO.md#06-vocabulaire-v1-exista
 - [ ] **FN-081** Blocs synchronisés avec origine, occurrences et désynchronisation.
 - [ ] **FN-082** [PARTIEL] Boutons de page avec actions configurables.
 - [ ] **FN-083** Modèles de blocs réutilisables selon les mécanismes de la référence.
-- [ ] **FN-084** [PARTIEL] Blocs de bases de données intégrées et vues liées : base en ligne créée par `/vue tableau` ; vues liées à faire.
+- [ ] **FN-084** [PARTIEL] Blocs de bases de données intégrées et vues liées : bases en ligne (`/vue tableau`, kanban, liste, galerie, calendrier, graphique) et vues liées (`/vue liée`) ; reste le bloc à plusieurs vues (onglets, FN-202).
 - [ ] **FN-085** [PARTIEL] Marque-pages web avec titre, description et aperçu.
 - [ ] **FN-086** [PARTIEL] Blocs embarqués : vidéo, audio, PDF et contenus externes compatibles.
 - [x] **FN-087** Bloc de fichier téléchargeable.
@@ -772,3 +772,5 @@ Dupliquer une base (21 novembre 2026) : Options d’une vue en ligne → « Dupl
 Vue flux (21 novembre 2026) : Options de la vue → Flux (`layout=feed`) : les pages l’une sous l’autre, chacune avec son icône, son titre (ouvre l’aperçu), ses valeurs visibles et le début de son contenu (12 lignes au plus, en texte brut) ; filtres, tris, recherche, limite de chargement, menu au clic droit et ordre manuel s’appliquent. Restent les réactions et commentaires, qui dépendent de la collaboration (FN-213 partiel). Preuve : [scénario navigateur](../tests/e2e/database.spec.ts).
 
 Vue formulaire (21 novembre 2026) : Options de la vue → Formulaire (`layout=form`) : Nom puis une question par propriété visible (texte, nombre, liste, cases à cocher multiples, case, date, URL, e-mail, téléphone ; les propriétés calculées, relations et fichiers sont omises) ; « Envoyer » vérifie chaque réponse selon son type (« Réponse invalide pour … » sinon), crée une page de la base (ID attribué, ajoutée à la fin) et vide le formulaire ; les réponses en cours survivent au redessin de la vue. Options de la vue → « Questions obligatoires » (Nom compris, écrit dans `required`) : marquées d’un astérisque et `aria-required`, une réponse vide bloque l’envoi (« Réponse requise pour … »). Restent les libellés personnalisés et le partage public, qui dépend de la publication (FN-212 partiel). Preuve : [scénario navigateur](../tests/e2e/database.spec.ts).
+
+Colonnes redimensionnables (21 novembre 2026) : l’espace entre deux colonnes de contenu est leur bord (repère gris au survol) ; le glisser partage leur largeur commune (10 % au minimum chacune), les autres colonnes ne bougent pas ; les deux largeurs sont écrites en pourcentage (`:::column{width=63.5%}`, attribut déjà prévu par FotionMark) et reprises au rechargement. Restent la réorganisation et la suppression d’une colonne par la poignée (FN-076 partiel). Preuve : [scénario navigateur](../tests/e2e/editor.spec.ts).
