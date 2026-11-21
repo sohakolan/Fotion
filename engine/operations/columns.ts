@@ -1,3 +1,4 @@
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import type { EditorState } from '@tiptap/pm/state';
 
 /** The `column` around a position, with its `columns` row; undefined outside columns. */
@@ -26,10 +27,12 @@ export function removeColumn(state: EditorState, pos: number) {
  * the target and the dropped block side by side; on a row of columns, it adds a column at that end.
  * Both must be top-level blocks; returns null otherwise.
  */
-export function dropIntoColumns(state: EditorState, source: { pos: number }, target: { pos: number }, side: 'left' | 'right') {
+export function dropIntoColumns(state: EditorState, source: { pos: number; node?: ProseMirrorNode }, target: { pos: number; node?: ProseMirrorNode }, side: 'left' | 'right') {
   const { columns, column } = state.schema.nodes;
   const sourceNode = state.doc.nodeAt(source.pos), targetNode = state.doc.nodeAt(target.pos);
   if (!columns || !column || !sourceNode || !targetNode || source.pos === target.pos) return null;
+  // The document changed during the drag (a block given by its node is no longer there): nothing moves, nothing is lost.
+  if ((source.node && source.node !== sourceNode) || (target.node && target.node !== targetNode)) return null;
   if (state.doc.resolve(source.pos).depth !== 0 || state.doc.resolve(target.pos).depth !== 0 || sourceNode.type === columns) return null;
   let row;
   try {

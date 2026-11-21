@@ -144,7 +144,7 @@ Références : [S01](NOTION_REFERENCE.md#s01), [S04](NOTION_REFERENCE.md#s04), [
 - [x] **FN-108** Gérer le dépôt sur les favoris et la corbeille avec un résultat explicite : une page de l’arborescence déposée sur « Corbeille » y part (notification « « Titre » déplacée dans la corbeille » avec « Annuler ») ; déposée sur l’en-tête Favoris, elle y est ajoutée (« ajoutée aux favoris », ou « déjà dans les favoris ») ; la cible survolée est surlignée ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [ ] **FN-109** Vérifier souris, pavé tactile, stylet et interactions tactiles.
 - [ ] **FN-110** Gérer zoom navigateur, redimensionnement et défilement imbriqué pendant le déplacement.
-- [ ] **FN-111** Empêcher les pertes de contenu en cas de modification concurrente du document pendant un drag.
+- [x] **FN-111** Empêcher les pertes de contenu en cas de modification concurrente du document pendant un drag : chaque dépôt (avant/après, sélection, imbrication, colonnes) vérifie que le bloc tenu et la cible sont toujours ceux du document ; si le document a changé entre-temps, rien ne bouge — `dropIntoColumns` ne vérifiait que les positions et pouvait déplacer un autre bloc ([test unitaire](../tests/unit/columns.test.ts)).
 - [ ] **FN-112** [PARTIEL] Fournir des commandes clavier de déplacement équivalentes.
 
 ## 06. Médias et pièces jointes — P1

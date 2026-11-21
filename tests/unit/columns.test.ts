@@ -74,3 +74,16 @@ test('a block dropped inside a callout, quote or toggle goes to the end of its c
   const plain = EditorState.create({ schema, doc: schema.nodes.doc.create(null, [p('A'), p('B')]) });
   assert.equal(dropInside(plain, { pos: 3, node: plain.doc.child(1) }, { pos: 0, node: plain.doc.child(0) }), null, 'a paragraph holds no blocks');
 });
+
+test('a block held while the document changes is not dropped into columns at a shifted position', async () => {
+  const { moveBlockTransaction, dropInside } = await import('../../engine/operations/block-move');
+  let s = EditorState.create({ schema, doc: schema.nodes.doc.create(null, [p('Un'), p('Deux'), p('Trois'), schema.nodes.callout.create(null, [p('Encadré')])]) });
+  const at = (state: EditorState, index: number) => { let pos = 0; for (let i = 0; i < index; i++) pos += state.doc.child(i).nodeSize; return { pos, node: state.doc.child(index) }; };
+  const source = at(s, 2), target = at(s, 0), box = at(s, 3);
+  // Meanwhile a block is added at the top: positions shift, the held nodes are elsewhere.
+  s = s.apply(s.tr.insert(0, p('Nouveau')));
+  assert.equal(dropIntoColumns(s, source, target, 'right'), null);
+  assert.equal(moveBlockTransaction(s, source, target, true), null);
+  assert.equal(dropInside(s, source, box), null);
+  assert.deepEqual(texts(s), ['Nouveau', 'Un', 'Deux', 'Trois', 'Encadré']);
+});
