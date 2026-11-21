@@ -391,3 +391,30 @@ test('one unreadable file (bad front matter, refused name) is left out; the vaul
   try { assert.deepEqual(vault.list().map(p => p.id), [page.id]); } finally { console.warn = warn; }
   assert.equal(warned.length, 2);
 });
+
+test('the preview transport reads a real HTTP answer: status, headers, body cut at 1 MB, redirects left to the caller', async () => {
+  const { transport, linkPreview } = await import('../../server/http/link-preview');
+  const big = 'x'.repeat(1_500_000);
+  const server = createServer((req, res) => {
+    if (req.url === '/redirige') { res.writeHead(301, { location: '/page' }); res.end(); return; }
+    if (req.url === '/gros') { res.writeHead(200, { 'content-type': 'text/html' }); res.end(big); return; }
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    res.end('<html><head><title>Titre &amp; cie</title><meta property="og:description" content="Une description"><meta property="og:image" content="/image.png"></head></html>');
+  });
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  try {
+    const page = await transport.get(new URL(`${base}/page`));
+    assert.equal(page.status, 200); assert.match(String(page.headers['content-type']), /text\/html/); assert.match(page.text, /Titre &amp; cie/);
+    const moved = await transport.get(new URL(`${base}/redirige`));
+    assert.equal(moved.status, 301); assert.equal(moved.headers.location, '/page');
+    assert.ok((await transport.get(new URL(`${base}/gros`))).text.length <= 1_000_000);
+    // What the preview takes from a page, the request itself served by the local page (the address check is the
+    // caller's, tested above): title decoded, description, image made absolute.
+    const real = transport.get;
+    transport.get = (url: URL) => real(new URL(url.pathname, base));
+    try {
+      assert.deepEqual(await linkPreview('http://93.184.216.34/page'), { url: 'http://93.184.216.34/page', title: 'Titre & cie', description: 'Une description', image: 'http://93.184.216.34/image.png' });
+    } finally { transport.get = real; }
+  } finally { server.close(); }
+});
