@@ -98,7 +98,9 @@ export class Vault {
     if (v.order !== undefined && (typeof v.order !== 'number' || !Number.isFinite(v.order))) throw new VaultError(400, 'Ordre de page invalide.');
     if (v.template !== undefined && typeof v.template !== 'boolean') throw new VaultError(400, 'Modèle de page invalide.');
     if ((v.values !== undefined && !isRecord(v.values)) || (v.database !== undefined && !isRecord(v.database))) throw new VaultError(400, 'Propriétés de page invalides.');
-    if (typeof v.title !== 'string' || v.title.length > 300 || typeof v.content !== 'string' || v.content.length > 2_000_000 || typeof v.icon !== 'string' || v.icon.length > 40 || typeof v.cover !== 'string' || !(['', 'landscape', 'sand', 'blue', 'sage', 'rose'].includes(v.cover) || FotionMark.readValue({ type: 'source' }, v.cover) !== undefined) || typeof v.favorite !== 'boolean' || typeof v.trashed !== 'boolean' || !(v.parent === null || typeof v.parent === 'string')) throw new VaultError(400, 'Propriétés de page invalides.');
+    // The size cap protects memory; past it, say so plainly rather than « invalid properties ».
+    if (typeof v.content === 'string' && v.content.length > 2_000_000) throw new VaultError(413, 'Page trop volumineuse : 2 millions de caractères au plus. Découpez-la en sous-pages.');
+    if (typeof v.title !== 'string' || v.title.length > 300 || typeof v.content !== 'string' || typeof v.icon !== 'string' || v.icon.length > 40 || typeof v.cover !== 'string' || !(['', 'landscape', 'sand', 'blue', 'sage', 'rose'].includes(v.cover) || FotionMark.readValue({ type: 'source' }, v.cover) !== undefined) || typeof v.favorite !== 'boolean' || typeof v.trashed !== 'boolean' || !(v.parent === null || typeof v.parent === 'string')) throw new VaultError(400, 'Propriétés de page invalides.');
   }
   write(id: string, value: unknown, version: string | null) {
     this.validate(value);

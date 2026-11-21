@@ -231,3 +231,39 @@ test('a page cover may be an imported image or an http(s) address, nothing else'
   assert.throws(() => vault.create({ ...blank, cover: 'javascript:alert(1)' }), VaultError);
   assert.throws(() => vault.create({ ...blank, cover: '../hors.png' }), VaultError);
 });
+
+test('Unicode names (composed or not), # and % in names, a symlinked vault folder and a very large page', async t => {
+  const vault = fixture(t);
+  // Files written by another app: accents, emoji, CJK, both Unicode forms macOS may give, and URL-like signs.
+  const names = ['Été — 日本 🌸.md', 'Café décomposé.md', 'Notes #1 100%.md', 'Question ?.md'];
+  for (const name of names) writeFileSync(join(vault.root, name), `---\ntitle: ${JSON.stringify(name.slice(0, -3))}\n---\n\nTexte ${name}\n`);
+  const listed = vault.list();
+  for (const name of names) {
+    const page = listed.find(p => p.content.trim() === `Texte ${name}`);
+    assert.ok(page, `listed: ${name}`);
+    const saved = vault.write(page.id, { ...page, content: `Modifié ${name}` }, page.version);
+    assert.equal(vault.read(saved.id).content.trim(), `Modifié ${name}`);
+  }
+  // Through the local API, ids with # % ? travel encoded.
+  const server = createServer((req, res) => void vaultMiddleware(vault)(req, res, () => { res.statusCode = 404; res.end(); }));
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const port = (server.address() as { port: number }).port;
+  for (const name of ['Notes #1 100%.md', 'Question ?.md']) {
+    const page = vault.list().find(p => p.content.includes(name))!;
+    const response = await fetch(`http://127.0.0.1:${port}/api/pages/${encodeURIComponent(page.id)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...page, content: 'Par l’API' }) });
+    assert.equal(response.status, 200, name);
+    assert.equal(vault.read(page.id).content.trim(), 'Par l’API');
+  }
+  // The vault folder itself reached through a symbolic link.
+  const real = mkdtempSync(join(tmpdir(), 'fotion-real-')), link = `${real}-lien`;
+  t.after(() => { rmSync(link, { force: true }); rmSync(real, { recursive: true, force: true }); });
+  symlinkSync(real, link);
+  const linked = new Vault(link), created = linked.create(blank);
+  assert.equal(new Vault(real).read(created.id).title, 'Essai');
+  // A very large page (1.9 million characters) is written and read back whole; past the cap, the error says why.
+  const big = 'Ligne de texte assez longue pour peser.\n'.repeat(48_000);
+  const large = vault.create({ ...blank, content: big });
+  assert.equal(vault.read(large.id).content.length, big.length);
+  assert.throws(() => vault.create({ ...blank, content: big + big }), (error: VaultError) => error.status === 413 && /trop volumineuse/.test(error.message));
+});

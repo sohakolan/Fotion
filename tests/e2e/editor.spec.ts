@@ -2298,3 +2298,22 @@ test('an operation writing several files that fails halfway loses nothing and fi
   await page.getByRole('alert').filter({ hasText: 'Écriture interrompue.' }).getByRole('button', { name: 'Réessayer' }).click({ timeout: 5000 });
   await expect.poll(async () => (await stored()).filter(p => [parent.id, child.id].includes(p.id)).map(p => p.trashed), { timeout: 8000 }).toEqual([true, true]);
 });
+
+test('a page whose file name holds #, %, ? and accents opens, saves and keeps its address', async ({ page }) => {
+  const tag = Date.now().toString(36);
+  const start = await createDocument(page, 'Départ');
+  const { readdirSync, existsSync, writeFileSync } = await import('node:fs'), { tmpdir } = await import('node:os'), { join } = await import('node:path');
+  const vault = readdirSync(tmpdir()).filter(name => name.startsWith('fotion-browser-test-')).map(name => join(tmpdir(), name)).find(dir => existsSync(join(dir, start.id)))!;
+  const id = `Notes #1 100% ? été ${tag}.md`;
+  writeFileSync(join(vault, id), `---\ntitle: "Signes ${tag}"\norder: -9\n---\n\nTexte signé\n`);
+  const row = page.getByRole('region', { name: 'Privé' }).locator('.page-row', { hasText: `Signes ${tag}` });
+  await expect(row).toBeVisible();
+  await row.click();
+  await expect(page.locator('.prose')).toHaveText('Texte signé');
+  await page.locator('.prose p').click(); await page.waitForTimeout(100); await page.keyboard.press('End');
+  await page.keyboard.type(' et modifié');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  await page.reload();
+  await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue(`Signes ${tag}`);
+  await expect(page.locator('.prose')).toHaveText('Texte signé et modifié');
+});
