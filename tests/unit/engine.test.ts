@@ -354,3 +354,12 @@ test('resolveImportLink resolves links of an imported folder and refuses to leav
   assert.equal(resolveImportLink('Racine.md', './Notes/Jour.md'), 'Notes/Jour.md');
   for (const link of ['https://x.fr/a.png', '#section', '/abs.md', '../../hors.md', 'mailto:a@b.fr']) assert.equal(resolveImportLink('Notes/Jour.md', link), undefined, link);
 });
+
+test('findInDoc finds every occurrence across marks, ignoring case, inside one block only', async () => {
+  const { findInDoc } = await import('../../engine/operations/find');
+  const editor = new Editor({ extensions: documentExtensions(), content: 'Le **chat** et le CHAT.\n\n- un ch\n- at\n\nchachat', contentType: 'markdown' });
+  const ranges = findInDoc(editor.state.doc, 'chat');
+  assert.deepEqual(ranges.map(({ from, to }) => editor.state.doc.textBetween(from, to)), ['chat', 'CHAT', 'chat']);
+  assert.deepEqual(findInDoc(editor.state.doc, '  '), []);
+  assert.equal(findInDoc(editor.state.doc, 'cha').length, 4);
+});

@@ -1742,3 +1742,31 @@ test('favourites reorder by drag without moving the pages in the tree, and keep 
   await page.reload();
   await expect(page.getByRole('region', { name: 'Favoris' }).locator('.page-row', { hasText: tag })).toHaveText([second, first]);
 });
+
+test('find in page highlights matches, steps through them and selects the current one on Escape', async ({ page }) => {
+  await createDocument(page, 'Un **renard** brun.\n\nLe Renard saute.\n\nFin du renard');
+  await page.locator('.prose > p').first().click();
+  await page.keyboard.press('ControlOrMeta+f');
+  const bar = page.getByRole('search', { name: 'Rechercher dans la page' });
+  await expect(bar.getByRole('textbox')).toBeFocused();
+  await page.keyboard.type('renard');
+  await expect(page.locator('.prose .find-match')).toHaveCount(3);
+  await expect(bar.locator('.find-count')).toHaveText('1/3');
+  await page.keyboard.press('Enter');
+  await expect(bar.locator('.find-count')).toHaveText('2/3');
+  await expect(page.locator('.prose .find-match-current')).toHaveText('Renard');
+  await page.keyboard.press('Shift+Enter'); await page.keyboard.press('Shift+Enter');
+  await expect(bar.locator('.find-count')).toHaveText('3/3');
+  await page.screenshot({ path: test.info().outputPath('find-in-page.png') });
+  await bar.getByRole('textbox').fill('loup');
+  await expect(bar.locator('.find-count')).toHaveText('Aucun résultat');
+  await bar.getByRole('textbox').fill('renard');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  await expect(bar).toHaveCount(0);
+  await expect(page.locator('.prose .find-match')).toHaveCount(0);
+  // The current occurrence (the second) is selected: typing replaces it (once ProseMirror has resynced its focus).
+  await page.waitForTimeout(100);
+  await page.keyboard.type('chat');
+  await expect(page.locator('.prose > p').nth(1)).toHaveText('Le chat saute.');
+});

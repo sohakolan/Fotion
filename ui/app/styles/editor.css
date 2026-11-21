@@ -2401,3 +2401,10 @@ textarea.database-wrap { display: block; resize: none; height: auto; min-height:
 .block-drop-line.vertical:before { display: none; }
 .block-drop-line.inside { background: color-mix(in srgb, #87c5f9 18%, transparent); box-shadow: inset 0 0 0 2px #87c5f9; border-radius: 6px; }
 .block-drop-line.inside:before { display: none; }
+
+/* Find in page (⌘F): a small bar under the top bar; matches highlighted in yellow, the current one stronger. */
+.find-bar { position: fixed; z-index: 60; top: 52px; right: 16px; display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 10px; border-radius: 7px; background: var(--panel); box-shadow: var(--shadow); color: var(--muted); }
+.find-bar input { width: 200px; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: var(--text-ui); }
+.find-count { min-width: 56px; font-size: 12px; text-align: right; white-space: nowrap; }
+.find-match { border-radius: 2px; background: rgba(255, 212, 0, .32); }
+.find-match-current { background: rgba(255, 166, 0, .62); }

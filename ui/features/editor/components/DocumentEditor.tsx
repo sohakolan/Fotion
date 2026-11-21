@@ -13,10 +13,11 @@ import { TextSelection, AllSelection, NodeSelection } from '@tiptap/pm/state';
 import BlockControls from './BlockControls';
 import SelectionRectangle from './SelectionRectangle';
 import { WikiLinks } from '../extensions/wiki-links';
+import { FindInPage, findKey, type FindState } from '../extensions/find-in-page';
 import MediaDialog, { upload, mediaKindOf, type MediaKind, type MediaResult } from './MediaDialog';
 import { Menu, MenuItem, MenuDivider, MenuSearch, EmojiPicker, Switch, modKey } from '../../../kit';
 import { blockAt, moveBlockTransaction, isListItem, caretPosition, BlockSelection, blockRange, removeColumn, looksLikeMarkdown, readSources, writeWithSources, wikiTarget, type SourceMap, type Block } from '../../../../engine';
-import { Bold, Italic, Underline, Strikethrough, Code, Link, ChevronDown, ChevronRight, Trash2, Copy, Type, Search, Check, Plus, ImagePlus, X, Repeat2, PaintRoller, AtSign, Smile, CalendarDays, AlarmClock, CornerUpRight, ArrowUpRight, Video, Music, FileType, Paperclip, Bookmark, Globe, ChevronsRight, MousePointerClick, Sigma, Radical, Heading1, Heading2, Heading3, List, ListOrdered, SquareCheckBig, ListCollapse, FileText, MessageSquareText, Quote, Table, Minus, Image as ImageIcon, CodeXml, TableOfContents, Columns2, Columns3, Columns4 , Database as DatabaseIcon, SquareKanban, LayoutGrid, Calendar, ChartColumn } from 'lucide-solid';
+import { ChevronUp, Bold, Italic, Underline, Strikethrough, Code, Link, ChevronDown, ChevronRight, Trash2, Copy, Type, Search, Check, Plus, ImagePlus, X, Repeat2, PaintRoller, AtSign, Smile, CalendarDays, AlarmClock, CornerUpRight, ArrowUpRight, Video, Music, FileType, Paperclip, Bookmark, Globe, ChevronsRight, MousePointerClick, Sigma, Radical, Heading1, Heading2, Heading3, List, ListOrdered, SquareCheckBig, ListCollapse, FileText, MessageSquareText, Quote, Table, Minus, Image as ImageIcon, CodeXml, TableOfContents, Columns2, Columns3, Columns4 , Database as DatabaseIcon, SquareKanban, LayoutGrid, Calendar, ChartColumn } from 'lucide-solid';
 
 
 const blockActions: Record<string, { icon: () => JSX.Element; action: (chain: ChainedCommands) => ChainedCommands }> = {
@@ -337,6 +338,32 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
       else root.removeAttribute('aria-activedescendant');
     } else { root.removeAttribute('aria-controls'); root.removeAttribute('aria-autocomplete'); root.removeAttribute('aria-activedescendant'); }
   });
+  // Find in page (⌘F): occurrences highlighted by the FindInPage plugin, the current one scrolled into view.
+  const [finding, setFinding] = createSignal(false);
+  const [findInfo, setFindInfo] = createSignal<FindState>({ query: '', current: 0, ranges: [] });
+  let findInput: HTMLInputElement | undefined;
+  function setFind(meta: Partial<FindState>) {
+    editor.view.dispatch(editor.state.tr.setMeta(findKey, meta).setMeta('addToHistory', false));
+    setFindInfo({ ...findKey.getState(editor.state)! });
+    requestAnimationFrame(() => element.querySelector('.find-match-current')?.scrollIntoView({ block: 'center' }));
+  }
+  function openFind() {
+    // The selected words, when short and on one line, are what is searched (as in Notion and browsers).
+    const { from, to } = editor.state.selection, selected = editor.state.doc.textBetween(from, to, '\n');
+    setFinding(true);
+    if (selected && selected.length < 100 && !selected.includes('\n')) setFind({ query: selected, current: 0 });
+    requestAnimationFrame(() => { findInput?.focus(); findInput?.select(); });
+  }
+  function stepFind(delta: number) {
+    const { ranges, current } = findInfo(); if (!ranges.length) return;
+    setFind({ current: (current + delta + ranges.length) % ranges.length });
+  }
+  /** Escape keeps the current occurrence selected, to type over it; the close button just returns to the text. */
+  function closeFind(select: boolean) {
+    const range = findInfo().ranges[findInfo().current];
+    setFind({ query: '', current: 0 }); setFinding(false);
+    if (select && range) editor.chain().focus().setTextSelection(range).run(); else editor.commands.focus();
+  }
   function updateMenus() {
     setRevision(n => n + 1);
     const { from, to, empty, $from } = editor.state.selection;
@@ -477,7 +504,7 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
     let sources: SourceMap = new Map();
     editor = new Editor({
       element,
-      extensions: [...editorExtensions(id => props.pages.find(page => page.id === id), trail, { pageId: () => props.pageId, pages: () => props.pages, update: props.onUpdatePage, createRow: (database, values, extra) => props.onCreateSubpage('', { parent: database, ...(values ? { values } : {}), ...extra }), open: id => (props.onPeekPage ?? props.onOpenPage)(id) }), Placeholder.configure({ placeholder: 'Appuyez sur « / » pour les commandes…' }), WikiLinks.configure({ hasTitle: title => props.pages.some(page => !page.trashed && normalizeSearch(page.title) === title) })],
+      extensions: [...editorExtensions(id => props.pages.find(page => page.id === id), trail, { pageId: () => props.pageId, pages: () => props.pages, update: props.onUpdatePage, createRow: (database, values, extra) => props.onCreateSubpage('', { parent: database, ...(values ? { values } : {}), ...extra }), open: id => (props.onPeekPage ?? props.onOpenPage)(id) }), Placeholder.configure({ placeholder: 'Appuyez sur « / » pour les commandes…' }), WikiLinks.configure({ hasTitle: title => props.pages.some(page => !page.trashed && normalizeSearch(page.title) === title) }), FindInPage],
       content: props.content,
       editable: props.editable,
       contentType: 'markdown',
@@ -539,6 +566,7 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
         } },
         handleKeyDown: (_, event) => {
           if (event.isComposing) return false;
+          if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'f') { event.preventDefault(); openFind(); return true; }
           // ProseMirror replays Backspace/Enter with synthetic events that have no target.
           const focusedMention = event.target instanceof Element ? event.target.closest('a[data-page-mention]') : null;
           if (focusedMention && event.key === 'Enter') { const id = pageIdFromHref(focusedMention.getAttribute('href') || ''); if (id) props.onOpenPage(id); event.preventDefault(); return true; }
@@ -596,6 +624,7 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
       // Untouched blocks keep the bytes they were read with (FM-025); edited ones are written by the editor.
       onUpdate: () => { props.onChange(writeWithSources(editor, sources)); updateMenus(); },
       onSelectionUpdate: updateMenus,
+      onTransaction: ({ editor: current }) => { if (finding()) setFindInfo({ ...findKey.getState(current.state)! }); },
       onFocus: updateMenus,
       onBlur: () => { setTimeout(() => { if (!editor.isFocused && !document.activeElement?.closest('.bubble-menu, .link-popover, .color-menu, .mention-menu')) setSelection(undefined); }, 180); },
     });
@@ -636,6 +665,17 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
     setLinkDraft(undefined);
   }
   return <>
+    <Show when={finding()}><div class="find-bar" role="search" aria-label="Rechercher dans la page">
+      <Search size={15}/>
+      <input ref={findInput} aria-label="Rechercher dans la page" placeholder="Rechercher dans la page…" value={findInfo().query} onInput={e => setFind({ query: e.currentTarget.value, current: 0 })} onKeyDown={e => {
+        if (e.key === 'Enter') { e.preventDefault(); stepFind(e.shiftKey ? -1 : 1); }
+        if (e.key === 'Escape') { e.preventDefault(); closeFind(true); }
+      }}/>
+      <span class="find-count" aria-live="polite">{findInfo().query.trim() ? findInfo().ranges.length ? `${findInfo().current + 1}/${findInfo().ranges.length}` : 'Aucun résultat' : ''}</span>
+      <button class="icon-button" aria-label="Occurrence précédente" disabled={!findInfo().ranges.length} onClick={() => stepFind(-1)}><ChevronUp size={16}/></button>
+      <button class="icon-button" aria-label="Occurrence suivante" disabled={!findInfo().ranges.length} onClick={() => stepFind(1)}><ChevronDown size={16}/></button>
+      <button class="icon-button" aria-label="Fermer la recherche" onClick={() => closeFind(false)}><X size={16}/></button>
+    </div></Show>
     <div ref={element} class="editor" />
     <Show when={ready() && props.editable}><SelectionRectangle editor={editor}/></Show>
     <Show when={ready() && props.editable}><BlockControls editor={editor} onMenu={openBlockMenu} onAdd={insertBelow} onDropOnPage={(positions, id, copy) => void sendBlocksTo(positions, id, copy)}/></Show>

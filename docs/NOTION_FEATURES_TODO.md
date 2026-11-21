@@ -188,7 +188,7 @@ Format FotionMark : [directives en ligne](FOTIONMARK_TODO.md#02-directives-en-li
 - [ ] **FN-140** [PARTIEL] Filtrer par parent, type, auteur, dates, espace et emplacement disponibles.
 - [ ] **FN-141** [PARTIEL] Surligner les occurrences et afficher des extraits pertinents.
 - [ ] **FN-142** [PARTIEL] Indexer incrémentalement le coffre sans relire toutes les pages à chaque recherche.
-- [ ] **FN-143** Rechercher dans la page courante avec navigation entre occurrences.
+- [x] **FN-143** Rechercher dans la page courante avec navigation entre occurrences : ⌘/Ctrl+F dans l’éditeur ouvre une barre (préremplie avec la sélection courte) ; occurrences surlignées sans tenir compte de la casse, y compris à cheval sur gras ou liens, compteur « n/m », Entrée / Maj+Entrée et flèches pour passer de l’une à l’autre (défilement jusqu’à elle) ; Échap ferme en sélectionnant l’occurrence courante (`findInDoc`, test unitaire ; [scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [ ] **FN-144** [PARTIEL] Respecter la corbeille, les autorisations et les contenus non indexables.
 - [ ] **FN-145** [PARTIEL] Afficher recherches récentes, suggestions et résultats vides.
 - [ ] **FN-146** Ouvrir les résultats au bon bloc plutôt qu’en haut de page.
