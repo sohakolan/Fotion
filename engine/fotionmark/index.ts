@@ -14,7 +14,7 @@ export { blocks } from './blocks/index.ts';
 export { contactHref, assignUniqueIds, formatUniqueId, uniquePrefix, numberFormats, formatNumber, numberDisplays, numberShare, type NumberDisplay, type NumberFormat } from './database/properties.ts';
 export { propertyTypes, reservedKeys, defaultStatusOptions, readDatabase, readCell, writeCell, newPropertyId, nextOptionColor, updateProperty, addProperty, removeProperty, convertValue, optionNames, newDatabase, newBoardDatabase, newCalendarDatabase, type PropertyType, type PropertyOption, type Property, type CellValue, type DatabaseReading } from './database/properties.ts';
 export { calculations, calculationsFor, parseCalc, writeCalc, calculate, type Calculation } from './database/calculate.ts';
-export { operators, operatorsFor, parseFilter, writeFilter, parseSort, writeSort, queryRows, rowCell, type Operator, type FilterRule, type SortRule, type QueryRow } from './database/query.ts';
+export { operators, operatorsFor, parseFilter, filterJoin, writeFilter, parseSort, writeSort, queryRows, rowCell, type Operator, type FilterRule, type SortRule, type QueryRow } from './database/query.ts';
 
 /** Validates a tree against the built-in registry. */
 export const validate = (nodes: FotionNode[], registry = blocks): Diagnostic[] => validateWith(nodes, registry);

@@ -288,7 +288,7 @@ Format FotionMark : [directive `::database-view`](FOTIONMARK_TODO.md#vues), FM-0
 - [ ] **FN-214** Vue carte : propriété de lieu, marqueurs, regroupement et ouverture d’une entrée.
 - [ ] **FN-215** Mode tableau de bord et composition de vues lorsque disponible dans la version retenue — à confirmer visuellement.
 - [ ] **FN-216** [PARTIEL] Filtres simples par propriété et opérateur.
-- [ ] **FN-217** Groupes de filtres imbriqués ET/OU.
+- [ ] **FN-217** [PARTIEL] Groupes de filtres imbriqués ET/OU.
 - [ ] **FN-218** [PARTIEL] Tri multiple avec priorité et direction.
 - [ ] **FN-219** Groupement et sous-groupement avec ordre manuel ou calculé.
 - [ ] **FN-220** [PARTIEL] Masquer les groupes vides et déplier/replier les groupes.
@@ -746,3 +746,5 @@ Identifiant unique (21 novembre 2026) : type « ID » (№). À l’ajout (ou à
 Barre et anneau (21 novembre 2026) : menu d’une propriété Nombre → « Afficher comme » Nombre, Barre ou Anneau ; « Diviser par » (100 par défaut) fixe la valeur pleine. La cellule garde le nombre éditable suivi de la jauge (rôle `meter`, pourcentage annoncé). Restent la couleur de la jauge et l’option « Afficher le nombre » (FN-184 partiel). Preuves : test unitaire FotionMark, capture `number-ring.png`.
 
 Colonnes redimensionnables (21 novembre 2026) : le bord droit d’un en-tête de colonne (Nom compris) se tire pour élargir ou réduire la colonne (80 px au minimum) ; la largeur est écrite dans `columnWidths` de la directive au relâchement et reprise au rechargement. Désactivé sur une page verrouillée (FN-203 : colonnes redimensionnables, cellules éditables et pied de calcul couverts ; reste le retour à la ligne, FN-204). Preuve : [scénario navigateur](../tests/e2e/database.spec.ts).
+
+Filtres Et/Ou (21 novembre 2026) : dès deux règles, le menu d’une règle propose « Lien entre les filtres » : Et (toutes les conditions) ou Ou (au moins une) ; « ou » s’affiche entre les pastilles, l’expression s’écrit `a or b`. Sous « Ou », une nouvelle ligne ne reçoit aucune valeur imposée et une règle encore vide est ignorée. Restent les groupes imbriqués (FN-217 partiel). Preuves : tests unitaires FotionMark, [scénario navigateur](../tests/e2e/database.spec.ts).

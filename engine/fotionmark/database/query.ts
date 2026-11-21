@@ -4,7 +4,8 @@ import { readCell, type CellValue, type Property } from './properties.ts';
  * Filters and sorts of a database view (docs/FOTIONMARK.md, « Filtres et tris »), stored as directive attributes:
  *   filter="status = \"En cours\" and due < today and tags contains Urgent and notes is empty"
  *   sort="due:asc,title:desc"
- * `title` is the page title (Notion's « Nom »). Rules are joined by `and`, as Notion's simple filters.
+ * `title` is the page title (Notion's « Nom »). Rules are joined all by `and` or all by `or` (Notion's « Et » / « Ou »);
+ * mixing both needs nested groups, not supported yet: such a filter is kept in the file and ignored.
  */
 
 export const operators = ['=', '!=', '<', '>', '<=', '>=', 'contains', 'not contains', 'is empty', 'is not empty'] as const;
@@ -30,28 +31,38 @@ export function operatorsFor(type: Property['type'] | 'title'): Operator[] {
 
 /** Parses a filter; undefined when the text is not a valid expression (the attribute is then kept but ignored). */
 export function parseFilter(text: string | undefined): FilterRule[] | undefined {
-  if (!text?.trim()) return [];
+  return parseFilterWithJoin(text)?.rules;
+}
+/** How the rules of a filter are joined; `and` when there is a single rule or none. */
+export const filterJoin = (text: string | undefined): 'and' | 'or' => parseFilterWithJoin(text)?.join ?? 'and';
+
+function parseFilterWithJoin(text: string | undefined): { rules: FilterRule[]; join: 'and' | 'or' } | undefined {
+  if (!text?.trim()) return { rules: [], join: 'and' };
   const tokens = text.match(/"(?:[^"\\]|\\.)*"|<=|>=|!=|[=<>]|[^\s"=<>!]+/g) ?? [];
   const rules: FilterRule[] = [];
-  let i = 0;
+  let i = 0, join: 'and' | 'or' | undefined;
   const take = (...words: string[]) => { if (words.every((w, n) => tokens[i + n] === w)) { i += words.length; return true; } return false; };
   while (i < tokens.length) {
-    if (rules.length && !take('and')) return undefined;
+    if (rules.length) {
+      const next = take('and') ? 'and' : take('or') ? 'or' : undefined;
+      if (!next || (join && next !== join)) return undefined;
+      join = next;
+    }
     const property = tokens[i++];
     if (!property || !word.test(property)) return undefined;
     const op = take('is', 'not', 'empty') ? 'is not empty' : take('is', 'empty') ? 'is empty' : take('not', 'contains') ? 'not contains' : take('contains') ? 'contains' : (['=', '!=', '<', '>', '<=', '>='] as const).find(o => take(o));
     if (!op) return undefined;
     if (unary.includes(op)) { rules.push({ property, op }); continue; }
     const raw = tokens[i++];
-    if (raw === undefined || raw === 'and') return undefined;
+    if (raw === undefined || raw === 'and' || raw === 'or') return undefined;
     rules.push({ property, op, value: raw.startsWith('"') ? raw.slice(1, -1).replace(/\\(.)/g, '$1') : raw });
   }
-  return rules;
+  return { rules, join: join ?? 'and' };
 }
 
-export function writeFilter(rules: readonly FilterRule[]): string {
+export function writeFilter(rules: readonly FilterRule[], join: 'and' | 'or' = 'and'): string {
   return rules.map(rule => unary.includes(rule.op) ? `${rule.property} ${rule.op}`
-    : `${rule.property} ${rule.op} ${/^[^\s"=<>!]+$/.test(rule.value ?? '') && rule.value !== 'and' ? rule.value : `"${(rule.value ?? '').replace(/["\\]/g, '\\$&')}"`}`).join(' and ');
+    : `${rule.property} ${rule.op} ${/^[^\s"=<>!]+$/.test(rule.value ?? '') && rule.value !== 'and' && rule.value !== 'or' ? rule.value : `"${(rule.value ?? '').replace(/["\\]/g, '\\$&')}"`}`).join(` ${join} `);
 }
 
 export function parseSort(text: string | undefined): SortRule[] {
@@ -108,11 +119,15 @@ function compare(a: CellValue, b: CellValue, property: Property): number {
  * Rows a view shows, in its order. Unknown properties in a rule are ignored (the rule stays in the file);
  * empty values sort last in both directions, as in Notion. `search` matches the title and text values.
  */
-export function queryRows<T extends QueryRow>(rows: readonly T[], properties: readonly Property[], view: { filter?: readonly FilterRule[]; sort?: readonly SortRule[]; search?: string; today?: string }): T[] {
+export function queryRows<T extends QueryRow>(rows: readonly T[], properties: readonly Property[], view: { filter?: readonly FilterRule[]; join?: 'and' | 'or'; sort?: readonly SortRule[]; search?: string; today?: string }): T[] {
   const find = (id: string) => id === 'title' ? titleProperty : properties.find(p => p.id === id);
   const today = view.today ?? new Date().toISOString().slice(0, 10);
   const search = fold(view.search?.trim() ?? '');
-  const shown = rows.filter(row => (view.filter ?? []).every(rule => { const property = find(rule.property); return !property || matches(cell(row, property), rule, property, today); })
+  const test = (row: T, rule: FilterRule) => { const property = find(rule.property); return !property || matches(cell(row, property), rule, property, today); };
+  // Under « Ou », a rule still being written (no value) is left out instead of matching every row.
+  const any = (view.filter ?? []).filter(rule => rule.value || unary.includes(rule.op) || !find(rule.property));
+  const kept = (row: T) => view.join === 'or' ? !any.length || any.some(rule => test(row, rule)) : (view.filter ?? []).every(rule => test(row, rule));
+  const shown = rows.filter(row => kept(row)
     && (!search || [titleProperty, ...properties].some(p => { const value = cell(row, p); return value !== null && typeof value !== 'boolean' && fold(Array.isArray(value) ? value.join(' ') : String(value)).includes(search); })));
   const sorts = (view.sort ?? []).flatMap(rule => { const property = find(rule.property); return property ? [{ property, sign: rule.direction === 'desc' ? -1 : 1 }] : []; });
   if (!sorts.length) return shown;

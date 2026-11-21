@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseDirective, parseAttributes, serializeAttributes, serializeContainer, serializeLeaf, directiveStart, parse, stringify, validate, readAttributes, writeAttributes, defineBlock, createRegistry, readDatabase, readCell, writeCell, newPropertyId, updateProperty, addProperty, newDatabase, reservedKeys, convertValue, optionNames, removeProperty, contactHref, assignUniqueIds, formatUniqueId, numberShare, parseFilter, writeFilter, parseSort, writeSort, queryRows, rowCell, parseCalc, writeCalc, calculate, calculationsFor, serializeLeaf as leaf, type Property } from '../../engine/fotionmark';
+import { parseDirective, parseAttributes, serializeAttributes, serializeContainer, serializeLeaf, directiveStart, parse, stringify, validate, readAttributes, writeAttributes, defineBlock, createRegistry, readDatabase, readCell, writeCell, newPropertyId, updateProperty, addProperty, newDatabase, reservedKeys, convertValue, optionNames, removeProperty, contactHref, assignUniqueIds, formatUniqueId, numberShare, parseFilter, filterJoin, writeFilter, parseSort, writeSort, queryRows, rowCell, parseCalc, writeCalc, calculate, calculationsFor, serializeLeaf as leaf, type Property } from '../../engine/fotionmark';
 
 test('attributes accept bare, quoted and escaped values and round-trip', () => {
   const attributes = parseAttributes('{width=50% title="Deux mots" note=\'a "b"\' flag}');
@@ -135,7 +135,7 @@ test('view filters and sorts parse, round-trip and select rows like Notion', () 
   assert.deepEqual(rules, [{ property: 'status', op: '=', value: 'En cours' }, { property: 'due', op: '<', value: 'today' }, { property: 'tags', op: 'contains', value: 'Urgent' }, { property: 'note', op: 'is empty' }]);
   assert.equal(writeFilter(rules), filter);
   assert.equal(parseFilter('status ='), undefined);
-  assert.equal(parseFilter('status = a or b = c'), undefined);
+  assert.equal(parseFilter('status = a and b = c or d = e'), undefined, 'mixing and/or needs groups');
   assert.deepEqual(parseFilter(''), []);
   assert.deepEqual(parseSort('due:desc, title'), [{ property: 'due', direction: 'desc' }, { property: 'title', direction: 'asc' }]);
   assert.equal(writeSort(parseSort('due:desc,title:asc')), 'due:desc,title:asc');
@@ -255,4 +255,18 @@ test('a number shown as a bar or ring fills value / divideBy, clamped', () => {
   assert.equal(numberShare(4, ring), .4);
   assert.equal(numberShare(150, bar), 1);
   assert.equal(numberShare(-3, bar), 0);
+});
+
+test('filter rules joined by or keep rows matching any rule; a rule being written is left out', () => {
+  const properties: Property[] = [{ id: 'status', name: 'Statut', type: 'status', options: [] }, { id: 'prix', name: 'Prix', type: 'number', options: [] }];
+  const rows = [{ title: 'A', values: { status: 'Terminé', prix: 5 } }, { title: 'B', values: { status: 'En cours', prix: 50 } }, { title: 'C', values: { status: 'Pas commencé', prix: 1 } }];
+  const text = 'status = Terminé or prix > 10';
+  assert.equal(filterJoin(text), 'or');
+  assert.equal(filterJoin('status = Terminé'), 'and');
+  assert.equal(writeFilter(parseFilter(text)!, 'or'), text);
+  assert.equal(writeFilter([{ property: 'status', op: '=', value: 'or' }]), 'status = "or"');
+  const titles = (filter: string) => queryRows(rows, properties, { filter: parseFilter(filter), join: filterJoin(filter) }).map(r => r.title);
+  assert.deepEqual(titles(text), ['A', 'B']);
+  assert.deepEqual(titles('status = Terminé and prix > 10'), []);
+  assert.deepEqual(queryRows(rows, properties, { filter: [{ property: 'status', op: '=', value: 'Terminé' }, { property: 'prix', op: '>' }], join: 'or' }).map(r => r.title), ['A']);
 });

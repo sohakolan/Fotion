@@ -148,7 +148,8 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
       const sorts = () => FotionMark.parseSort(settings().sort as string | undefined);
       const propertyOf = (database: Page, id: string) => id === 'title' ? titleProperty : schemaOf(database).find(p => p.id === id);
       const choices = (database: Page) => [titleProperty, ...schemaOf(database)];
-      const setFilters = (rules: FotionMark.FilterRule[]) => setAttributes({ filter: FotionMark.writeFilter(rules) });
+      const join = () => FotionMark.filterJoin(settings().filter as string | undefined);
+      const setFilters = (rules: FotionMark.FilterRule[], how = join()) => setAttributes({ filter: FotionMark.writeFilter(rules, how) });
       const setSorts = (rules: FotionMark.SortRule[]) => setAttributes({ sort: FotionMark.writeSort(rules) });
       const calcs = () => FotionMark.parseCalc(settings().calc as string | undefined);
 
@@ -233,6 +234,8 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           const dated = property.type === 'date' || property.type === 'edited';
           if (ops.length > 1) head.append(select('Condition du filtre', ops.map(op => [op, (dated && dateLabels[op]) || operatorLabels[op]] as const), rule.op, op => { change({ op: op as FotionMark.Operator }); value.hidden = op.startsWith('is '); }));
           box.append(head);
+          // Notion's « Et » / « Ou » between rules, once there are two.
+          if (filters().length > 1) box.append(select('Lien entre les filtres', [['and', 'Et : toutes les conditions'], ['or', 'Ou : au moins une']], join(), how => setFilters(filters(), how as 'and' | 'or')));
           let value: HTMLElement;
           if (property.type === 'checkbox') value = select('Valeur du filtre', [['true', 'Coché'], ['false', 'Non coché']], rule.value ?? 'true', v => change({ value: v }));
           else if (property.type === 'select' || property.type === 'status' || property.type === 'multi-select') value = select('Valeur du filtre', [['', 'Choisir une option'], ...property.options.map(o => [o.name, o.name] as const)], rule.value ?? '', v => change({ value: v }));
@@ -279,6 +282,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           chip.addEventListener('click', () => sortMenu(chip, database)); chips.append(chip);
         }
         rules.forEach((rule, index) => {
+          if (index && join() === 'or') chips.append(el('span', 'database-chip-join', 'ou'));
           const property = propertyOf(database, rule.property);
           const chip = el('button', `database-chip database-filter-chip${rule.value || rule.op.startsWith('is ') ? ' active' : ''}`); chip.type = 'button';
           const condition = rule.op.startsWith('is ') ? `: ${operatorLabels[rule.op].toLocaleLowerCase()}` : rule.value ? `: ${property?.type === 'checkbox' ? (rule.value === 'true' ? 'coché' : 'non coché') : rule.value}` : '';
@@ -290,7 +294,8 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         return chips;
       }
       /** A new row created under a filter gets the values it asks for, so it stays visible (Notion does the same). */
-      const filterValues = (database: Page) => Object.fromEntries(filters().flatMap(rule => {
+      // Under « Ou » no single value is required, so none is filled in.
+      const filterValues = (database: Page) => join() === 'or' ? {} : Object.fromEntries(filters().flatMap(rule => {
         const property = propertyOf(database, rule.property);
         if (!property || property.id === 'title' || property.type === 'edited' || property.type === 'unique-id' || !rule.value) return [];
         if (rule.op === '=' && property.type !== 'date') return [[property.id, FotionMark.writeCell(property, property.type === 'checkbox' ? rule.value === 'true' : rule.value)]];
@@ -580,7 +585,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         tabs.append(tab);
         const content = el('div', 'database-content');
         const body = () => {
-          const shown = FotionMark.queryRows(rows, schemaOf(database), { filter: filters(), sort: sorts(), search });
+          const shown = FotionMark.queryRows(rows, schemaOf(database), { filter: filters(), join: join(), sort: sorts(), search });
           content.replaceChildren(layout[0] === 'board' ? board(database, properties, shown) : layout[0] === 'table' ? table(database, properties, shown) : layout[0] === 'calendar' ? calendar(database, properties, shown) : pages(database, properties, shown, layout[0]));
           if (!editor.isEditable) freeze(content);
         };

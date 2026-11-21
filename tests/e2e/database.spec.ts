@@ -273,6 +273,20 @@ test('a view filters, sorts and searches its rows and writes them in the directi
   await page.keyboard.press('Escape');
   await expect(view.locator('.database-filter-chip')).toHaveText('Étiquettes: Rouge');
 
+  // A second rule joined by « Ou » keeps rows matching either one; the join is written in the filter.
+  await view.getByRole('button', { name: '+ Filtre' }).click();
+  await page.locator('.filter-menu').getByRole('button', { name: 'Nom' }).click();
+  await page.locator('.filter-rule-menu').getByLabel('Valeur du filtre').fill('Banane');
+  await values().toEqual([]);
+  await page.locator('.filter-rule-menu').getByRole('button', { name: 'Lien entre les filtres' }).click();
+  await page.locator('.filter-rule-menu').getByRole('option', { name: 'Ou : au moins une' }).click();
+  await values().toEqual(['Cerise', 'Banane']);
+  await expect(view.locator('.database-chip-join')).toHaveText('ou');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  expect((await stored(page)).find(p => p.id === host.id)!.content).toContain('filter="tags contains Rouge or title = Banane"');
+  await page.locator('.filter-rule-menu').getByRole('button', { name: 'Supprimer le filtre' }).click();
+  await values().toEqual(['Cerise']);
+
   // The view menu hides a property in this view only; the directive lists the visible ones.
   await view.getByRole('button', { name: 'Options de la vue' }).click();
   await page.locator('.view-menu').getByRole('menuitemcheckbox', { name: 'Étiquettes' }).click();
