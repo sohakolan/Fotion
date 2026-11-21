@@ -1,0 +1,125 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Editor, getSchema, type JSONContent } from '@tiptap/core';
+import { editorExtensions } from '../../ui/features/editor/extensions/editor-extensions';
+import { documentExtensions } from '../../engine';
+import './markdown.test';
+
+/**
+ * FN-311: every block and mark the editor knows comes back from Markdown as it was. The corpus holds one example of
+ * each; a node or mark added to the schema without an example here makes the first test fail.
+ */
+const corpus = `# Titre 1
+
+## Titre 2
+
+### Titre 3
+
+Texte **gras**, *italique*, <u>souligné</u>, ~~barré~~, \`code\`, [lien](https://example.com), <span data-fotion-color="red">rouge</span>, $x^2$ et une ligne\\
+coupée.
+
+Mention [Page cible](./cible.md "fotion:page") et date <time datetime="2026-10-30">30 octobre 2026</time>, wiki [[Notes]] et note[^1].
+
+> Une citation
+
+- puce
+  - imbriquée
+
+1. un
+2. deux
+
+- [ ] à faire
+- [x] fait
+
+---
+
+| A | B |
+| --- | --- |
+| 1 | 2 |
+
+![Légende](attachments/abc-photo.png)
+
+<nav data-fotion-toc></nav>
+
+> [!NOTE]
+> Un encadré
+
+<details>
+<summary>Plier</summary>
+
+Corps
+
+</details>
+
+\`\`\`ts
+const answer = 42;
+\`\`\`
+
+:::columns
+:::column
+Gauche
+:::
+:::column
+Droite
+:::
+:::
+
+Avant le retrait
+
+:::indent
+Retrait
+:::
+
+::link-to-page{page=cible.md}
+
+::database-view{src=base.md}
+
+::video{src="https://www.youtube.com/watch?v=dQw4w9WgXcQ"}
+
+::audio{src=attachments/abc-son.mp3}
+
+::pdf{src=attachments/abc-doc.pdf}
+
+::file{src=attachments/abc-a.txt name=a.txt size=7}
+
+::embed{url=https://example.com/carte}
+
+::bookmark{url=https://example.com}
+
+::breadcrumb
+
+:::button[Ajouter]
+- [ ] nouvelle tâche
+:::
+
+$$
+E = mc^2
+$$
+
+::inconnu{a=1}
+
+<!-- commentaire -->
+
+[^1]: La note.
+`;
+
+// Read and written by the engine (no views); the list of what must be covered comes from the full editor schema.
+const read = (markdown: string) => { const editor = new Editor({ extensions: documentExtensions(), content: markdown, contentType: 'markdown' }); const json = editor.getJSON(), written = editor.getMarkdown(); editor.destroy(); return { json, written }; };
+const used = (json: JSONContent, nodes = new Set<string>(), marks = new Set<string>()) => {
+  if (json.type) nodes.add(json.type);
+  for (const mark of json.marks ?? []) marks.add(mark.type);
+  for (const child of json.content ?? []) used(child, nodes, marks);
+  return { nodes, marks };
+};
+
+test('the round-trip corpus holds every block and mark of the editor', () => {
+  const schema = getSchema(editorExtensions()), { nodes, marks } = used(read(corpus).json);
+  assert.deepEqual(Object.keys(schema.nodes).filter(name => !nodes.has(name)), [], 'nodes without an example');
+  assert.deepEqual(Object.keys(schema.marks).filter(name => !marks.has(name)), [], 'marks without an example');
+});
+
+test('every block and mark is read, written and read back the same, and writing again changes nothing', () => {
+  const first = read(corpus), second = read(first.written);
+  assert.deepEqual(second.json, first.json);
+  assert.equal(second.written, first.written);
+});
