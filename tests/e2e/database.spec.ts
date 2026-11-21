@@ -900,4 +900,14 @@ test('cards keep a manual order stored in the schema: new ones at the end, dragg
   const order = ((await stored(page)).find(p => p.id === database.id)!.database as unknown as { order: string[] }).order;
   expect(order.slice(0, 3)).toEqual([ids[2], ids[0], ids[1]]);
   expect(order).toHaveLength(4);
+
+  // The same order in a table: ⋮⋮ drags a row before another one.
+  await view.getByRole('button', { name: 'Options de la vue' }).click();
+  await page.locator('.view-menu').getByRole('button', { name: 'Tableau' }).click();
+  const names = () => expect.poll(() => view.getByLabel('Nom de la ligne').evaluateAll(inputs => inputs.map(input => (input as HTMLInputElement).value)));
+  await names().toEqual(['Trois', 'Un', 'Deux', '']);
+  const deux = view.locator(`tr[data-row="${ids[1]}"]`);
+  await deux.hover();
+  await deux.locator('.database-row-grip').dragTo(view.locator(`tr[data-row="${ids[2]}"]`));
+  await names().toEqual(['Deux', 'Trois', 'Un', '']);
 });

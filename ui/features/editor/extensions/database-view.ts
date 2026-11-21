@@ -367,6 +367,17 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         const existing = host.pages().filter(page => page.parent === database.id && !page.trashed && !page.template).map(page => page.id);
         host.update(database.id, { database: FotionMark.moveRow(database.database, existing, id, before) });
       };
+      /** Rows dropped on a row go before it, in the manual order (only when the view has no sort). */
+      const reorderable = (target: HTMLElement, database: Page, row: Page) => {
+        target.addEventListener('dragover', event => { if (!sorts().length && event.dataTransfer?.types.includes('application/x-fotion-row')) { event.preventDefault(); target.classList.add('drop-before'); } });
+        target.addEventListener('dragleave', () => target.classList.remove('drop-before'));
+        target.addEventListener('drop', event => {
+          target.classList.remove('drop-before');
+          const id = event.dataTransfer?.getData('application/x-fotion-row');
+          if (!id || id === row.id || sorts().length) return;
+          event.preventDefault(); event.stopPropagation(); place(database, id, row.id);
+        });
+      };
       const newRow = async (database: Page, values?: Record<string, unknown>) => {
         // The view's default template, when it still exists, makes the page (its values under the column's or the filter's).
         const preset = host.pages().find(p => p.id === settings().template && p.parent === database.id && p.template && !p.trashed);
@@ -531,6 +542,14 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           const more = el('button', 'database-open database-row-menu', '⋯'); more.type = 'button'; more.setAttribute('aria-label', `Actions de ${row.title || 'Sans titre'}`);
           more.addEventListener('click', () => rowMenu(more, database, row));
           const actions = el('span', 'database-row-actions'); actions.append(open, more);
+          // ⋮⋮ drags the row; the row itself is draggable only from it, so its fields keep their text selection.
+          if (editor.isEditable && !sorts().length) {
+            const grip = el('span', 'database-open database-row-grip', '⋮⋮'); grip.setAttribute('aria-hidden', 'true');
+            grip.addEventListener('pointerdown', () => { tr.draggable = true; });
+            tr.addEventListener('dragstart', event => event.dataTransfer?.setData('application/x-fotion-row', row.id));
+            tr.addEventListener('dragend', () => { tr.draggable = false; });
+            actions.prepend(grip); reorderable(tr, database, row);
+          }
           if (editor.isEditable) titleCell.append(tick(row.id, `Sélectionner ${row.title || 'Sans titre'}`, selected.has(row.id), on => on ? selected.add(row.id) : selected.delete(row.id)));
           tr.classList.toggle('selected', selected.has(row.id));
           titleCell.append(titleInput(row), actions); tr.append(titleCell);
@@ -641,6 +660,11 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         if (kind === 'gallery') wrap.dataset.size = settings().cardSize as string;
         for (const row of rows) {
           const item = el('div', `database-${kind}-item`); item.dataset.row = row.id; withRowMenu(item, database, row);
+          if (editor.isEditable) {
+            item.draggable = true;
+            item.addEventListener('dragstart', event => event.dataTransfer?.setData('application/x-fotion-row', row.id));
+            reorderable(item, database, row);
+          }
           const title = el('button', 'database-card-title', row.title || 'Sans titre'); title.type = 'button';
           title.prepend(el('span', 'database-card-icon', row.icon || '📄'));
           title.addEventListener('click', () => host.open(row.id));
@@ -796,7 +820,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         dom,
         update(updated) { if (updated.type !== current.type) return false; current = updated; render(); return true; },
         // Keys, clicks and card drags inside the view belong to its fields, not to the document.
-        stopEvent: event => !!(event.target as HTMLElement).closest?.('input, textarea, button, select, .database-card, .database-column, .database-calendar-day, .database-head, .database-list-item, .database-gallery-item, .database-link-action, .database-file'),
+        stopEvent: event => !!(event.target as HTMLElement).closest?.('input, textarea, button, select, .database-table tr, .database-card, .database-column, .database-calendar-day, .database-head, .database-list-item, .database-gallery-item, .database-link-action, .database-file'),
         ignoreMutation: () => true,
         destroy() { lock.disconnect(); editor.off('transaction', changed); dom.removeEventListener('focusout', refocusOut); closePopover(); },
       };
