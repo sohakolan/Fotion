@@ -8,6 +8,13 @@ const layouts = [['table', 'Tableau', '⊞'], ['board', 'Kanban', '▥'], ['list
 const groupable = (property: Property) => property.type === 'select' || property.type === 'status';
 const titleProperty: Property = { id: 'title', name: 'Nom', type: 'text', options: [] };
 const operatorLabels: Record<FotionMark.Operator, string> = { '=': 'Est', '!=': 'N’est pas', '<': 'Inférieur à', '>': 'Supérieur à', '<=': 'Inférieur ou égal à', '>=': 'Supérieur ou égal à', contains: 'Contient', 'not contains': 'Ne contient pas', 'is empty': 'Est vide', 'is not empty': 'N’est pas vide' };
+/** Notion's « Calculer » menu labels, then the short label shown before the result. */
+const calcLabels: Record<FotionMark.Calculation, readonly [string, string]> = {
+  count: ['Tout compter', 'Total'], values: ['Compter les valeurs', 'Valeurs'], unique: ['Compter les valeurs uniques', 'Uniques'],
+  empty: ['Compter les vides', 'Vides'], 'not-empty': ['Compter les non-vides', 'Non vides'], 'percent-empty': ['Pourcentage de vides', 'Vides'],
+  'percent-not-empty': ['Pourcentage de non-vides', 'Non vides'], sum: ['Somme', 'Somme'], average: ['Moyenne', 'Moyenne'], min: ['Min', 'Min'], max: ['Max', 'Max'],
+  checked: ['Cochées', 'Cochées'], unchecked: ['Non cochées', 'Non cochées'], 'percent-checked': ['Pourcentage de cochées', 'Cochées'],
+};
 const dateLabels: Partial<Record<FotionMark.Operator, string>> = { '<': 'Est avant', '>': 'Est après', '<=': 'Est le ou avant', '>=': 'Est le ou après' };
 /** Notion's small dropdown inside a menu: the current choice with ⌄, the choices listed under it, ✓ on the chosen one. */
 const select = (label: string, choices: readonly (readonly [string, string])[], value: string, onChange: (value: string) => void) => {
@@ -113,6 +120,31 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
       const choices = (database: Page) => [titleProperty, ...schemaOf(database)];
       const setFilters = (rules: FotionMark.FilterRule[]) => setAttributes({ filter: FotionMark.writeFilter(rules) });
       const setSorts = (rules: FotionMark.SortRule[]) => setAttributes({ sort: FotionMark.writeSort(rules) });
+      const calcs = () => FotionMark.parseCalc(settings().calc as string | undefined);
+
+      /** A table footer cell: « Calculer » (shown on hover) or the chosen calculation and its result on the shown rows. */
+      function calcCell(property: Property, rows: Page[]) {
+        const td = el('td', 'database-calc'), button = el('button', 'database-calc-button'); button.type = 'button';
+        const kind = calcs()[property.id];
+        button.setAttribute('aria-label', `Calculer la colonne « ${property.name} »`);
+        if (kind) {
+          const result = FotionMark.calculate(rows, property, kind);
+          const text = result === undefined ? '—' : `${result.toLocaleString('fr-FR', { maximumFractionDigits: kind.startsWith('percent') ? 1 : 2 })}${kind.startsWith('percent') ? ' %' : ''}`;
+          button.append(el('span', 'database-calc-label', calcLabels[kind][1]), el('span', 'database-calc-value', text));
+        } else button.append(el('span', 'database-calc-label', 'Calculer ⌄'));
+        button.classList.toggle('empty', !kind);
+        button.addEventListener('click', () => openPopover(button, 'calc-menu', box => {
+          const choice = (label: string, value: FotionMark.Calculation | undefined) => {
+            const item = el('button', 'kit-menu-item', label); item.type = 'button';
+            if (kind === value) item.append(el('span', 'database-menu-check', '✓'));
+            item.addEventListener('click', () => { closePopover(); const next = { ...calcs() }; if (value) next[property.id] = value; else delete next[property.id]; setAttributes({ calc: FotionMark.writeCalc(next) }); });
+            box.append(item);
+          };
+          choice('Aucun', undefined);
+          for (const option of FotionMark.calculationsFor(property.id === 'title' ? 'title' : property.type)) choice(calcLabels[option][0], option);
+        }));
+        td.append(button); return td;
+      }
       const propertyLabel = (property: Property) => { const label = el('span', 'database-menu-label'); label.append(el('span', 'database-type-icon', property.id === 'title' ? 'Aa' : typeIcons[property.type]), property.name); return label; };
 
       /** Notion's « Trier » menu: one line per sort (property, direction, ×), then « + Ajouter un tri ». */
@@ -267,7 +299,10 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           for (const property of properties) { const td = el('td', `database-cell database-cell-${property.type}`); td.append(valueEditor(host, database, row, property)); tr.append(td); }
           tr.append(el('td', 'database-cell')); body.append(tr);
         }
-        table.append(thead, body); scroll.append(table);
+        const foot = el('tfoot'), sums = el('tr');
+        sums.append(calcCell(titleProperty, rows), ...properties.map(property => calcCell(property, rows)), el('td', 'database-calc'));
+        foot.append(sums);
+        table.append(thead, body, foot); scroll.append(table);
         const button = el('button', 'database-new-row', '+ Nouvelle page'); button.type = 'button';
         button.addEventListener('click', () => void newRow(database));
         scroll.append(button);

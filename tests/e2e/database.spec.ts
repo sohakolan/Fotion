@@ -308,3 +308,30 @@ test('a calendar places pages on their date, creates one on a day and moves it b
   await view.getByRole('button', { name: 'Aujourd’hui' }).click();
   await expect(view.locator(`.database-calendar-day[data-day="${eleventh}"] .database-calendar-card`)).toHaveCount(1);
 });
+
+test('a table footer calculates a column on the shown rows and stores the choice in the directive', async ({ page }) => {
+  const host = await createDocument(page, 'Budget');
+  await slash(page, '/vue tableau', 'Vue tableau');
+  const view = page.locator('.fm-database-view');
+  await view.getByRole('button', { name: 'Ajouter une propriété' }).click();
+  await page.locator('.database-menu').getByRole('button', { name: 'Nombre' }).click();
+  for (const [name, amount] of [['Loyer', '800'], ['Courses', '250,5']]) {
+    await view.getByRole('button', { name: '+ Nouvelle page' }).click();
+    const title = view.getByLabel('Nom de la ligne').last();
+    await expect(title).toBeFocused();
+    await title.fill(name); await title.press('Enter');
+    await view.getByLabel(`Nombre de ${name}`).fill(amount); await view.getByLabel(`Nombre de ${name}`).press('Enter');
+  }
+  await view.getByRole('button', { name: 'Calculer la colonne « Nombre »' }).click();
+  await page.locator('.calc-menu').getByRole('button', { name: 'Somme' }).click();
+  await expect(view.getByRole('button', { name: 'Calculer la colonne « Nombre »' })).toHaveText('Somme1 050,5');
+  // « Calculer » shows only while the pointer is over the table.
+  await view.locator('.database-table').hover();
+  await view.getByRole('button', { name: 'Calculer la colonne « Nom »' }).click();
+  await page.locator('.calc-menu').getByRole('button', { name: 'Tout compter' }).click();
+  await expect(view.getByRole('button', { name: 'Calculer la colonne « Nom »' })).toHaveText('Total2');
+  await page.screenshot({ path: test.info().outputPath('database-calc.png') });
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const content = (await stored(page)).find(p => p.id === host.id)!.content;
+  expect(content).toContain("calc=nombre:sum,title:count}");
+});

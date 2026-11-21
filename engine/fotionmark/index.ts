@@ -12,6 +12,7 @@ export { createRegistry, type Registry } from './schema/registry.ts';
 export { hasErrors, type Diagnostic } from './schema/validate.ts';
 export { blocks } from './blocks/index.ts';
 export { propertyTypes, reservedKeys, defaultStatusOptions, readDatabase, readCell, writeCell, newPropertyId, nextOptionColor, updateProperty, addProperty, removeProperty, convertValue, optionNames, newDatabase, newBoardDatabase, newCalendarDatabase, type PropertyType, type PropertyOption, type Property, type CellValue, type DatabaseReading } from './database/properties.ts';
+export { calculations, calculationsFor, parseCalc, writeCalc, calculate, type Calculation } from './database/calculate.ts';
 export { operators, operatorsFor, parseFilter, writeFilter, parseSort, writeSort, queryRows, type Operator, type FilterRule, type SortRule, type QueryRow } from './database/query.ts';
 
 /** Validates a tree against the built-in registry. */

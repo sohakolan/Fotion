@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseDirective, parseAttributes, serializeAttributes, serializeContainer, serializeLeaf, directiveStart, parse, stringify, validate, readAttributes, writeAttributes, defineBlock, createRegistry, readDatabase, readCell, writeCell, newPropertyId, updateProperty, addProperty, newDatabase, reservedKeys, convertValue, optionNames, removeProperty, parseFilter, writeFilter, parseSort, writeSort, queryRows, serializeLeaf as leaf, type Property } from '../../engine/fotionmark';
+import { parseDirective, parseAttributes, serializeAttributes, serializeContainer, serializeLeaf, directiveStart, parse, stringify, validate, readAttributes, writeAttributes, defineBlock, createRegistry, readDatabase, readCell, writeCell, newPropertyId, updateProperty, addProperty, newDatabase, reservedKeys, convertValue, optionNames, removeProperty, parseFilter, writeFilter, parseSort, writeSort, queryRows, parseCalc, writeCalc, calculate, calculationsFor, serializeLeaf as leaf, type Property } from '../../engine/fotionmark';
 
 test('attributes accept bare, quoted and escaped values and round-trip', () => {
   const attributes = parseAttributes('{width=50% title="Deux mots" note=\'a "b"\' flag}');
@@ -168,4 +168,28 @@ test('view filters and sorts parse, round-trip and select rows like Notion', () 
   assert.deepEqual(titles({ sort: parseSort('status:asc,title:desc') }), ['Gamma', 'Delta', 'Béta', 'Alpha']);
   assert.deepEqual(titles({ search: 'client' }), ['Delta']);
   assert.deepEqual(titles({ search: 'beta' }), ['Béta']);
+});
+
+test('column calculations parse, round-trip and compute on the shown rows like Notion', () => {
+  const price: Property = { id: 'price', name: 'Prix', type: 'number', options: [] };
+  const done: Property = { id: 'done', name: 'Fait', type: 'checkbox', options: [] };
+  const tags: Property = { id: 'tags', name: 'Étiquettes', type: 'multi-select', options: [] };
+  const rows = [{ title: 'A', values: { price: 10, done: true, tags: ['x', 'y'] } }, { title: '', values: { price: 30, tags: ['x'] } }, { title: 'C', values: { price: 'abc' } }, { title: 'D' }];
+  assert.deepEqual(parseCalc('title:count,price:sum,done:bogus,Bad:sum'), { title: 'count', price: 'sum' });
+  assert.equal(writeCalc(parseCalc('price:average,done:percent-checked')), 'price:average,done:percent-checked');
+  assert.deepEqual(calculationsFor('checkbox'), ['count', 'checked', 'unchecked', 'percent-checked']);
+  assert.ok(calculationsFor('number').includes('sum') && !calculationsFor('text').includes('sum'));
+  const title: Property = { id: 'title', name: 'Nom', type: 'text', options: [] };
+  assert.equal(calculate(rows, title, 'count'), 4);
+  assert.equal(calculate(rows, title, 'empty'), 1);
+  assert.equal(calculate(rows, title, 'percent-not-empty'), 75);
+  // A mistyped value ('abc') is neither summed nor counted as filled.
+  assert.equal(calculate(rows, price, 'sum'), 40);
+  assert.equal(calculate(rows, price, 'average'), 20);
+  assert.equal(calculate(rows, price, 'not-empty'), 2);
+  assert.equal(calculate([], price, 'min'), undefined);
+  assert.equal(calculate(rows, done, 'checked'), 1);
+  assert.equal(calculate(rows, done, 'percent-checked'), 25);
+  assert.equal(calculate(rows, tags, 'values'), 3);
+  assert.equal(calculate(rows, tags, 'unique'), 2);
 });

@@ -118,7 +118,7 @@ Le plus gros chantier de parité. **Aucune interface avant que FM-053 à FM-058 
 - [ ] **FM-072** [PARTIEL] Tris `sort="due:asc,priority:desc"` et groupes `groupBy`, `subGroupBy`, `hideEmpty` (FN-218 à FN-220).
 - [ ] **FM-073** Paramètres propres à chaque disposition : `cardSize`, `cover`, `dateProperty`, `scale`, `chartType`… déclarés en `enum` (FN-206 à FN-211).
 - [ ] **FM-074** Largeur des colonnes et ordre manuel des cartes : `columnWidths` et ordre stocké dans le schéma, pas dans chaque ligne (FN-203, FN-219).
-- [ ] **FM-075** Calculs de pied de colonne `calc="price:sum,done:percent-checked"` (FN-224).
+- [ ] **FM-075** [PARTIEL] Calculs de pied de colonne `calc="price:sum,done:percent-checked"` (FN-224).
 
 ### Modèles
 

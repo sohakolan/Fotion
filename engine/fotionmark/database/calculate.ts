@@ -1,0 +1,47 @@
+import { readCell, type Property } from './properties.ts';
+import type { QueryRow } from './query.ts';
+
+/**
+ * Column calculations of a table view (Notion's « Calculer »), stored as `calc="title:count,price:sum,done:percent-checked"`.
+ * Results are computed on the rows the view shows, never written.
+ */
+export const calculations = ['count', 'values', 'unique', 'empty', 'not-empty', 'percent-empty', 'percent-not-empty', 'sum', 'average', 'min', 'max', 'checked', 'unchecked', 'percent-checked'] as const;
+export type Calculation = typeof calculations[number];
+
+/** Calculations Notion offers for a property type; `title` behaves as text. */
+export function calculationsFor(type: Property['type'] | 'title'): Calculation[] {
+  if (type === 'checkbox') return ['count', 'checked', 'unchecked', 'percent-checked'];
+  const common: Calculation[] = ['count', 'values', 'unique', 'empty', 'not-empty', 'percent-empty', 'percent-not-empty'];
+  return type === 'number' ? [...common, 'sum', 'average', 'min', 'max'] : common;
+}
+
+/** Unknown entries are dropped from the reading (the attribute itself is kept until the next change). */
+export function parseCalc(text: string | undefined): Record<string, Calculation> {
+  return Object.fromEntries((text ?? '').split(',').map(part => part.trim().split(':'))
+    .filter(([id, kind]) => /^[a-z][a-z0-9-]{0,63}$/.test(id ?? '') && (calculations as readonly string[]).includes(kind)));
+}
+export const writeCalc = (calc: Record<string, Calculation>) => Object.entries(calc).map(([id, kind]) => `${id}:${kind}`).join(',');
+
+/** Result of a calculation; percentages are 0–100; undefined when there is nothing to compute (min of no number). */
+export function calculate(rows: readonly QueryRow[], property: Property, kind: Calculation): number | undefined {
+  const values = rows.map(row => property.id === 'title' ? row.title || null : readCell(property, row.values?.[property.id]) ?? null);
+  const filled = values.filter(v => v !== null && v !== false && !(Array.isArray(v) && !v.length));
+  const numbers = values.filter((v): v is number => typeof v === 'number');
+  const percent = (part: number) => rows.length ? part / rows.length * 100 : 0;
+  switch (kind) {
+    case 'count': return rows.length;
+    case 'values': return filled.flatMap(v => Array.isArray(v) ? v : [v]).length;
+    case 'unique': return new Set(filled.flatMap(v => Array.isArray(v) ? v : [v])).size;
+    case 'empty': return rows.length - filled.length;
+    case 'not-empty': return filled.length;
+    case 'percent-empty': return percent(rows.length - filled.length);
+    case 'percent-not-empty': return percent(filled.length);
+    case 'sum': return numbers.reduce((a, b) => a + b, 0);
+    case 'average': return numbers.length ? numbers.reduce((a, b) => a + b, 0) / numbers.length : undefined;
+    case 'min': return numbers.length ? Math.min(...numbers) : undefined;
+    case 'max': return numbers.length ? Math.max(...numbers) : undefined;
+    case 'checked': return values.filter(v => v === true).length;
+    case 'unchecked': return values.filter(v => v !== true).length;
+    case 'percent-checked': return percent(values.filter(v => v === true).length);
+  }
+}
