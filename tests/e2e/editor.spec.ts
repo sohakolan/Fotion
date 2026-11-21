@@ -2067,3 +2067,21 @@ test('undo outside the text takes back an icon change, redo gives it again', asy
   await page.locator('.prose p').click(); await page.keyboard.press('ControlOrMeta+z');
   await expect(icon).toHaveText('🚀');
 });
+
+test('a mixed selection shows bold as not pressed; bold applies to all, then removes from all; marks combine', async ({ page }) => {
+  await createDocument(page, 'un **deux** trois');
+  await page.locator('.prose p').click(); await page.waitForTimeout(100);
+  await page.keyboard.press('ControlOrMeta+a');
+  const toolbar = page.getByRole('toolbar', { name: 'Mise en forme' });
+  const bold = toolbar.getByRole('button', { name: 'Gras' }), italic = toolbar.getByRole('button', { name: 'Italique' });
+  await expect(bold).toHaveAttribute('aria-pressed', 'false');
+  await bold.click();
+  await expect(page.locator('.prose p')).toHaveJSProperty('innerHTML', '<strong>un deux trois</strong>');
+  await expect(bold).toHaveAttribute('aria-pressed', 'true');
+  await italic.click();
+  await expect(bold).toHaveAttribute('aria-pressed', 'true');
+  await expect(italic).toHaveAttribute('aria-pressed', 'true');
+  await bold.click();
+  await expect(page.locator('.prose p')).toHaveJSProperty('innerHTML', '<em>un deux trois</em>');
+  await expect(bold).toHaveAttribute('aria-pressed', 'false');
+});

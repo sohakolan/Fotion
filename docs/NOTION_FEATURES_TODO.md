@@ -66,7 +66,7 @@ Références : [S01](NOTION_REFERENCE.md#s01), [S05](NOTION_REFERENCE.md#s05).
 Références : [S01](NOTION_REFERENCE.md#s01), [S03](NOTION_REFERENCE.md#s03), [S05](NOTION_REFERENCE.md#s05).
 
 - [ ] **FN-044** [PARTIEL] Appliquer et retirer gras, italique, souligné, barré et code en ligne.
-- [ ] **FN-045** Gérer les combinaisons de marques et les états mixtes dans une sélection.
+- [x] **FN-045** Gérer les combinaisons de marques et les états mixtes dans une sélection : une sélection en partie en gras montre Gras non enfoncé ; un clic met tout en gras, un second retire de tout ; les marques se combinent (gras + italique) ; les boutons exposent leur état (`aria-pressed`) ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [ ] **FN-046** [PARTIEL] Créer, modifier et supprimer un lien avec un formulaire contextuel.
 - [ ] **FN-047** [PARTIEL] Ouvrir/copier un lien, afficher sa destination et détecter les liens internes.
 - [ ] **FN-048** [PARTIEL] Appliquer les couleurs de texte et de fond proposées par la référence.

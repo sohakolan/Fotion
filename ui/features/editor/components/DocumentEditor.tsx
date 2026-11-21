@@ -701,11 +701,11 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
     <Show when={ready() && props.editable}><BlockControls editor={editor} onMenu={openBlockMenu} onAdd={insertBelow} onDropOnPage={(positions, id, copy) => void sendBlocksTo(positions, id, copy)}/></Show>
     <Show when={selection()}>{position => <div class="bubble-menu" role="toolbar" aria-label="Mise en forme" style={{ left: `${position().x}px`, top: `${position().y}px` }} onMouseDown={e => e.preventDefault()}>
       <button title="Transformer en titre" onClick={() => { const block = blockAt(editor.state.doc, caretPosition(editor)); if (block) { openBlockMenu(block, position().x, position().y + 38); setTransform(true); } }}>{editor?.isActive('heading') ? `Titre ${editor.getAttributes('heading').level}` : 'Texte'} <ChevronDown size={12}/></button><span class="menu-separator"/>
-      <button aria-label="Gras" classList={{ active: active('bold') }} onClick={() => editor.chain().focus().toggleBold().run()}><Bold size={16}/></button>
-      <button aria-label="Italique" classList={{ active: active('italic') }} onClick={() => editor.chain().focus().toggleItalic().run()}><Italic size={16}/></button>
-      <button aria-label="Souligné" classList={{ active: active('underline') }} onClick={() => editor.chain().focus().toggleUnderline().run()}><Underline size={16}/></button>
-      <button aria-label="Barré" classList={{ active: active('strike') }} onClick={() => editor.chain().focus().toggleStrike().run()}><Strikethrough size={16}/></button>
-      <button aria-label="Code en ligne" classList={{ active: active('code') }} onClick={() => editor.chain().focus().toggleCode().run()}><Code size={16}/></button>
+      <button aria-label="Gras" classList={{ active: active('bold') }} aria-pressed={active('bold')} onClick={() => editor.chain().focus().toggleBold().run()}><Bold size={16}/></button>
+      <button aria-label="Italique" classList={{ active: active('italic') }} aria-pressed={active('italic')} onClick={() => editor.chain().focus().toggleItalic().run()}><Italic size={16}/></button>
+      <button aria-label="Souligné" classList={{ active: active('underline') }} aria-pressed={active('underline')} onClick={() => editor.chain().focus().toggleUnderline().run()}><Underline size={16}/></button>
+      <button aria-label="Barré" classList={{ active: active('strike') }} aria-pressed={active('strike')} onClick={() => editor.chain().focus().toggleStrike().run()}><Strikethrough size={16}/></button>
+      <button aria-label="Code en ligne" classList={{ active: active('code') }} aria-pressed={active('code')} onClick={() => editor.chain().focus().toggleCode().run()}><Code size={16}/></button>
       <button aria-label="Ajouter un lien" onClick={link}><Link size={16}/></button>
       <span class="menu-separator"/>
       <button aria-label="Couleur du texte et du fond" aria-haspopup="menu" aria-expanded={!!colorMenu()} onClick={openColors}><span class="color-letter">A</span><ChevronDown size={12}/></button>
