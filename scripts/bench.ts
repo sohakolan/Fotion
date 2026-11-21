@@ -1,7 +1,8 @@
 /**
  * Measures on reference vaults (FN-322): reading the vault, indexing and searching, opening a long page, saving it,
  * a key typed and a block moved. Synthetic vaults of 100, 1 000 and 3 000 pages in a temporary folder, removed after.
- * Run: npm run bench. Times in milliseconds (median of repeats where it matters), on this machine.
+ * Run: npm run bench (memory figures need `--expose-gc`, set in the npm script). Times in milliseconds (median of
+ * repeats where it matters), memory in megabytes of JavaScript heap, on this machine.
  */
 import { createRequire } from 'node:module';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -20,6 +21,7 @@ const { Editor } = await import('@tiptap/core');
 const { editorExtensions } = await import('../ui/features/editor/extensions/editor-extensions');
 const { blockAt, moveBlockTransaction } = await import('../engine/operations/block-move');
 
+const heap = () => { (globalThis as { gc?: () => void }).gc?.(); return process.memoryUsage().heapUsed / 1024 / 1024; };
 const time = (run: () => unknown) => { const start = performance.now(); run(); return performance.now() - start; };
 const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
 const round = (ms: number) => ms < 10 ? ms.toFixed(1) : String(Math.round(ms));
@@ -33,11 +35,14 @@ for (const count of [100, 1000, 3000]) {
     for (let i = 0; i < count; i++) writeFileSync(join(root, `page-${i}.md`), page(i, 20));
     const vault = new Vault(root);
     let pages: ReturnType<typeof vault.list> = [];
+    const empty = heap();
     const read = time(() => { pages = vault.list(); });
+    const loaded = heap();
     const index = new PageIndex();
     const indexed = time(() => index.update(pages));
+    const withIndex = heap();
     const search = median(Array.from({ length: 5 }, (_, n) => time(() => index.search(pages, `repère${n}`))));
-    rows.push([`${count} pages`, round(read), round(indexed), round(search)]);
+    rows.push([`${count} pages`, round(read), round(indexed), round(search), (loaded - empty).toFixed(1), (withIndex - loaded).toFixed(1)]);
   } finally { rmSync(root, { recursive: true, force: true }); }
 }
 
@@ -52,6 +57,7 @@ const move = median(Array.from({ length: 20 }, () => time(() => {
 })));
 editor.destroy();
 
-console.log('Coffre (ms)          lecture   index   recherche');
-for (const [name, read, indexed, search] of rows) console.log(`${name.padEnd(20)} ${read.padStart(7)} ${indexed.padStart(7)} ${search.padStart(11)}`);
+console.log('Coffre               lecture   index   recherche   mémoire pages   mémoire index');
+console.log('                         ms      ms          ms              Mo              Mo');
+for (const [name, read, indexed, search, pagesMb, indexMb] of rows) console.log(`${name.padEnd(20)} ${read.padStart(7)} ${indexed.padStart(7)} ${search.padStart(11)} ${pagesMb.padStart(15)} ${indexMb.padStart(15)}`);
 console.log(`\nPage de 3 000 paragraphes (ms) : ouverture ${round(open)}, enregistrement (Markdown) ${round(save)}, touche ${round(key)}, déplacement de bloc ${round(move)}`);

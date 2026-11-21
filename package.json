@@ -12,7 +12,7 @@
     "test:ui": "npm run build && node scripts/check-ui.mjs",
     "test:browser": "npm run build && playwright test",
     "check:architecture": "node scripts/check-architecture.mjs",
-    "bench": "tsx scripts/bench.ts"
+    "bench": "node --expose-gc --import tsx scripts/bench.ts"
   },
   "dependencies": {
     "@tiptap/core": "latest",
