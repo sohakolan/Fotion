@@ -13,10 +13,24 @@ export interface PropertyOption { name: string; color: string; group?: 'todo' | 
 /** Notion's number formats: plain, with thousands separators, percent (0.5 → 50 %), euro, dollar. */
 export const numberFormats = ['number', 'comma', 'percent', 'euro', 'dollar'] as const;
 export type NumberFormat = typeof numberFormats[number];
+/** Notion's « Format de date »: full (« 20 novembre 2026 »), day/month/year, year/month/day, relative (« Demain »). */
+export const dateFormats = ['full', 'dmy', 'ymd', 'relative'] as const;
+export type DateFormat = typeof dateFormats[number];
+
+/** A date value as its property shows it; `today` (local ISO day) anchors the relative format. The time, if any, follows. */
+export function formatDateValue(value: string, format: DateFormat = 'full', today = new Date().toLocaleDateString('sv-SE')): string {
+  const [y, m, d] = value.slice(0, 10).split('-'), time = value.length > 10 ? ` ${value.slice(11, 16)}` : '';
+  const full = () => new Date(`${value.slice(0, 10)}T00:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  const shift = (days: number) => { const [ty, tm, td] = today.split('-').map(Number); return new Date(Date.UTC(ty, tm - 1, td + days)).toISOString().slice(0, 10); };
+  const relative = { [shift(0)]: 'Aujourd’hui', [shift(1)]: 'Demain', [shift(-1)]: 'Hier' }[value.slice(0, 10)];
+  const day = format === 'dmy' ? `${d}/${m}/${y}` : format === 'ymd' ? `${y}/${m}/${d}` : format === 'relative' && relative ? relative : full();
+  return day + time;
+}
+
 /** Notion's « Afficher comme » for a number: the value, or a bar or ring filled to value / divideBy. */
 export const numberDisplays = ['number', 'bar', 'ring'] as const;
 export type NumberDisplay = typeof numberDisplays[number];
-export interface Property { id: string; name: string; type: PropertyType; options: PropertyOption[]; format?: NumberFormat; display?: NumberDisplay; divideBy?: number; prefix?: string; next?: number; target?: string; reciprocal?: string;
+export interface Property { id: string; name: string; type: PropertyType; options: PropertyOption[]; format?: NumberFormat; display?: NumberDisplay; divideBy?: number; prefix?: string; next?: number; target?: string; reciprocal?: string; dateFormat?: DateFormat;
   /** Rollup: the relation it follows, the property of the related pages (`title` for their name), and what it shows. */
   rollup?: { relation: string; property: string; calc: string } }
 /** Empty is null; a value of the wrong type reads as undefined and stays untouched in the file. */
@@ -60,11 +74,12 @@ export function readDatabase(raw: unknown): DatabaseReading | undefined {
       ...(typeof entry.prefix === 'string' && uniquePrefix.test(entry.prefix) ? { prefix: entry.prefix } : {}),
       ...(Number.isInteger(entry.next) && (entry.next as number) > 0 ? { next: entry.next as number } : {}),
     };
+    const dateFormat = type === 'date' && (dateFormats as readonly string[]).includes(entry.dateFormat as string) && entry.dateFormat !== 'full' ? { dateFormat: entry.dateFormat as DateFormat } : {};
     const target = type === 'relation' && typeof entry.target === 'string' && readValue({ type: 'page' }, entry.target) !== undefined
       ? { target: entry.target, ...(typeof entry.reciprocal === 'string' && propertyId.test(entry.reciprocal) ? { reciprocal: entry.reciprocal } : {}) } : {};
     const rollup = type === 'rollup' && record(entry.rollup) && typeof entry.rollup.relation === 'string' && typeof entry.rollup.property === 'string' && typeof entry.rollup.calc === 'string'
       ? { rollup: { relation: entry.rollup.relation, property: entry.rollup.property, calc: entry.rollup.calc } } : {};
-    properties.push({ id: entry.id, name: typeof entry.name === 'string' && entry.name ? entry.name : entry.id, type, options: type === 'status' && !options.length ? defaultStatusOptions : options, ...format, ...counter, ...target, ...rollup });
+    properties.push({ id: entry.id, name: typeof entry.name === 'string' && entry.name ? entry.name : entry.id, type, options: type === 'status' && !options.length ? defaultStatusOptions : options, ...format, ...counter, ...target, ...rollup, ...dateFormat });
   });
   return { properties, problems };
 }

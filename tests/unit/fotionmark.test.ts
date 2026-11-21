@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseDirective, parseAttributes, serializeAttributes, serializeContainer, serializeLeaf, directiveStart, parse, stringify, validate, readAttributes, writeAttributes, defineBlock, createRegistry, readDatabase, readCell, writeCell, newPropertyId, updateProperty, addProperty, newDatabase, reservedKeys, convertValue, optionNames, removeProperty, contactHref, assignUniqueIds, formatUniqueId, numberShare, fileLink, isImageFile, mirrorRelation, moveRow, rowOrder, parseFilter, filterJoin, writeFilter, resolveDay, parseSort, writeSort, queryRows, rowCell, parseCalc, writeCalc, calculate, calculationsFor, rollupValue, serializeLeaf as leaf, type Property } from '../../engine/fotionmark';
+import { parseDirective, parseAttributes, serializeAttributes, serializeContainer, serializeLeaf, directiveStart, parse, stringify, validate, readAttributes, writeAttributes, defineBlock, createRegistry, readDatabase, readCell, writeCell, newPropertyId, updateProperty, addProperty, newDatabase, reservedKeys, convertValue, optionNames, removeProperty, contactHref, assignUniqueIds, formatUniqueId, numberShare, fileLink, isImageFile, mirrorRelation, moveRow, rowOrder, formatDateValue, parseFilter, filterJoin, writeFilter, resolveDay, parseSort, writeSort, queryRows, rowCell, parseCalc, writeCalc, calculate, calculationsFor, rollupValue, serializeLeaf as leaf, type Property } from '../../engine/fotionmark';
 
 test('attributes accept bare, quoted and escaped values and round-trip', () => {
   const attributes = parseAttributes('{width=50% title="Deux mots" note=\'a "b"\' flag}');
@@ -351,4 +351,16 @@ test('a manual row order lives in the schema and orders unsorted views', () => {
   assert.deepEqual(queryRows(rows, [], { order: ['c', 'a'] }).map(r => r.title), ['C', 'A', 'B', 'D']);
   assert.deepEqual(queryRows(rows, [], { order: ['c', 'a'], sort: [{ property: 'title', direction: 'asc' }] }).map(r => r.title), ['A', 'B', 'C', 'D']);
   assert.deepEqual(rowOrder({ properties: [], order: 'x' }), []);
+});
+
+test('date formats change how a date shows, never the stored value', () => {
+  assert.equal(formatDateValue('2026-11-20'), '20 novembre 2026');
+  assert.equal(formatDateValue('2026-11-20T14:30', 'dmy'), '20/11/2026 14:30');
+  assert.equal(formatDateValue('2026-11-20', 'ymd'), '2026/11/20');
+  assert.equal(formatDateValue('2026-11-21', 'relative', '2026-11-21'), 'Aujourd’hui');
+  assert.equal(formatDateValue('2026-12-01', 'relative', '2026-11-30'), 'Demain');
+  assert.equal(formatDateValue('2026-11-20', 'relative', '2026-11-21'), 'Hier');
+  assert.equal(formatDateValue('2026-11-25', 'relative', '2026-11-21'), '25 novembre 2026');
+  const [kept, plain, odd] = readDatabase({ properties: [{ id: 'a', type: 'date', dateFormat: 'dmy' }, { id: 'b', type: 'date', dateFormat: 'full' }, { id: 'c', type: 'date', dateFormat: 'mdy' }] })!.properties;
+  assert.deepEqual([kept.dateFormat, plain.dateFormat, odd.dateFormat], ['dmy', undefined, undefined]);
 });

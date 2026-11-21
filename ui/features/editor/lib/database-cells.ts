@@ -343,7 +343,7 @@ export function valueEditor(host: DatabaseHost, database: Page, row: Page, prope
     wrap.append(edit); return wrap;
   }
   if (property.type === 'date') {
-    const button = el('button', 'database-value database-date', typeof value === 'string' ? `${formatDay(value)}${value.length > 10 ? ` ${value.slice(11, 16)}` : ''}` : ''); button.type = 'button'; button.setAttribute('aria-label', label);
+    const button = el('button', 'database-value database-date', typeof value === 'string' ? FotionMark.formatDateValue(value, property.dateFormat) : ''); button.type = 'button'; button.setAttribute('aria-label', label);
     if (value === null && options.placeholder) button.append(el('span', 'database-empty', options.placeholder));
     button.addEventListener('click', () => datePicker(button, { host, database: database.id, row: row.id, property: property.id }));
     return button;
@@ -486,6 +486,14 @@ export function propertyMenu(anchor: HTMLElement, host: DatabaseHost, databaseId
         closePopover();
       });
       box.append(el('div', 'popover-heading', 'Préfixe'), prefix);
+    }
+    if (property.type === 'date') {
+      box.append(el('div', 'popover-heading', 'Format de date'));
+      for (const [format, text] of [['full', 'Complet'], ['dmy', 'Jour/Mois/Année'], ['ymd', 'Année/Mois/Jour'], ['relative', 'Relatif']] as const) {
+        const label = el('span', 'database-menu-label', text);
+        if (format === (property.dateFormat ?? 'full')) label.append(el('span', 'database-menu-check', '✓'));
+        box.append(item(label, () => { host.update(database.id, { database: FotionMark.updateProperty(database.database, property.id, { dateFormat: format }) }); closePopover(); }));
+      }
     }
     if (property.type === 'number') {
       box.append(el('div', 'popover-heading', 'Afficher comme'));

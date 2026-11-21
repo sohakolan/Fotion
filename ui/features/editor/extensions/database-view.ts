@@ -741,7 +741,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           if (property.type === 'files') { (value as string[]).forEach(source => values.append(el('span', 'database-item-value', `📎 ${FotionMark.fileLink(source).name}`))); continue; }
           if (property.type === 'unique-id') { values.append(el('span', 'database-item-value', FotionMark.formatUniqueId(property, Number(value)))); continue; }
           if (property.type === 'select' || property.type === 'multi-select' || property.type === 'status') FotionMark.optionNames(value).forEach(n => values.append(pill(property, n)));
-          else values.append(el('span', 'database-item-value', property.type === 'checkbox' ? `☑ ${property.name}` : typeof value === 'number' ? FotionMark.formatNumber(value, property.format) : String(value)));
+          else values.append(el('span', 'database-item-value', property.type === 'checkbox' ? `☑ ${property.name}` : typeof value === 'number' ? FotionMark.formatNumber(value, property.format) : property.type === 'date' ? FotionMark.formatDateValue(String(value), property.dateFormat) : String(value)));
         }
         return values;
       }

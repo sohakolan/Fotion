@@ -1086,3 +1086,20 @@ test('a form view collects an answer as a new page of the database', async ({ pa
   expect(answer).toMatchObject({ title: 'Camille', values: { age: 12, atelier: 'Dessin', repas: true, jour: '2026-12-05', ref: 1 } });
   expect((await stored(page)).find(p => p.title === 'Formulaire d’inscription')!.content).toContain('required=title,atelier');
 });
+
+test('a date property can show its dates as day/month/year or relative to today', async ({ page }) => {
+  const today = new Date().toLocaleDateString('sv-SE'), [y, m, d] = today.split('-');
+  const database = await post(page, { title: 'Agenda formats', database: { properties: [{ id: 'quand', name: 'Quand', type: 'date' }] } });
+  await post(page, { title: 'Point', parent: database.id, values: { quand: `${today}T10:00` } });
+  await createDocument(page, `::database-view{src=${database.id}}`, 'Formats de date');
+  const view = page.locator('.fm-database-view'), cell = view.getByLabel('Quand de Point');
+  const choose = async (label: string) => { await view.getByRole('button', { name: /Quand$/ }).click(); await page.locator('.property-menu').getByRole('button', { name: label }).click(); };
+  await choose('Jour/Mois/Année');
+  await expect(cell).toHaveText(`${d}/${m}/${y} 10:00`);
+  await choose('Relatif');
+  await expect(cell).toHaveText('Aujourd’hui 10:00');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const saved = await stored(page);
+  expect(saved.find(p => p.id === database.id)!.database!.properties[0]).toMatchObject({ dateFormat: 'relative' });
+  expect(saved.find(p => p.parent === database.id)!.values).toEqual({ quand: `${today}T10:00` });
+});
