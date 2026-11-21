@@ -3,7 +3,12 @@ import assert from 'node:assert/strict';
 import { Editor, getSchema, type JSONContent } from '@tiptap/core';
 import { editorExtensions } from '../../ui/features/editor/extensions/editor-extensions';
 import { documentExtensions } from '../../engine';
-import './markdown.test';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const { JSDOM } = require('jsdom');
+const dom = new JSDOM('<!doctype html><html><body></body></html>');
+Object.assign(globalThis, { window: dom.window, document: dom.window.document, DOMParser: dom.window.DOMParser, Node: dom.window.Node, HTMLElement: dom.window.HTMLElement, getComputedStyle: dom.window.getComputedStyle });
 
 /**
  * FN-311: every block and mark the editor knows comes back from Markdown as it was. The corpus holds one example of
