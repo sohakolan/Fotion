@@ -1145,7 +1145,7 @@ test('Home greets, shows the pages opened lately and opens them', async ({ page 
   const first = await createDocument(page, 'Contenu A', 'Lue en premier');
   await page.goto(`/#${encodeURIComponent(second.id)}`);
   await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue('Lue ensuite');
-  await page.getByRole('button', { name: 'Accueil' }).click();
+  await page.getByRole('button', { name: 'Accueil', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^(Bonjour|Bon après-midi|Bonsoir)$/);
   const cards = page.locator('.home-card .home-card-title');
   await expect(cards.nth(0)).toHaveText('Lue ensuite');
@@ -1154,4 +1154,18 @@ test('Home greets, shows the pages opened lately and opens them', async ({ page 
   await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue('Lue en premier');
   await expect(page.locator('.home')).toHaveCount(0);
   expect(first.id).toBeTruthy();
+});
+
+test('Home lists the coming week of database dates, soonest first', async ({ page }) => {
+  const day = (offset: number) => { const d = new Date(); d.setDate(d.getDate() + offset); return d.toLocaleDateString('sv-SE'); };
+  const post = async (data: Record<string, unknown>) => (await (await page.request.post('/api/pages', { data: { icon: '', parent: null, favorite: false, cover: '', content: '', trashed: false, ...data } })).json()) as { id: string };
+  const database = await post({ title: 'Échéances accueil', database: { properties: [{ id: 'due', name: 'Échéance', type: 'date' }] } });
+  await post({ title: 'Rendu demain', parent: database.id, values: { due: day(1) } });
+  await post({ title: 'Réunion du jour', parent: database.id, values: { due: `${day(0)}T09:30` } });
+  await post({ title: 'Trop tard', parent: database.id, values: { due: day(-2) } });
+  await post({ title: 'Trop loin', parent: database.id, values: { due: day(20) } });
+  await createDocument(page, 'X', 'Départ accueil');
+  await page.getByRole('button', { name: 'Accueil', exact: true }).click();
+  const items = page.locator('section[aria-labelledby="home-upcoming"] .home-list button');
+  await expect(items.filter({ hasText: /Réunion du jour|Rendu demain|Trop/ })).toHaveText([/^Réunion du jourAujourd’hui 09:30 · Échéance$/, /^Rendu demainDemain · Échéance$/]);
 });
