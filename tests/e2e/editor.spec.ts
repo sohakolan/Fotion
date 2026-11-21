@@ -654,6 +654,24 @@ test('/link inserts a link-to-page block and /moveto sends a block to another pa
   await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue(`Destination ${tag}`);
 });
 
+test('/moveto sends a block to a new sub-page named by the search', async ({ page }) => {
+  const tag = Date.now().toString(36);
+  const created = await createDocument(page, 'Reste ici\n\nPart ailleurs');
+  await page.locator('.prose > p', { hasText: 'Part ailleurs' }).click(); await page.keyboard.press('ControlOrMeta+ArrowRight'); await page.keyboard.press('End');
+  await page.keyboard.type(' /moveto'); await page.keyboard.press('Enter');
+  const picker = page.getByRole('menu', { name: 'Déplacer vers' });
+  await page.keyboard.type(`Nouveau lieu ${tag}`);
+  await expect(picker.getByRole('menuitem', { name: `Nouvelle page « Nouveau lieu ${tag} »` })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.prose', { hasText: 'Part ailleurs' })).toHaveCount(0);
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const pages: { id: string; title: string; parent: string | null; content: string }[] = await (await page.request.get('/api/pages')).json();
+  const moved = pages.find(p => p.title === `Nouveau lieu ${tag}`)!;
+  expect(moved.parent).toBe(created.id);
+  expect(moved.content).toBe('Part ailleurs');
+  expect(pages.find(p => p.id === created.id)!.content).toBe('Reste ici');
+});
+
 test('media blocks: import files and images into the vault, external content waits for consent', async ({ page }) => {
   const created = await createDocument(page, 'Médias');
   const prose = page.getByRole('textbox', { name: 'Contenu de la page' });

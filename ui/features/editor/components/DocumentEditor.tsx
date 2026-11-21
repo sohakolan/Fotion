@@ -143,6 +143,13 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
     }
     await sendBlocksTo([picker.pos], page.id);
   }
+  async function moveToNewPage() {
+    const picker = pagePicker(); if (!picker) return;
+    setPagePicker(undefined);
+    const node = editor.state.doc.nodeAt(picker.pos);
+    const page = node && await props.onCreateSubpage(picker.query.trim());
+    if (page && editor.state.doc.nodeAt(picker.pos) === node) await sendBlocksTo([picker.pos], page.id);
+  }
   /** « Déplacer vers » and a block dropped on a sidebar page: the block leaves only once the target page has saved it. */
   async function sendBlocksTo(positions: number[], pageId: string, copy = false) {
     const nodes = positions.map(pos => editor.state.doc.nodeAt(pos));
@@ -714,10 +721,12 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
       <Switch checked={!!dateNode()!.attrs.reminder} onChange={reminder => updateDate({ reminder })}>Rappel</Switch>
       <MenuItem icon={<Trash2 size={16}/>} onClick={() => { const edit = dateEdit()!; editor.chain().focus().deleteRange({ from: edit.pos, to: edit.pos + 1 }).run(); setDateEdit(undefined); }}>Supprimer</MenuItem>
     </Menu></Show>
-    <Show when={pagePicker()}>{picker => <><div class="dismiss-layer" onClick={() => { setPagePicker(undefined); editor.commands.focus(); }}/><Menu label={({ link: 'Lien vers une page', move: 'Déplacer vers', view: 'Vue liée de base de données' })[picker().purpose]} class="page-picker" style={{ position: 'fixed', left: `${picker().x}px`, top: `${picker().y}px` }} onKeyDown={e => { if (e.key === 'Enter' && pickerPages()[0]) { e.preventDefault(); void pickPage(pickerPages()[0]); } }}>
+    <Show when={pagePicker()}>{picker => <><div class="dismiss-layer" onClick={() => { setPagePicker(undefined); editor.commands.focus(); }}/><Menu label={({ link: 'Lien vers une page', move: 'Déplacer vers', view: 'Vue liée de base de données' })[picker().purpose]} class="page-picker" style={{ position: 'fixed', left: `${picker().x}px`, top: `${picker().y}px` }} onKeyDown={e => { if (e.key !== 'Enter') return; if (pickerPages()[0]) { e.preventDefault(); void pickPage(pickerPages()[0]); } else if (picker().purpose === 'move') { e.preventDefault(); void moveToNewPage(); } }}>
       <MenuSearch autofocus label="Rechercher une page" placeholder={({ link: 'Lien vers une page…', move: 'Déplacer le bloc vers…', view: 'Choisir une base de données…' })[picker().purpose]} value={picker().query} onInput={query => setPagePicker({ ...picker(), query })}/>
       <For each={pickerPages()}>{page => <MenuItem icon={<span>{page.icon || '📄'}</span>} onClick={() => void pickPage(page)}>{page.title || 'Sans titre'}</MenuItem>}</For>
-      <Show when={!pickerPages().length}><p class="empty-message">Aucune page trouvée.</p></Show>
+      <Show when={!pickerPages().length && picker().purpose !== 'move'}><p class="empty-message">Aucune page trouvée.</p></Show>
+      {/* A new sub-page of this one, named by the search, receives the block (Notion's « Nouvelle page » in Move to). */}
+      <Show when={picker().purpose === 'move'}><MenuItem icon={<Plus size={16}/>} onClick={() => void moveToNewPage()}>{picker().query.trim() ? `Nouvelle page « ${picker().query.trim()} »` : 'Nouvelle page'}</MenuItem></Show>
     </Menu></>}</Show>
     <Show when={emojiAt()}>{position => <><div class="dismiss-layer" onClick={() => { setEmojiAt(undefined); editor.commands.focus(); }}/><EmojiPicker label="Insérer un emoji" style={{ position: 'fixed', left: `${position().x}px`, top: `${position().y}px` }} onPick={emoji => { setEmojiAt(undefined); editor.chain().focus().insertContent(emoji).run(); }}/></>}</Show>
     <Show when={mediaDraft()}>{draft => <MediaDialog kind={draft().kind} onClose={() => { setMediaDraft(undefined); editor.commands.focus(); }} onSubmit={result => { const { kind, pos, replace } = draft(); setMediaDraft(undefined); insertMedia(kind, pos, result, replace); }}/>}</Show>
