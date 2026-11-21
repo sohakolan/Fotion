@@ -45,7 +45,7 @@ export default function Home(props: { pages: Page[]; recent: string[]; onOpen: (
       <div class="home-list">
         <button onClick={props.onCreate}><Plus size={16}/>Nouvelle page</button>
         <button onClick={props.onSearch}><Search size={16}/>Rechercher<kbd>{modKey} P</kbd></button>
-        <button onClick={props.onImport}><Upload size={16}/>Importer un fichier Markdown</button>
+        <button onClick={props.onImport}><Upload size={16}/>Importer un fichier Markdown ou CSV</button>
       </div>
     </section>
   </div>;

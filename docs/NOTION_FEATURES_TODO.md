@@ -382,7 +382,7 @@ Format FotionMark : [interopérabilité](FOTIONMARK_TODO.md#11-interopérabilit�
 - [ ] **FN-280** [PARTIEL] Importer un fichier Markdown et conserver son contenu et ses propriétés prises en charge.
 - [ ] **FN-281** Importer plusieurs fichiers et un dossier avec pièces jointes et liens relatifs.
 - [ ] **FN-282** Importer un export Notion ZIP : Markdown/CSV, hiérarchie, identifiants et médias.
-- [ ] **FN-283** Importer texte brut, HTML, CSV, DOCX et PDF avec limites explicites.
+- [ ] **FN-283** [PARTIEL] Importer texte brut, HTML, CSV, DOCX et PDF avec limites explicites : « Importer » accepte un CSV (séparateur `,` ou `;`, guillemets RFC 4180, BOM) qui devient une base pleine page : première colonne = nom, une propriété par colonne, type déduit des valeurs (nombre, case Oui/Non, date ISO, sinon texte), une page par ligne ; 2 Mo au plus (`parseCsv`, `databaseFromCsv`, tests unitaires ; [scénario navigateur](../tests/e2e/database.spec.ts)). Restent texte brut, HTML, DOCX et PDF.
 - [ ] **FN-284** Importer depuis les outils pris en charge par Notion : établir une matrice par fournisseur.
 - [ ] **FN-285** Afficher progression, erreurs par fichier, reprise et rapport d’import.
 - [ ] **FN-286** Prévisualiser un import et gérer collisions de noms/identifiants.

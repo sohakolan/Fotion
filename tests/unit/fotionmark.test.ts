@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseDirective, parseAttributes, serializeAttributes, serializeContainer, serializeLeaf, directiveStart, parse, stringify, validate, readAttributes, writeAttributes, defineBlock, createRegistry, readDatabase, readCell, writeCell, newPropertyId, updateProperty, addProperty, newDatabase, reservedKeys, convertValue, optionNames, removeProperty, contactHref, assignUniqueIds, formatUniqueId, numberShare, fileLink, isImageFile, mirrorRelation, moveRow, rowOrder, formatDateValue, parseFilter, filterJoin, writeFilter, resolveDay, parseSort, writeSort, queryRows, rowCell, parseCalc, writeCalc, calculate, calculationsFor, rollupValue, databaseCsv, serializeLeaf as leaf, type Property } from '../../engine/fotionmark';
+import { parseDirective, parseAttributes, serializeAttributes, serializeContainer, serializeLeaf, directiveStart, parse, stringify, validate, readAttributes, writeAttributes, defineBlock, createRegistry, readDatabase, readCell, writeCell, newPropertyId, updateProperty, addProperty, newDatabase, reservedKeys, convertValue, optionNames, removeProperty, contactHref, assignUniqueIds, formatUniqueId, numberShare, fileLink, isImageFile, mirrorRelation, moveRow, rowOrder, formatDateValue, parseFilter, filterJoin, writeFilter, resolveDay, parseSort, writeSort, queryRows, rowCell, parseCalc, writeCalc, calculate, calculationsFor, rollupValue, databaseCsv, parseCsv, databaseFromCsv, serializeLeaf as leaf, type Property } from '../../engine/fotionmark';
 
 test('attributes accept bare, quoted and escaped values and round-trip', () => {
   const attributes = parseAttributes('{width=50% title="Deux mots" note=\'a "b"\' flag}');
@@ -377,4 +377,16 @@ test('a database exports as CSV with Notion-like text values and RFC 4180 quotin
   ];
   const csv = databaseCsv(properties, rows, id => ({ 'acme.md': 'Acme' })[id] ?? id);
   assert.equal(csv, 'Nom,État,Étiquettes,Fait,Prix,ID,Client\r\n"Site, refonte",En cours,"web, design",Oui,12.5,T-3,Acme\r\n"Dit ""urgent""",,,,pas un nombre,,\r\n');
+});
+
+test('CSV text parses with quotes and either separator, and becomes a typed database', () => {
+  assert.deepEqual(parseCsv('﻿a,"b, c","d ""e"""\r\n"x\ny",2,\n\n'), [['a', 'b, c', 'd "e"'], ['x\ny', '2', '']]);
+  assert.deepEqual(parseCsv('Nom;Prix\nPain;1,20'), [['Nom', 'Prix'], ['Pain', '1,20']]);
+  const { database, rows } = databaseFromCsv('Nom,Prix,Fait,Échéance,Note\nPain,"1,5",Oui,2026-11-20,frais\nLait,2,non,,\n', newPropertyId);
+  assert.deepEqual(database.properties.map(p => [p.name, p.type]), [['Prix', 'number'], ['Fait', 'checkbox'], ['Échéance', 'date'], ['Note', 'text']]);
+  const [prix, fait, echeance, note] = database.properties.map(p => p.id);
+  assert.deepEqual(rows, [{ title: 'Pain', values: { [prix]: 1.5, [fait]: true, [echeance]: '2026-11-20', [note]: 'frais' } }, { title: 'Lait', values: { [prix]: 2 } }]);
+  assert.equal(readDatabase(database)!.problems.length, 0);
+  // The exporter's own output reads back the same way.
+  assert.deepEqual(parseCsv(databaseCsv(readDatabase(database)!.properties, rows)).slice(1).map(line => line[0]), ['Pain', 'Lait']);
 });

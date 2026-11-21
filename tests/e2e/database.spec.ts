@@ -1136,3 +1136,14 @@ test('a database exports as a CSV file with all its rows', async ({ page }) => {
   expect(lines[0]).toBe('Nom,État');
   expect(lines.slice(1).sort()).toEqual(['Ligne filtrée,', 'Ligne visible,Ouvert']);
 });
+
+test('a CSV file imports as a full-page database with typed properties', async ({ page }) => {
+  await createDocument(page, 'Départ', 'Avant import CSV');
+  await page.locator('input[type=file][accept*=".csv"]').setInputFiles({ name: 'Courses importées.csv', mimeType: 'text/csv', buffer: Buffer.from('﻿Nom;Prix;Fait\nPain;1,20;Oui\nLait;0,95;Non\n') });
+  await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue('Courses importées');
+  const view = page.locator('.fm-database-view');
+  await expect(view.getByLabel('Nom de la ligne')).toHaveCount(2);
+  await expect(view.locator('thead th')).toHaveText(['AaNom', '#Prix', '☑Fait', '+']);
+  await expect(view.getByLabel('Prix de Pain')).toHaveValue('1.2');
+  await expect(view.getByLabel('Fait de Pain')).toBeChecked();
+});

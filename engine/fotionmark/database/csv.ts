@@ -22,3 +22,50 @@ export function databaseCsv(properties: readonly Property[], rows: readonly Quer
   const lines = [['Nom', ...columns.map(property => property.name)], ...rows.map(row => [row.title, ...columns.map(property => text(property, row))])];
   return lines.map(line => line.map(field).join(',')).join('\r\n') + '\r\n';
 }
+
+/** Parses CSV text (RFC 4180: quoted fields, doubled quotes, line breaks inside quotes; `,` or `;` as separator). */
+export function parseCsv(text: string): string[][] {
+  const source = text.replace(/^﻿/, ''), firstLine = source.split(/\r?\n/, 1)[0] ?? '';
+  // A French spreadsheet writes `;`: the separator seen most on the first line wins.
+  const separator = (firstLine.match(/;/g)?.length ?? 0) > (firstLine.match(/,/g)?.length ?? 0) ? ';' : ',';
+  const rows: string[][] = []; let row: string[] = [], field = '', quoted = false;
+  for (let i = 0; i < source.length; i++) {
+    const char = source[i];
+    if (quoted) {
+      if (char === '"' && source[i + 1] === '"') { field += '"'; i++; } else if (char === '"') quoted = false; else field += char;
+    } else if (char === '"' && field === '') quoted = true;
+    else if (char === separator) { row.push(field); field = ''; }
+    else if (char === '\n' || char === '\r') { if (char === '\r' && source[i + 1] === '\n') i++; row.push(field); rows.push(row); row = []; field = ''; }
+    else field += char;
+  }
+  if (field !== '' || row.length) { row.push(field); rows.push(row); }
+  return rows.filter(cells => cells.some(cell => cell.trim() !== ''));
+}
+
+/**
+ * A new database from CSV: the first column is the page title (Notion's « Nom »), each other column a property
+ * whose type comes from its values — number, checkbox (Oui/Non, true/false), date (ISO), otherwise text.
+ * Returns the `database` front matter and, for each line, the title and the values to write.
+ */
+export function databaseFromCsv(text: string, newId: (name: string, taken: string[]) => string) {
+  const [header = [], ...lines] = parseCsv(text);
+  const columns = header.slice(1).map((name, index) => {
+    const cells = lines.map(line => (line[index + 1] ?? '').trim()).filter(Boolean);
+    const all = (test: (cell: string) => boolean) => cells.length > 0 && cells.every(test);
+    const type = all(cell => /^-?\d+(?:[.,]\d+)?$/.test(cell)) ? 'number' : all(cell => /^(oui|non|true|false|yes|no)$/i.test(cell)) ? 'checkbox' : all(cell => /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2})?$/.test(cell)) ? 'date' : 'text';
+    return { name: name.trim() || `Colonne ${index + 2}`, type };
+  });
+  const ids: string[] = [];
+  const properties = columns.map(column => { const id = newId(column.name, ids); ids.push(id); return { id, name: column.name, type: column.type }; });
+  const rows = lines.map(line => ({
+    title: (line[0] ?? '').trim(),
+    values: Object.fromEntries(properties.flatMap((property, index): [string, unknown][] => {
+      const cell = (line[index + 1] ?? '').trim();
+      if (!cell) return [];
+      if (property.type === 'number') return [[property.id, Number(cell.replace(',', '.'))]];
+      if (property.type === 'checkbox') return /^(oui|true|yes)$/i.test(cell) ? [[property.id, true]] : [];
+      return [[property.id, cell]];
+    })),
+  }));
+  return { database: { properties }, rows };
+}

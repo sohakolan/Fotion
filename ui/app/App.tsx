@@ -2,7 +2,7 @@ import { createSignal, createMemo, createEffect, onMount, onCleanup, untrack, Fo
 import { Search, House, ChevronDown, ChevronRight, ChevronsLeft, PanelLeft, Plus, Settings, Trash2, Star, MoreHorizontal, LockKeyhole, Check, ArrowUpRight, X, Download, Copy, Undo2, FolderOpen, Upload, Smile, ImagePlus, RefreshCw, ArrowLeft, ArrowRight, CircleHelp, CheckCheck, SquarePen, Pencil, FileText, CornerUpRight, GripVertical, Link, Clock, ArrowDownLeft, SlidersHorizontal, ChevronsRight, Maximize2 } from 'lucide-solid';
 import type { Editor } from '@tiptap/core';
 import { PageTitle } from '../features/pages';
-import { PageIndex, normalizeSearch, coverImage } from '../../engine';
+import { PageIndex, normalizeSearch, coverImage, FotionMark } from '../../engine';
 import { VersionHistory } from '../features/pages';
 import { DocumentEditor, PageProperties, upload } from '../features/editor';
 import type { Page, PageEdit } from '../../engine';
@@ -311,6 +311,16 @@ export default function App() {
     try {
       if (file.size > 2_000_000) throw new Error('Le fichier doit faire moins de 2 Mo.');
       const raw = await file.text();
+      // A CSV file becomes a full-page database: one page per line, one property per column (types guessed).
+      if (/\.csv$/i.test(file.name)) {
+        const { database, rows } = FotionMark.databaseFromCsv(raw, FotionMark.newPropertyId);
+        if (!rows.length) throw new Error('Ce fichier CSV ne contient aucune ligne.');
+        const base = await api<Page>('/api/pages', 'POST', { ...blank, title: file.name.replace(/\.csv$/i, ''), database, content: '::database-view' });
+        const made: Page[] = [base];
+        for (const row of rows) made.push(await api<Page>('/api/pages', 'POST', { ...blank, title: row.title, parent: base.id, values: row.values }));
+        setPages(list => [...list, ...made]); await navigate(base.id); toast(`Base importée : ${rows.length} ligne${rows.length > 1 ? 's' : ''}`);
+        input.value = ''; return;
+      }
       const page = await api<Page>('/api/import', 'POST', { name: file.name, raw });
       setPages(list => [...list, page]); await navigate(page.id); toast('Document Markdown importé');
     } catch (e) { setError((e as Error).message); }
@@ -428,7 +438,7 @@ export default function App() {
   }
 
   return <div class="app-shell">
-    <input ref={importInput} type="file" accept=".md,.markdown,text/markdown" hidden onChange={importFile}/>
+    <input ref={importInput} type="file" accept=".md,.markdown,text/markdown,.csv,text/csv" hidden onChange={importFile}/>
     <Show when={!sidebar() && !sidebarPeek()}><div class="sidebar-edge" aria-hidden="true" onMouseEnter={() => setSidebarPeek(true)}/></Show>
     <Show when={sidebar() || sidebarPeek()}>
       <Show when={sidebar()}><div class="mobile-sidebar-scrim" onClick={() => setSidebar(false)}/></Show>
