@@ -407,7 +407,7 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
     } catch { /* Ignore invalid preferences without affecting the document. */ }
     editor = new Editor({
       element,
-      extensions: [...editorExtensions(id => props.pages.find(page => page.id === id), trail, { pageId: () => props.pageId, pages: () => props.pages, update: props.onUpdatePage, createRow: (database, values) => props.onCreateSubpage('', { parent: database, ...(values ? { values } : {}) }), open: id => (props.onPeekPage ?? props.onOpenPage)(id) }), Placeholder.configure({ placeholder: 'Appuyez sur « / » pour les commandes…' })],
+      extensions: [...editorExtensions(id => props.pages.find(page => page.id === id), trail, { pageId: () => props.pageId, pages: () => props.pages, update: props.onUpdatePage, createRow: (database, values, extra) => props.onCreateSubpage('', { parent: database, ...(values ? { values } : {}), ...extra }), open: id => (props.onPeekPage ?? props.onOpenPage)(id) }), Placeholder.configure({ placeholder: 'Appuyez sur « / » pour les commandes…' })],
       content: props.content,
       editable: props.editable,
       contentType: 'markdown',

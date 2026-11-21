@@ -210,3 +210,16 @@ test('database rows store values as YAML keys, empty cells remove them and forei
   vault.write(row.id, older, older.version);
   assert.deepEqual(decode(readFileSync(join(vault.root, row.id), 'utf8')).meta.tags, ['a', 'b']);
 });
+
+test('a database template is written as template: true, kept across saves, and removable', t => {
+  const vault = fixture(t);
+  const template = vault.create({ ...blank, template: true });
+  assert.equal(template.template, true);
+  assert.match(readFileSync(join(vault.root, template.id), 'utf8'), /^template: true$/m);
+  const kept = vault.write(template.id, { ...blank, content: 'Plan' }, template.version);
+  assert.equal(kept.template, true, 'a save that does not mention it keeps it');
+  const plain = vault.write(template.id, { ...blank, template: false }, kept.version);
+  assert.equal(plain.template, undefined);
+  assert.doesNotMatch(readFileSync(join(vault.root, template.id), 'utf8'), /template/);
+  assert.throws(() => vault.create({ ...blank, template: 'oui' }), VaultError);
+});

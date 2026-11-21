@@ -308,6 +308,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           b.addEventListener('click', () => onClick(b)); tools.append(b); return b;
         };
         button('Filtrer', 'Filtrer', filters().length > 0, anchor => addFilterMenu(anchor, database));
+        button('Modèles', 'Modèles ⌄', false, anchor => templatesMenu(anchor, database));
         button('Trier', 'Trier', sorts().length > 0, anchor => sortMenu(anchor, database));
         const field = el('input', 'database-search'); field.placeholder = 'Rechercher…'; field.setAttribute('aria-label', 'Rechercher dans la base');
         field.value = search ?? ''; field.hidden = search === undefined;
@@ -369,6 +370,31 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         title.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); title.blur(); } });
         return title;
       };
+
+      /** Notion's templates (« Nouveau ⌄ »): each one makes a new page from it; « Modifier » opens it; « + Nouveau modèle ». */
+      function templatesMenu(anchor: HTMLElement, database: Page) {
+        openPopover(anchor, 'templates-menu', box => {
+          box.append(el('div', 'popover-heading', `Modèles de ${database.title || 'Sans titre'}`));
+          for (const template of host.pages().filter(p => p.parent === database.id && p.template && !p.trashed)) {
+            const line = el('div', 'database-rule');
+            const use = el('button', 'kit-menu-item', `${template.icon || '📄'} ${template.title || 'Sans titre'}`); use.type = 'button'; use.setAttribute('aria-label', `Nouvelle page depuis ${template.title || 'Sans titre'}`);
+            use.addEventListener('click', () => { closePopover(); void fromTemplate(database, template); });
+            const edit = el('button', 'database-rule-remove', '✎'); edit.type = 'button'; edit.setAttribute('aria-label', `Modifier le modèle ${template.title || 'Sans titre'}`);
+            edit.addEventListener('click', () => { closePopover(); host.open(template.id); });
+            line.append(use, edit); box.append(line);
+          }
+          const add = el('button', 'kit-menu-item', '+ Nouveau modèle'); add.type = 'button';
+          add.addEventListener('click', () => { closePopover(); void host.createRow(database.id, undefined, { template: true }).then(page => { if (page) host.open(page.id); }); });
+          box.append(el('div', 'popover-divider'), add);
+        });
+      }
+      /** A page from a template: its title, icon, content and values (filters and new IDs on top, never its IDs). */
+      async function fromTemplate(database: Page, template: Page) {
+        const kept = Object.fromEntries(Object.entries(template.values ?? {}).filter(([key]) => schemaOf(database).find(p => p.id === key)?.type !== 'unique-id'));
+        const values = withIds(database, { ...kept, ...filterValues(database) });
+        const created = await host.createRow(database.id, Object.keys(values).length ? values : undefined, { title: template.title, icon: template.icon, content: template.content });
+        if (created) host.open(created.id);
+      }
 
       /** Notion's row menu: open, duplicate (title, icon, values and content), delete (to the trash, restorable). */
       function rowMenu(anchor: HTMLElement, database: Page, row: Page) {
@@ -649,7 +675,8 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           return;
         }
         const properties = visible(database);
-        const rows = host.pages().filter(row => row.parent === database.id && !row.trashed);
+        // Templates are pages of the database too, but never rows (FotionMark: `template: true`).
+        const rows = host.pages().filter(row => row.parent === database.id && !row.trashed && !row.template);
         if (database.id !== host.pageId()) {
           const title = el('input', 'database-title'); title.value = database.title; title.placeholder = 'Sans titre'; title.setAttribute('aria-label', 'Nom de la base de données');
           title.addEventListener('change', () => host.update(database.id, { title: title.value }));

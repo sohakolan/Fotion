@@ -328,7 +328,7 @@ Références : [S25](NOTION_REFERENCE.md#s25), [S26](NOTION_REFERENCE.md#s26), [
 
 Format FotionMark : [modèles de base](FOTIONMARK_TODO.md#modèles), FM-076 à FM-078.
 
-- [ ] **FN-243** Créer et modifier des modèles de pages de base de données.
+- [ ] **FN-243** [PARTIEL] Créer et modifier des modèles de pages de base de données.
 - [ ] **FN-244** Préremplir propriétés, contenu, icône et couverture à partir d’un modèle.
 - [ ] **FN-245** Choisir un modèle par défaut pour une base ou une vue.
 - [ ] **FN-246** Appliquer un modèle à une page existante selon le comportement de référence.
@@ -758,3 +758,5 @@ Fichiers et médias (21 novembre 2026) : type de propriété 📎 : chaque fichi
 Relation (21 novembre 2026) : type de propriété ↗ ; le menu de la propriété choisit la « Base liée » (`target` dans le schéma). La cellule affiche les pages liées (un clic ouvre l’aperçu, une page supprimée s’affiche « Page introuvable ») ; « + » ouvre la recherche dans les lignes de la base liée, un clic lie ou délie (✓). La ligne garde la liste des identifiants de pages. « Afficher dans <base liée> » crée la propriété d’en face (nommée d’après cette base, `reciprocal` des deux côtés) et recopie les liens existants ; ensuite, lier ou délier d’un côté met l’autre à jour ; décocher retire la propriété d’en face (ses valeurs restent dans les fichiers). Restent les agrégations (FN-194) et le filtre par page liée (FN-193 partiel). Preuves : test unitaire FotionMark, [scénario navigateur](../tests/e2e/database.spec.ts).
 
 Agrégation (21 novembre 2026) : type de propriété ⤴ ; son menu choisit la relation, la propriété des pages liées (Nom compris) et « Afficher l’original » (valeurs listées) ou un calcul (total, valeurs, vides, pourcentages, somme, moyenne, min, max, cochées…). Le résultat est recalculé à chaque affichage et jamais écrit ; les sommes d’un nombre suivent son format. Elle n’est pas encore filtrable ni triable (FN-194 partiel). Preuves : test unitaire FotionMark, [scénario navigateur](../tests/e2e/database.spec.ts).
+
+Modèles de base (21 novembre 2026) : « Modèles ⌄ » dans la barre de la vue liste les modèles de la base (pages de la base avec `template: true`, jamais affichées comme lignes, ni proposées dans les relations, agrégations et numérotations) ; un clic crée une page avec leur titre, icône, contenu et valeurs (filtres de la vue appliqués, nouveaux ID) et l’ouvre ; ✎ ouvre le modèle ; « + Nouveau modèle » en crée un. Le coffre lit et écrit `template: true` (false retire la clé). Restent le modèle par défaut et les variables `@aujourd’hui`, `@moi` (FN-244, FN-245, FM-077). Preuves : test unitaire du coffre, [scénario navigateur](../tests/e2e/database.spec.ts).

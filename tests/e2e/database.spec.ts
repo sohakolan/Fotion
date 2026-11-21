@@ -801,3 +801,29 @@ test('a rollup sums a property of the related pages, set up in its property menu
   expect(saved.find(p => p.id === projects.id)!.database!.properties[1]).toMatchObject({ rollup: { relation: 'taches', property: 'heures', calc: 'sum' } });
   expect(saved.find(p => p.parent === projects.id)!.values).toEqual({ taches: [a.id, b.id] });
 });
+
+test('database templates are hidden from views and make new pages with their content and values', async ({ page }) => {
+  const database = await post(page, { title: 'Réunions', database: { properties: [{ id: 'tags', name: 'Étiquettes', type: 'multi-select', options: [{ name: 'Hebdo', color: 'blue' }] }] } });
+  await post(page, { title: 'Compte rendu', icon: '📝', parent: database.id, template: true, content: '## Ordre du jour\n\n- [ ] Point 1', values: { tags: ['Hebdo'] } });
+  await createDocument(page, `::database-view{src=${database.id}}`, 'Équipe');
+  const view = page.locator('.fm-database-view');
+  await expect(view.getByLabel('Nom de la ligne')).toHaveCount(0);
+
+  await view.getByRole('button', { name: 'Modèles' }).click();
+  await page.locator('.templates-menu').getByRole('button', { name: 'Nouvelle page depuis Compte rendu' }).click();
+  await expect(view.getByLabel('Nom de la ligne')).toHaveValue('Compte rendu');
+  await expect(page.getByRole('complementary', { name: 'Aperçu de la page' })).toBeVisible();
+  await page.getByRole('button', { name: 'Fermer l’aperçu' }).click();
+
+  await view.getByRole('button', { name: 'Modèles' }).click();
+  await page.locator('.templates-menu').getByRole('button', { name: '+ Nouveau modèle' }).click();
+  await expect(page.getByRole('complementary', { name: 'Aperçu de la page' })).toBeVisible();
+  await expect(view.getByLabel('Nom de la ligne')).toHaveCount(1);
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const pages = (await stored(page)).filter(p => p.parent === database.id) as (Stored & { template?: boolean; icon: string })[];
+  const row = pages.find(p => !p.template)!;
+  expect(row).toMatchObject({ title: 'Compte rendu', icon: '📝', values: { tags: ['Hebdo'] } });
+  // The editor may end the copied content with a newline once the page opens.
+  expect(row.content.trimEnd()).toBe('## Ordre du jour\n\n- [ ] Point 1');
+  expect(pages.filter(p => p.template)).toHaveLength(2);
+});

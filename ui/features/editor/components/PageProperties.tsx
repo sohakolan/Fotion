@@ -3,7 +3,7 @@ import type { Page, PageEdit } from '../../../../engine';
 import { renderProperties, closePopover, freeze } from '../lib/database-cells';
 
 /** Notion's properties block under the title of a database row; nothing for an ordinary page. */
-export default function PageProperties(props: { page: Page; pages: Page[]; onUpdate: (id: string, patch: Partial<PageEdit>) => void; onCreateRow: (database: string, values?: Record<string, unknown>) => Promise<Page | undefined>; onOpen: (id: string) => void; readOnly?: boolean }) {
+export default function PageProperties(props: { page: Page; pages: Page[]; onUpdate: (id: string, patch: Partial<PageEdit>) => void; onCreateRow: (database: string, values?: Record<string, unknown>, extra?: Partial<PageEdit>) => Promise<Page | undefined>; onOpen: (id: string) => void; readOnly?: boolean }) {
   let container!: HTMLDivElement;
   const host = { pageId: () => props.page.id, pages: () => props.pages, update: props.onUpdate, createRow: props.onCreateRow, open: props.onOpen };
   // Re-render on every page change; renderProperties leaves a field being typed in untouched.

@@ -9,7 +9,7 @@ export interface DatabaseHost {
   pageId: () => string;
   pages: () => Page[];
   update: (id: string, patch: Partial<PageEdit>) => void;
-  createRow: (database: string, values?: Record<string, unknown>) => Promise<Page | undefined>;
+  createRow: (database: string, values?: Record<string, unknown>, extra?: Partial<PageEdit>) => Promise<Page | undefined>;
   open: (id: string) => void;
 }
 
@@ -136,7 +136,7 @@ export function rollupText(host: DatabaseHost, row: Page, property: Property): s
   const other = pages.find(p => p.id === relation?.target);
   const target = setup?.property === 'title' ? { id: 'title', name: 'Nom', type: 'text' as const, options: [] } : schemaOf(other).find(p => p.id === setup?.property);
   if (!setup || !relation || !other || !target) return '';
-  const value = FotionMark.rollupValue(property, relation, target, row, pages.filter(p => p.parent === other.id && !p.trashed));
+  const value = FotionMark.rollupValue(property, relation, target, row, pages.filter(p => p.parent === other.id && !p.trashed && !p.template));
   if (value === undefined) return '';
   if (Array.isArray(value)) return value.join(', ');
   if (setup.calc.startsWith('percent')) return `${value.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`;
@@ -148,7 +148,7 @@ function mirror(host: DatabaseHost, databaseId: string, propertyId: string) {
   const pages = host.pages(), source = pages.find(p => p.id === databaseId), property = schemaOf(source).find(p => p.id === propertyId);
   const other = pages.find(p => p.id === property?.target), reciprocal = schemaOf(other).find(p => p.id === property?.reciprocal);
   if (!property || !other || !reciprocal) return;
-  const changes = FotionMark.mirrorRelation(property, pages.filter(p => p.parent === databaseId), pages.filter(p => p.parent === other.id), reciprocal);
+  const changes = FotionMark.mirrorRelation(property, pages.filter(p => p.parent === databaseId && !p.template), pages.filter(p => p.parent === other.id && !p.template), reciprocal);
   for (const [id, list] of changes) {
     const row = pages.find(p => p.id === id); if (!row) continue;
     const values = { ...row.values }; if (list.length) values[reciprocal.id] = list; else delete values[reciprocal.id];
@@ -164,7 +164,7 @@ function relationMenu(anchor: HTMLElement, target: Target) {
     const current = () => { const { row, property } = fresh(target); const value = property && FotionMark.readCell(property, row?.values?.[property.id]); return Array.isArray(value) ? value as string[] : []; };
     const draw = () => {
       const { property } = fresh(target), linked = current(), query = normalizeSearch(search.value.trim());
-      const rows = target.host.pages().filter(page => page.parent === property?.target && !page.trashed && normalizeSearch(page.title).includes(query));
+      const rows = target.host.pages().filter(page => page.parent === property?.target && !page.trashed && !page.template && normalizeSearch(page.title).includes(query));
       list.replaceChildren(...rows.map(page => {
         const on = linked.includes(page.id), button = el('button', 'kit-menu-item'); button.type = 'button'; button.setAttribute('role', 'menuitemcheckbox'); button.setAttribute('aria-checked', String(on));
         button.append(`${page.icon || '📄'} ${page.title || 'Sans titre'}`, el('span', 'database-menu-check', on ? '✓' : ''));
@@ -383,7 +383,7 @@ export function valueEditor(host: DatabaseHost, database: Page, row: Page, prope
  * shortcut: oldest save first stands in for creation order, which the vault does not record; use it once pages carry a creation date.
  */
 function numberRows(host: DatabaseHost, databaseId: string, raw: unknown) {
-  const rows = host.pages().filter(page => page.parent === databaseId).sort((a, b) => a.updated.localeCompare(b.updated));
+  const rows = host.pages().filter(page => page.parent === databaseId && !page.template).sort((a, b) => a.updated.localeCompare(b.updated));
   const { database, values } = FotionMark.assignUniqueIds(raw, rows);
   host.update(databaseId, { database });
   for (const [id, rowValues] of values) host.update(id, { values: rowValues });
