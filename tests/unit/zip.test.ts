@@ -68,3 +68,43 @@ test('exportTree with several roots exports a workspace with distinct names and 
   assert.ok(files[0].text.endsWith('Voir [B](Notes%202.md)'));
   assert.ok(files[2].text.endsWith('Retour [A](../Notes.md)'));
 });
+
+test('random page trees export with unique, safe paths whose relative links lead to the linked pages (FM-022)', async () => {
+  const { exportTree } = await import('../../engine/pages/page-move');
+  const { resolveImportLink, pageHref } = await import('../../engine/pages/page-links');
+  let state = 5;
+  const next = () => { state = (state * 1664525 + 1013904223) >>> 0; return state / 2 ** 32; };
+  const pick = <T,>(list: readonly T[]) => list[Math.floor(next() * list.length)];
+  const titles = ['Notes', 'Notes', '', 'a/b', '..', '.', 'C:\\x', 'Été 日本 🙂', 'Projet "Q1"', 'x?y*z', ' espaces ', 'Notes 2', '#1 100%'];
+  const failures: string[] = [];
+  for (let round = 0; round < 150; round++) {
+    const pages: { id: string; title: string; icon: string; parent: string | null; trashed: boolean; content: string }[] = [];
+    const count = 2 + Math.floor(next() * 10);
+    for (let i = 0; i < count; i++) pages.push({ id: `p${round}-${i}.md`, title: pick(titles), icon: '', parent: i && next() < 0.7 ? pages[Math.floor(next() * i)].id : null, trashed: false, content: '' });
+    for (const page of pages) page.content = Array.from({ length: 1 + Math.floor(next() * 3) }, () => { const target = pick(pages); return `[lien](${pageHref(target.id)})`; }).join(' ');
+    const roots = pages.filter(page => !page.parent).map(page => page.id);
+    const { files } = exportTree(pages, roots);
+    const paths = files.map(file => file.path);
+    if (new Set(paths).size !== paths.length) { failures.push(`${round}: chemins en double ${JSON.stringify(paths)}`); continue; }
+    if (paths.some(path => path.split('/').some(part => part === '..' || part === '.' || part === '') || path.startsWith('/'))) { failures.push(`${round}: chemin dangereux ${JSON.stringify(paths)}`); continue; }
+    if (files.length !== pages.length) { failures.push(`${round}: ${files.length} fichiers pour ${pages.length} pages`); continue; }
+    // Each written link, resolved from its file's folder, is the path of a page of the archive that was linked.
+    for (const file of files) for (const [, link] of file.text.matchAll(/\]\(([^)\s]+)\)/g)) {
+      const resolved = resolveImportLink(file.path, link);
+      if (!resolved || !paths.includes(resolved)) { failures.push(`${round}: lien ${link} depuis ${file.path} → ${resolved}`); break; }
+    }
+  }
+  assert.deepEqual(failures.slice(0, 4), []);
+});
+
+test('a page titled « .. » or « . » cannot lead an exported path out of the archive (zip slip)', async () => {
+  const { exportTree } = await import('../../engine/pages/page-move');
+  const pages = [
+    { id: 'a.md', title: '..', icon: '', parent: null, trashed: false, content: '' },
+    { id: 'b.md', title: 'Dedans', icon: '', parent: 'a.md', trashed: false, content: '' },
+    { id: 'c.md', title: '.', icon: '', parent: null, trashed: false, content: '' },
+    { id: 'd.md', title: '.cache', icon: '', parent: null, trashed: false, content: '' },
+  ];
+  const paths = exportTree(pages, ['a.md', 'c.md', 'd.md']).files.map(file => file.path);
+  assert.deepEqual(paths, ['Sans titre.md', 'Sans titre/Dedans.md', 'Sans titre 2.md', 'cache.md']);
+});

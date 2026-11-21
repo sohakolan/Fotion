@@ -31,8 +31,12 @@ export function descendantIds(pages: readonly Pick<Page, 'id' | 'parent'>[], id:
   return out;
 }
 
-/** A file name a page can take in an export: no path signs, never empty. */
-const fileName = (title: string) => title.replace(/[/\\:*?"<>|\x00-\x1f]/g, '-').trim() || 'Sans titre';
+/**
+ * A file name a page can take in an export: no path signs, never empty, and no leading or trailing dots — a page
+ * titled « .. » made a folder « .. » whose sub-pages were extracted outside the archive's folder (zip slip); « .x »
+ * would be hidden, « x. » is refused by Windows.
+ */
+const fileName = (title: string) => title.replace(/[/\\:*?"<>|\x00-\x1f]/g, '-').trim().replace(/^[.\s]+|[.\s]+$/g, '') || 'Sans titre';
 const encodePath = (path: string) => path.split('/').map(part => encodeURIComponent(part)).join('/');
 
 /**
