@@ -108,3 +108,13 @@ test('a page titled « .. » or « . » cannot lead an exported path out of the 
   const paths = exportTree(pages, ['a.md', 'c.md', 'd.md']).files.map(file => file.path);
   assert.deepEqual(paths, ['Sans titre.md', 'Sans titre/Dedans.md', 'Sans titre 2.md', 'cache.md']);
 });
+
+test('readZip stops a decompression bomb: limits counted while decompressing, whatever the archive claims', async () => {
+  // 50 MB of zeros deflate to a few dozen kilobytes.
+  const bomb = zip([{ path: 'zeros.txt', data: Buffer.alloc(50 * 1024 * 1024), deflate: true }]);
+  assert.ok(bomb.byteLength < 200_000);
+  await assert.rejects(readZip(bomb, { maxBytes: 10 * 1024 * 1024 }), /trop grande une fois décompressée/);
+  assert.equal((await readZip(bomb, { maxBytes: 60 * 1024 * 1024 }))[0].bytes.length, 50 * 1024 * 1024);
+  const many = zip(Array.from({ length: 30 }, (_, i) => ({ path: `f${i}.txt`, data: Buffer.from('x'), deflate: false })));
+  await assert.rejects(readZip(many, { maxFiles: 20 }), /plus de 20 fichiers/);
+});

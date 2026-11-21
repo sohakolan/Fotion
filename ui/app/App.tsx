@@ -496,8 +496,12 @@ export default function App() {
     // A ZIP (a Notion export, possibly holding further ZIPs) is unpacked; its paths lose the ids Notion appends.
     const clean = (path: string) => path.split('/').map(withoutNotionId).join('/');
     const files: { file: File; path: string }[] = [];
+    // One budget for the whole import: archives inside archives cannot each take the full limit (decompression bomb).
+    let budget = 512 * 1024 * 1024;
     const unpack = async (archive: Blob, depth: number): Promise<void> => {
-      for (const entry of await readZip(await archive.arrayBuffer())) {
+      const entries = await readZip(await archive.arrayBuffer(), { maxBytes: budget });
+      budget -= entries.reduce((sum, entry) => sum + entry.bytes.length, 0);
+      for (const entry of entries) {
         const name = entry.path.split('/').pop()!, blob = new File([entry.bytes as Uint8Array<ArrayBuffer>], withoutNotionId(name));
         if (/\.zip$/i.test(name) && depth < 2) await unpack(blob, depth + 1);
         else if (!name.startsWith('.')) files.push({ file: blob, path: clean(entry.path) });

@@ -2,13 +2,32 @@
  * Reads the files of a ZIP archive (a Notion export) without a library: the central directory gives each
  * entry; stored entries are copied, deflated ones go through the platform's `DecompressionStream`.
  * Folders, encrypted entries and other methods are skipped. Names are UTF-8 (as Notion writes them).
+ * Limits against a decompression bomb (a small file swelling to gigabytes): at most `maxFiles` entries and
+ * `maxBytes` once decompressed, counted while decompressing, whatever sizes the archive claims.
  */
-export async function readZip(data: ArrayBuffer): Promise<{ path: string; bytes: Uint8Array }[]> {
+export async function readZip(data: ArrayBuffer, { maxFiles = 20_000, maxBytes = 512 * 1024 * 1024 } = {}): Promise<{ path: string; bytes: Uint8Array }[]> {
   const view = new DataView(data), bytes = new Uint8Array(data), text = new TextDecoder();
   let end = -1;
   for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65_557); i--) if (view.getUint32(i, true) === 0x06054b50) { end = i; break; }
   if (end < 0) throw new Error('Ce fichier n’est pas une archive ZIP lisible.');
   const count = view.getUint16(end + 10, true);
+  if (count > maxFiles) throw new Error(`Archive trop grande : plus de ${maxFiles} fichiers.`);
+  let total = 0;
+  const tooBig = () => new Error(`Archive trop grande une fois décompressée (plus de ${Math.round(maxBytes / 1024 / 1024)} Mo).`);
+  const inflate = async (raw: Uint8Array) => {
+    const reader = new Blob([raw as Uint8Array<ArrayBuffer>]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(), chunks: Uint8Array[] = [];
+    let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.length; total += value.length;
+      if (total > maxBytes) { await reader.cancel(); throw tooBig(); }
+      chunks.push(value);
+    }
+    const out = new Uint8Array(size); let offset = 0;
+    for (const chunk of chunks) { out.set(chunk, offset); offset += chunk.length; }
+    return out;
+  };
   let at = view.getUint32(end + 16, true);
   const files: { path: string; bytes: Uint8Array }[] = [];
   for (let n = 0; n < count; n++) {
@@ -19,8 +38,8 @@ export async function readZip(data: ArrayBuffer): Promise<{ path: string; bytes:
     at += 46 + nameLength + extra + comment;
     if (path.endsWith('/') || flags & 1) continue;
     const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true), raw = bytes.subarray(start, start + size);
-    if (method === 0) files.push({ path, bytes: raw.slice() });
-    else if (method === 8) files.push({ path, bytes: new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()) });
+    if (method === 0) { total += raw.length; if (total > maxBytes) throw tooBig(); files.push({ path, bytes: raw.slice() }); }
+    else if (method === 8) files.push({ path, bytes: await inflate(raw) });
   }
   return files;
 }
