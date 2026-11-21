@@ -1799,3 +1799,32 @@ test('a page restores from the trash to a chosen place', async ({ page }) => {
   const pages: { id: string; parent: string | null; trashed: boolean }[] = await (await page.request.get('/api/pages')).json();
   expect(pages.find(p => p.id === lost.id)).toMatchObject({ parent: home.id, trashed: false });
 });
+
+test('a trashed page previews read-only from the trash, with restore and delete in a banner', async ({ page }) => {
+  const tag = Date.now().toString(36);
+  const thrown = (await (await page.request.post('/api/pages', { data: { title: `Jetée ${tag}`, icon: '', parent: null, favorite: false, cover: '', content: 'Texte gardé', trashed: true } })).json()) as { id: string };
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Corbeille', exact: true }).click();
+  await page.getByRole('button', { name: `Prévisualiser Jetée ${tag}` }).click();
+  const banner = page.getByRole('region', { name: 'Page dans la corbeille' });
+  await expect(banner).toContainText('Cette page est dans la corbeille.');
+  await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue(`Jetée ${tag}`);
+  await expect(page.getByRole('textbox', { name: 'Contenu de la page' })).toHaveAttribute('contenteditable', 'false');
+  await page.screenshot({ path: test.info().outputPath('trash-preview.png') });
+  await expect(page.getByRole('button', { name: 'Ajouter une sous-page', exact: true })).toHaveCount(0);
+  await banner.getByRole('button', { name: 'Restaurer la page' }).click();
+  await expect(banner).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: 'Contenu de la page' })).toHaveAttribute('contenteditable', 'true');
+  expect(((await (await page.request.get('/api/pages')).json()) as { id: string; trashed: boolean }[]).find(p => p.id === thrown.id)!.trashed).toBe(false);
+
+  // Thrown away again, then deleted for good from the banner: another page opens.
+  await page.request.put(`/api/pages/${thrown.id}`, { data: { ...((await (await page.request.get('/api/pages')).json()) as { id: string }[]).find(p => p.id === thrown.id), trashed: true } });
+  await page.reload();
+  await page.getByRole('button', { name: 'Corbeille', exact: true }).click();
+  await page.getByRole('button', { name: `Prévisualiser Jetée ${tag}` }).click();
+  await banner.getByRole('button', { name: 'Supprimer définitivement' }).click();
+  await page.getByRole('dialog', { name: 'Corbeille' }).getByRole('button', { name: 'Oui, supprimer cette page' }).click();
+  await expect(banner).toHaveCount(0);
+  await expect(page.getByLabel('Titre de la page', { exact: true })).not.toHaveValue(`Jetée ${tag}`);
+  expect(((await (await page.request.get('/api/pages')).json()) as { id: string }[]).some(p => p.id === thrown.id)).toBe(false);
+});

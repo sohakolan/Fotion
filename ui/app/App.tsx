@@ -107,6 +107,8 @@ export default function App() {
   const small = () => active()?.smallText ?? false;
   const font = () => active()?.font ?? 'default';
   const locked = () => active()?.locked ?? false;
+  // A page opened from the trash is shown, not edited (Notion's trash preview).
+  const readOnly = () => locked() || !!active()?.trashed;
   const backlinksMode = () => active()?.backlinks ?? 'popover';
   const [menuAnchor, setMenuAnchor] = createSignal({ x: 0, y: 0 });
   const visible = createMemo(() => pages().filter(p => !p.trashed).sort(byOrder));
@@ -132,6 +134,8 @@ export default function App() {
         setPages(list => list.filter(p => p.id !== each));
       }
       toast(ids.length > 1 ? `${ids.length} pages supprimées définitivement` : 'Page supprimée définitivement');
+      // The page previewed from the trash is gone: open another one.
+      if (ids.includes(activeId())) { const next = visible()[0]; if (next) await navigate(next.id); else setActiveId(''); }
     } catch (e) { setError((e as Error).message); }
     finally { setConfirmDelete(''); }
   }
@@ -185,10 +189,10 @@ export default function App() {
     })();
     try { return await running; } finally { running = undefined; }
   }
-  async function navigate(id: string, record = true) {
+  async function navigate(id: string, record = true, fromTrash = false) {
     const target = pages().find(page => page.id === id);
-    // A link to a page in the trash offers to bring it back (Notion), then opens it.
-    if (target?.trashed) { toast('Cette page est dans la corbeille.', { label: 'Restaurer', run: () => { setTrashed(id, false); void navigate(id, record); } }); return; }
+    // A link to a page in the trash offers to bring it back (Notion), then opens it; the trash itself previews it.
+    if (target?.trashed && !fromTrash) { toast('Cette page est dans la corbeille.', { label: 'Restaurer', run: () => { setTrashed(id, false); void navigate(id, record); } }); return; }
     if (!target) { toast('Cette page est introuvable dans le coffre.'); return; }
     // Opening a page always leaves Home, even the page that was open behind it.
     setHome(false);
@@ -644,17 +648,21 @@ export default function App() {
       <div class="main-scroll" ref={mainScroll} onScroll={event => { if (menu() === 'icon' || menu() === 'cover') setMenu(null); keepReading(activeId(), event.currentTarget.scrollTop); }}>
         <Show when={!home()} fallback={<Home pages={visible()} recent={recent()} onOpen={id => void navigate(id)} onCreate={() => void create()} onSearch={openSearch} onImport={() => importInput.click()}/>}>
         <Show when={!loading()} fallback={<div class="loading">Ouverture de votre espace…</div>}>
+          <Show when={active()?.trashed}><div class="trash-banner" role="region" aria-label="Page dans la corbeille"><span>Cette page est dans la corbeille.</span>
+            <button onClick={async () => { setTrashed(activeId(), false); if (await flush()) toast('Page restaurée'); }}>Restaurer la page</button>
+            <button onClick={() => { setTrashQuery(''); setModal('trash'); setConfirmDelete(activeId()); }}>Supprimer définitivement</button>
+          </div></Show>
           <Show when={active()} fallback={<div class="empty-workspace"><span>📝</span><h1>Une page blanche, mille possibilités.</h1><p>Créez votre première page pour commencer.</p><button class="primary-button" onClick={() => void create()}>Créer une page</button></div>}>
             <Show when={active()?.cover}><div class={`page-cover ${coverImage(active()!.cover) ? 'cover-image' : `cover-${active()?.cover}`}`}><Show when={active()?.cover === 'landscape'}><img src="/landscape.svg" alt="Paysage illustré de montagnes et de forêts"/></Show><Show when={coverImage(active()!.cover)}>{image => <img src={image()} alt="" referrerPolicy="no-referrer"/>}</Show><button class="cover-change" onClick={e => openAppearance('cover', e.currentTarget)}>Changer la couverture</button></div></Show>
             <article class="document" classList={{ 'with-cover': !!active()?.cover, 'full-width': wide(), 'small-text': small(), 'serif-font': font() === 'serif', 'mono-font': font() === 'mono' }}>
-              <Show when={active()?.icon}><div class="page-icon-wrap"><button class="page-icon" aria-label="Changer l’icône de la page" disabled={locked()} onClick={e => openAppearance('icon', e.currentTarget)}>{active()?.icon}</button></div></Show>
-              <Show when={!locked()}><div class="page-customize"><button onClick={e => openAppearance('icon', e.currentTarget)}><Smile size={14}/>{active()?.icon ? 'Changer l’icône' : 'Ajouter une icône'}</button><button onClick={e => openAppearance('cover', e.currentTarget)}><ImagePlus size={14}/>{active()?.cover ? 'Changer la couverture' : 'Ajouter une couverture'}</button></div></Show>
-              <PageTitle inputRef={element => { titleInput = element; }} readOnly={locked()} value={active()?.title || ''} font={font()} onChange={title => update({ title })} onEnter={() => editor()?.commands.focus('start')}/>
-              <Show when={active()}>{page => <PageProperties page={page()} pages={visible()} onUpdate={(id, patch) => update(patch, id)} onCreateRow={(database, values, extra) => createSubpage('', { parent: database, ...(values ? { values } : {}), ...extra })} onOpen={id => void navigate(id)} readOnly={locked()}/>}</Show>
+              <Show when={active()?.icon}><div class="page-icon-wrap"><button class="page-icon" aria-label="Changer l’icône de la page" disabled={readOnly()} onClick={e => openAppearance('icon', e.currentTarget)}>{active()?.icon}</button></div></Show>
+              <Show when={!readOnly()}><div class="page-customize"><button onClick={e => openAppearance('icon', e.currentTarget)}><Smile size={14}/>{active()?.icon ? 'Changer l’icône' : 'Ajouter une icône'}</button><button onClick={e => openAppearance('cover', e.currentTarget)}><ImagePlus size={14}/>{active()?.cover ? 'Changer la couverture' : 'Ajouter une couverture'}</button></div></Show>
+              <PageTitle inputRef={element => { titleInput = element; }} readOnly={readOnly()} value={active()?.title || ''} font={font()} onChange={title => update({ title })} onEnter={() => editor()?.commands.focus('start')}/>
+              <Show when={active()}>{page => <PageProperties page={page()} pages={visible()} onUpdate={(id, patch) => update(patch, id)} onCreateRow={(database, values, extra) => createSubpage('', { parent: database, ...(values ? { values } : {}), ...extra })} onOpen={id => void navigate(id)} readOnly={readOnly()}/>}</Show>
               <Show when={incoming().length && backlinksMode() !== 'off'}><div class="backlinks"><Show when={backlinksMode() === 'popover'}><button class="backlinks-toggle" aria-expanded={backlinksOpen()} onClick={() => setBacklinksOpen(!backlinksOpen())}><ArrowDownLeft size={14}/>{incoming().length} lien{incoming().length > 1 ? 's' : ''} entrant{incoming().length > 1 ? 's' : ''}</button></Show><Show when={backlinksMode() === 'expanded' || backlinksOpen()}><div class="backlinks-list" classList={{ "kit-menu": backlinksMode() === 'popover', "backlinks-popover": backlinksMode() === 'popover' }} role="list" aria-label="Lié à cette page"><div class="backlinks-label">Lié à cette page</div><For each={incoming()}>{page => <button role="listitem" onClick={() => void navigate(page.id)}><ArrowDownLeft size={14} class="backlink-arrow"/><span>{page.icon || '📄'}</span><span class="backlink-title">{page.title || 'Sans titre'}</span><Show when={parentPath(page)}><span class="backlink-parent">{parentPath(page)}</span></Show></button>}</For></div></Show></div></Show>
-              <Show when={editorKey().id ? editorKey() : undefined} keyed>{key => <DocumentEditor content={pages().find(p => p.id === key.id)?.content || ''} onChange={content => update({ content }, key.id)} onReady={setEditor} onCreatePage={() => void create(key.id)} onCreateSubpage={createSubpage} onUpdatePage={(id, patch) => update(patch, id)} onMoveBlock={moveBlockTo} onError={setError} pageId={key.id} pages={visible()} onOpenPage={id => void navigate(id)} onPeekPage={setPeekId} editable={!locked()}/>}</Show>
+              <Show when={editorKey().id ? editorKey() : undefined} keyed>{key => <DocumentEditor content={pages().find(p => p.id === key.id)?.content || ''} onChange={content => update({ content }, key.id)} onReady={setEditor} onCreatePage={() => void create(key.id)} onCreateSubpage={createSubpage} onUpdatePage={(id, patch) => update(patch, id)} onMoveBlock={moveBlockTo} onError={setError} pageId={key.id} pages={visible()} onOpenPage={id => void navigate(id)} onPeekPage={setPeekId} editable={!readOnly()}/>}</Show>
               <Show when={children(activeId()).length || activeId() === 'bienvenue.md'}><div class="child-pages"><For each={activeId() === 'bienvenue.md' ? visible().filter(p => ['projets.md', 'notes.md', 'lectures.md'].includes(p.id)) : children(activeId())}>{page => <button onClick={() => void navigate(page.id)}><span>{page.icon}</span><span class="child-page-title">{page.title}</span><ArrowUpRight size={15}/></button>}</For></div></Show>
-              <button class="new-subpage" onClick={() => void create(activeId())}><Plus size={15}/>Ajouter une sous-page</button>
+              <Show when={!active()?.trashed}><button class="new-subpage" onClick={() => void create(activeId())}><Plus size={15}/>Ajouter une sous-page</button></Show>
 
             </article>
           </Show>
@@ -736,7 +744,7 @@ export default function App() {
         <label class="kit-menu-search"><Search size={14}/><input aria-label="Rechercher dans la corbeille" placeholder="Rechercher des pages dans la corbeille" value={trashQuery()} onInput={e => setTrashQuery(e.currentTarget.value)}/></label>
         <div class="trash-list" role="list"><For each={trashed()}>{page => <div class="trash-row" role="listitem">
           <span class="trash-icon">{page.icon || <FileText size={16}/>}</span>
-          <span class="trash-text"><strong>{page.title || 'Sans titre'}</strong><Show when={parentPath(page)}><small>{parentPath(page)}</small></Show></span>
+          <span class="trash-text"><button class="trash-open" aria-label={`Prévisualiser ${page.title || 'Sans titre'}`} onClick={() => void navigate(page.id, true, true)}><strong>{page.title || 'Sans titre'}</strong></button><Show when={parentPath(page)}><small>{parentPath(page)}</small></Show></span>
           <button class="icon-button" aria-label={`Restaurer ${page.title || 'Sans titre'}`} title="Restaurer" onClick={async () => { setTrashed(page.id, false); if (await flush()) toast('Page restaurée'); }}><Undo2 size={16}/></button>
           {/* Restored, then placed where one chooses (FN-295): the « Déplacer vers » list opens on it. */}
           <button class="icon-button" aria-label={`Restaurer ailleurs ${page.title || 'Sans titre'}`} title="Restaurer ailleurs…" onClick={async () => { setTrashed(page.id, false); if (!(await flush())) return; setMovingPage(page.id); setQuery(''); setModal('move'); }}><CornerUpRight size={16}/></button>

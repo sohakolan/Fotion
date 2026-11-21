@@ -119,3 +119,8 @@
 
 .toast-action { margin-left: 6px; padding: 3px 8px; border-radius: var(--radius); color: var(--blue); font-weight: 500; }
 .toast-action:hover { background: var(--hover); }
+
+/* Notion's red bar over a page opened from the trash. */
+.trash-banner { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 8px 16px; background: #eb5757; color: #fff; font-size: 14px; }
+.trash-banner button { padding: 3px 10px; border: 1px solid rgba(255, 255, 255, .7); border-radius: 4px; color: #fff; font: inherit; }
+.trash-banner button:hover { background: rgba(255, 255, 255, .15); }
