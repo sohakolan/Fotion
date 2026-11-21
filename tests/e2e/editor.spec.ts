@@ -2000,3 +2000,28 @@ test('a vault that cannot be read says so and retries, instead of showing an emp
   await expect(alert).toHaveCount(0);
   await expect(page.getByLabel('Titre de la page', { exact: true })).not.toHaveValue('');
 });
+
+test('restoring a version shows its progress, blocks closing meanwhile, then brings the old text back', async ({ page }) => {
+  const created = await createDocument(page, 'Version un', 'Page versionnée');
+  const current = (await (await page.request.get('/api/pages')).json() as { id: string }[]).find(p => p.id === created.id)!;
+  await page.request.put(`/api/pages/${created.id}`, { data: { ...current, content: 'Version deux' } });
+  await page.reload();
+  await expect(page.locator('.prose')).toHaveText('Version deux');
+  await page.getByRole('button', { name: 'Historique de la page' }).click();
+  const dialog = page.locator('.history-dialog');
+  await dialog.getByRole('navigation', { name: 'Versions enregistrées' }).getByRole('button').first().click();
+  await expect(dialog.getByRole('region', { name: 'Aperçu de la version' })).toContainText('Version un');
+  // The restore answers slowly: meanwhile the dialog says so and cannot be closed.
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/restore', async route => { await held; await route.fallback(); });
+  await dialog.getByRole('button', { name: 'Restaurer cette version' }).click();
+  await expect(dialog.getByRole('button', { name: 'Restauration…' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Fermer la fenêtre' })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
+  release();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('.prose')).toHaveText('Version un');
+  await expect(page.getByRole('status')).toContainText('Version restaurée');
+});
