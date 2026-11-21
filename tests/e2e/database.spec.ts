@@ -1281,3 +1281,18 @@ test('cells copied from a spreadsheet fill the table from the cell they are past
   });
   expect(copied).toBe('Loyer\t800\tHaute\tOui\t2026-11-03\nCourses\t1250.5\tMoyenne\tNon\t2026-11-27\nÉlectricité\t60\tBasse\tOui\t');
 });
+
+test('a value of the wrong type is shown as invalid and can be replaced; computed values say they are read only', async ({ page }) => {
+  const database = await post(page, { title: 'Valeurs', database: { properties: [{ id: 'prix', name: 'Prix', type: 'number' }, { id: 'num', name: 'Numéro', type: 'unique-id', prefix: 'V' }] } });
+  const row = await post(page, { title: 'Ligne', parent: database.id, values: { prix: 'pas un nombre', num: 3 } });
+  await createDocument(page, `::database-view{src=${database.id}}`, 'Valeurs invalides');
+  const view = page.locator('.fm-database-view');
+  const invalid = view.getByRole('button', { name: /Prix de Ligne : valeur invalide « pas un nombre »/ });
+  await expect(invalid).toBeVisible();
+  await expect(view.getByLabel('Numéro de Ligne')).toHaveAttribute('aria-readonly', 'true');
+  await invalid.click();
+  await expect(view.getByLabel('Prix de Ligne')).toBeFocused();
+  await page.keyboard.type('42'); await page.keyboard.press('Enter');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  expect((await stored(page)).find(p => p.id === row.id)!.values).toEqual({ prix: 42, num: 3 });
+});

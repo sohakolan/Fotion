@@ -2138,7 +2138,8 @@ h3) {
 .database-tag-remove { margin-right: -2px; color: inherit; opacity: .6; font-size: 14px; line-height: 1; }
 .database-tag-remove:hover { opacity: 1; }
 .database-empty { color: var(--placeholder); }
-.database-value-invalid { display: flex; align-items: center; min-height: 32px; padding: 0 8px; color: var(--danger); font-style: italic; }
+.database-value-invalid { display: flex; align-items: center; width: 100%; min-height: 32px; padding: 0 8px; color: var(--danger); font: inherit; font-style: italic; text-align: left; }
+.database-value-invalid:hover { background: var(--hover); }
 .database-new-row { display: flex; align-items: center; width: 100%; height: 33px; padding: 0 8px; color: var(--muted); border-bottom: 1px solid var(--line); text-align: left; }
 .database-missing { padding: 12px; color: var(--muted); background: var(--hover); border-radius: var(--radius); }
 /* Board */

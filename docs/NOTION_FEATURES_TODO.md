@@ -265,7 +265,7 @@ Format FotionMark : [écriture YAML de chaque type](FOTIONMARK_TODO.md#types-de-
 - [ ] **FN-198** [PARTIEL] Identifiant unique avec préfixe.
 - [ ] **FN-199** Bouton de base de données.
 - [ ] **FN-200** Lieu/adresse/coordonnées pour la vue carte.
-- [ ] **FN-201** Valeurs vides, invalides, calculées et en lecture seule distinctes.
+- [x] **FN-201** Valeurs vides, invalides, calculées et en lecture seule distinctes : vide = cellule vide (indication dans les propriétés de page) ; invalide (valeur d’un autre type écrite à la main ou par Obsidian) = conservée, en rouge italique, expliquée au survol, et un clic ouvre l’éditeur de la colonne pour la remplacer ; calculée (dernière modification, identifiant, cumul) = grisée, `aria-readonly`, expliquée au survol ([scénario navigateur](../tests/e2e/database.spec.ts)).
 
 ## 11. Vues de bases de données — P1/P2
 

@@ -322,13 +322,25 @@ export function valueEditor(host: DatabaseHost, database: Page, row: Page, prope
   if (property.type === 'edited' || property.type === 'unique-id') {
     const stored = FotionMark.readCell(property, row.values?.[property.id]);
     const text = property.type === 'edited' ? (row.updated ? formatDateTime(row.updated) : '') : typeof stored === 'number' ? FotionMark.formatUniqueId(property, stored) : '';
-    const value = el('div', 'database-value database-value-computed', text); value.setAttribute('aria-label', `${property.name} de ${row.title || 'Sans titre'}`); return value;
+    const value = el('div', 'database-value database-value-computed', text); value.setAttribute('aria-label', `${property.name} de ${row.title || 'Sans titre'}`);
+    value.setAttribute('aria-readonly', 'true'); value.title = property.type === 'edited' ? 'Calculée : date du dernier enregistrement du fichier' : 'Calculé : numéro donné à la création'; return value;
   }
   const stored = row.values?.[property.id], value = FotionMark.readCell(property, stored);
   const label = `${property.name} de ${row.title || 'Sans titre'}`;
   if (value === undefined) {
-    const kept = el('div', 'database-value database-value-invalid', String(Array.isArray(stored) ? stored.join(', ') : stored));
-    kept.title = 'Valeur conservée : elle ne correspond pas au type de la propriété.'; return kept;
+    // A value of another type (written by hand, by Obsidian) is kept and shown as such; a click opens the column's
+    // editor, empty, so it can be replaced (FN-201).
+    const kept = el('button', 'database-value database-value-invalid', String(Array.isArray(stored) ? stored.join(', ') : stored)); kept.type = 'button';
+    kept.title = 'Valeur conservée : elle ne correspond pas au type de la propriété. Cliquez pour la remplacer.';
+    kept.setAttribute('aria-label', `${label} : valeur invalide « ${kept.textContent} », cliquez pour la remplacer`);
+    kept.addEventListener('click', () => {
+      const values = { ...(row.values ?? {}) }; delete values[property.id];
+      const editor = valueEditor(host, database, { ...row, values }, property, options);
+      kept.replaceWith(editor);
+      (editor.matches('input, textarea, button') ? editor : editor.querySelector<HTMLElement>('input, textarea, button'))?.focus();
+      if (editor.matches('button.database-tags')) editor.click();
+    });
+    return kept;
   }
   if (property.type === 'checkbox') {
     const wrap = el('div', 'database-value database-value-checkbox'), box = el('input'); box.type = 'checkbox'; box.checked = value === true; box.setAttribute('aria-label', label);
@@ -344,6 +356,7 @@ export function valueEditor(host: DatabaseHost, database: Page, row: Page, prope
   }
   if (property.type === 'rollup') {
     const text = rollupText(host, row, property), cell = el('div', 'database-value database-value-computed', text);
+    cell.setAttribute('aria-readonly', 'true'); cell.title = 'Calculé à partir des pages liées';
     if (!property.rollup) cell.append(el('span', 'database-empty', 'Configurez l’agrégation dans le menu de la propriété'));
     cell.setAttribute('aria-label', label); return cell;
   }
