@@ -47,7 +47,7 @@ Références : [S01](NOTION_REFERENCE.md#s01), [S05](NOTION_REFERENCE.md#s05).
 - [ ] **FN-028** [PARTIEL] Distinguer sélection de texte, sélection d’un bloc et sélection de plusieurs blocs.
 - [ ] **FN-029** [PARTIEL] Étendre une sélection avec Maj+clic, Maj+flèches et navigation au clavier.
 - [x] **FN-030** Sélectionner un ensemble de blocs en traçant un rectangle dans la marge.
-- [ ] **FN-031** Couper, copier, coller et dupliquer une sélection multibloc.
+- [ ] **FN-031** [PARTIEL] Couper, copier, coller et dupliquer une sélection multibloc.
 - [ ] **FN-032** Conserver un presse-papiers structuré entre pages et fenêtres de Fotion.
 - [ ] **FN-033** Coller du texte brut sans styles, et conserver les styles lors du collage riche.
 - [ ] **FN-034** Normaliser les collages issus de Word, Google Docs, Notion et pages web.
@@ -776,3 +776,5 @@ Vue formulaire (21 novembre 2026) : Options de la vue → Formulaire (`layout=fo
 Colonnes redimensionnables (21 novembre 2026) : l’espace entre deux colonnes de contenu est leur bord (repère gris au survol) ; le glisser partage leur largeur commune (10 % au minimum chacune), les autres colonnes ne bougent pas ; les deux largeurs sont écrites en pourcentage (`:::column{width=63.5%}`, attribut déjà prévu par FotionMark) et reprises au rechargement. Le menu ⋮⋮ d’une rangée de colonnes propose « Supprimer la colonne 1, 2… » (infobulle : son début de texte) : la colonne et ses blocs sont retirés ; s’il n’en reste qu’une, ses blocs reprennent toute la largeur. Écart : dans Notion la poignée vise un bloc à l’intérieur d’une colonne ; ici elle vise la rangée entière. Reste la réorganisation des colonnes (FN-076 partiel). Preuves : tests unitaires `columns.test.ts`, [scénario navigateur](../tests/e2e/editor.spec.ts). Preuve : [scénario navigateur](../tests/e2e/editor.spec.ts).
 
 Conversion de plusieurs blocs (21 novembre 2026) : avec plusieurs blocs sélectionnés (Échap puis Maj+flèches, Maj+clic ou rectangle), ⌘/Ctrl+/ ou ⋮⋮ → « Transformer en » convertit tous les blocs en une commande (en liste, ils forment une seule liste, comme dans Notion) ; les conversions qui gardent le corps d’un bloc (listes dépliantes, titres dépliants) sont grisées avec l’infobulle « Cette conversion se fait un bloc à la fois. ». Reste la conversion de blocs non textuels mélangés (FN-057 partiel). Preuve : [scénario navigateur](../tests/e2e/editor.spec.ts).
+
+Presse-papiers multibloc (21 novembre 2026) : une sélection de plusieurs blocs se copie (⌘/Ctrl+C), se coupe (⌘/Ctrl+X) et se colle (⌘/Ctrl+V) comme des blocs, titres compris ; le comportement existait (sélection de blocs de ProseMirror), il est désormais couvert par un scénario navigateur. Écart : la ligne vide sur laquelle on colle peut rester après les blocs collés. FN-031 reste partiel pour le collage entre pages et fenêtres (FN-032). Preuve : [scénario navigateur](../tests/e2e/editor.spec.ts).

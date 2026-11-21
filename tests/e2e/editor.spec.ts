@@ -824,3 +824,36 @@ test('« Transformer en » converts every selected block at once and explains wh
   const content = (await (await page.request.get('/api/pages')).json() as { id: string; content: string }[]).find(p => p.id === created.id)!.content;
   expect(content.trim()).toBe('- Un\n- Deux\n- Trois\n\nQuatre');
 });
+
+test('a selection of several blocks is copied, cut and pasted as blocks', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await createDocument(page, 'Un\n\n## Deux\n\nTrois\n\nQuatre');
+  const editor = page.locator('.prose');
+  // Blocks with text, in order: the empty line a paste lands on may or may not stay, depending on the editor.
+  const blocks = () => expect.poll(async () => (await editor.locator('> *').allTextContents()).filter(Boolean));
+  await page.locator('.prose > p', { hasText: 'Un' }).click();
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.anchorNode?.textContent)).toBe('Un');
+  await page.keyboard.press('Escape'); await page.keyboard.press('Shift+ArrowDown');
+  await expect(page.locator('.prose .block-selected')).toHaveCount(2);
+  await page.keyboard.press('ControlOrMeta+c');
+  await page.locator('.prose > p', { hasText: 'Quatre' }).click();
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.anchorNode?.textContent)).toBe('Quatre');
+  // ProseMirror replaces the block selection a moment after the click (as in the slash helper of database.spec.ts).
+  await page.waitForTimeout(100);
+  await page.keyboard.press('End'); await page.keyboard.press('Enter');
+  await page.keyboard.press('ControlOrMeta+v');
+  await blocks().toEqual(['Un', 'Deux', 'Trois', 'Quatre', 'Un', 'Deux']);
+  await expect(editor.locator('> h2')).toHaveCount(2);
+
+  // Cut: the blocks leave, then come back where they are pasted.
+  await page.locator('.prose > p', { hasText: 'Trois' }).click();
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.anchorNode?.textContent)).toBe('Trois');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('ControlOrMeta+x');
+  await blocks().toEqual(['Un', 'Deux', 'Quatre', 'Un', 'Deux']);
+  await page.locator('.prose > *').last().click();
+  await page.waitForTimeout(100);
+  await page.keyboard.press('End'); await page.keyboard.press('Enter');
+  await page.keyboard.press('ControlOrMeta+v');
+  await blocks().toEqual(['Un', 'Deux', 'Quatre', 'Un', 'Deux', 'Trois']);
+});
