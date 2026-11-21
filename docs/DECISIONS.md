@@ -1,0 +1,61 @@
+# Décisions de format en attente
+
+Ces choix touchent ce qui est écrit dans les fichiers `.md` du coffre. Une syntaxe publiée ne se renomme plus (voir *Versions et compatibilité* dans [FOTIONMARK.md](FOTIONMARK.md)). Rien de ce qui suit n’est implémenté avant ta validation. Pour chacun : le besoin, les options, la recommandation.
+
+## D1 — Date de création d’une page (FN-196, FM-064)
+
+**Besoin.** La propriété « Date de création » et l’ordre de numérotation des ID ont besoin de la date de naissance d’une page. Le coffre enregistre par renommage atomique : la date du fichier change à chaque sauvegarde, on ne peut donc pas la lire sur le disque.
+
+- **A. Clé `created: 2026-11-21T10:42:00Z` dans l’en-tête YAML**, écrite une fois à la création, jamais modifiée ensuite. Les pages existantes sans clé : rien n’est inventé, la propriété reste vide.
+- B. Nom aligné sur un outil existant (`date created`, `created_at`…).
+- C. Ne rien écrire et renoncer à la propriété.
+
+**Recommandation : A.** Court, lisible dans Obsidian (propriété de date native), réservé comme `title` ou `icon`.
+
+## D2 — Intervalle de dates (FN-188, FM-062)
+
+**Besoin.** Une propriété Date avec date de fin (« du 20 au 22 »), utile aussi aux calendriers sur plusieurs jours et à la future vue chronologie.
+
+- **A. Intervalle ISO 8601 en une chaîne : `2026-11-20/2026-11-22`** (heures possibles : `2026-11-20T09:00/2026-11-20T11:00`).
+- B. Objet YAML `{ start: 2026-11-20, end: 2026-11-22 }`.
+- C. Deux propriétés liées (début, fin).
+
+**Recommandation : A.** Norme ISO, une seule valeur par propriété, tri et filtre simples (sur le début). Obsidian l’affiche comme texte ; B serait aussi illisible pour Obsidian et plus lourd.
+
+## D3 — Position verticale de la couverture (FN-150)
+
+**Besoin.** Repositionner l’image de couverture et garder son cadrage.
+
+- **A. Clé réservée `coverPosition: 35`** (pourcentage vertical, 50 par défaut, non écrite à 50).
+- B. Réutiliser la convention du plugin Obsidian *Banners* (`banner_y: 0.35`).
+- C. Ne pas proposer le repositionnement.
+
+**Recommandation : A**, sauf si la compatibilité avec *Banners* t’importe (alors B pour la position, et `banner` pour l’image).
+
+## D4 — Plusieurs vues d’une base dans un bloc à onglets (FN-202)
+
+**Besoin.** Le bloc de base de Notion porte plusieurs vues (Tableau, Kanban…) en onglets ; aujourd’hui un bloc = une vue.
+
+- **A. Conteneur `:::database-views` regroupant des `::database-view` (un onglet chacun)**, l’onglet actif non enregistré.
+- B. Attribut `tabs` sur une vue, listant d’autres vues par identifiant.
+- C. Garder une vue par bloc (les vues liées suffisent).
+
+**Recommandation : A.** Lisible, chaque vue garde tous ses attributs actuels, un ancien fichier (vues seules) reste valide.
+
+## D5 — Formules (FM-079, FN-195)
+
+**Besoin.** Le type Formule de Notion.
+
+- **A. Sous-ensemble du langage Notion 2.0** : propriétés `prop("Nom")`, opérateurs, `if`, `and/or/not`, `concat`, `length`, `round`, `dateAdd`, `dateBetween`, `now`, `format` ; expression stockée dans le schéma, résultat jamais écrit.
+- B. Expressions JavaScript limitées.
+- C. Pas de formules pour l’instant.
+
+**Recommandation : A**, en commençant par cette liste courte, évaluée sans `eval`.
+
+## D6 — Blocs synchronisés (FM-085, FN-081)
+
+Proposition déjà écrite dans [FOTIONMARK_TODO.md](FOTIONMARK_TODO.md) : origine `:::synced{id=…}`, copies `::synced{src=page.md#id}`. **Recommandation : valider telle quelle.**
+
+## D7 — Directives en ligne (FM-010)
+
+Forme `:nom[libellé]{attributs}` (remark-directive) pour les mentions et couleurs, à arbitrer face au `:` ordinaire (heures, `:smile:`). **Recommandation : reporter** — les formes actuelles (liens et `<span>`) fonctionnent et restent lisibles dans Obsidian.
