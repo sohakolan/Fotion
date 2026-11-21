@@ -546,4 +546,19 @@ test('a number can show as a bar or a ring filled to value / divideBy', async ({
   await page.screenshot({ path: test.info().outputPath('number-ring.png') });
   await expect(page.locator('.save-status')).toHaveText('Enregistré');
   expect((await stored(page)).find(p => p.id === database.id)!.database!.properties[0]).toMatchObject({ display: 'ring', divideBy: 50 });
+
+  // Dragging a column edge resizes it in this view; the width survives a reload.
+  const head = view.locator('th[data-property="avancement"]');
+  const box = (await head.boundingBox())!;
+  await page.mouse.move(box.x + box.width - 1, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width + 100, box.y + box.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const content = (await stored(page)).find(p => p.title === 'Portefeuille')!.content;
+  const saved = Number(content.match(/columnWidths=avancement:(\d+)/)?.[1]);
+  expect(saved).toBeGreaterThan(box.width + 80);
+  await page.reload();
+  await expect(view.locator('th[data-property="avancement"]')).toHaveAttribute('style', `width: ${saved}px;`);
+  expect((await view.locator('th[data-property="avancement"]').boundingBox())!.width).toBeGreaterThan(box.width + 80);
 });

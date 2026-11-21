@@ -117,7 +117,7 @@ Le plus gros chantier de parité. **Aucune interface avant que FM-053 à FM-058 
 - [ ] **FM-071** [PARTIEL] Filtres : syntaxe d’expression d’une ligne (`status = "En cours" and due < today`) dans un attribut `filter`, avec groupes ET/OU (FN-216, FN-217).
 - [ ] **FM-072** [PARTIEL] Tris `sort="due:asc,priority:desc"` et groupes `groupBy`, `subGroupBy`, `hideEmpty` (FN-218 à FN-220).
 - [ ] **FM-073** Paramètres propres à chaque disposition : `cardSize`, `cover`, `dateProperty`, `scale`, `chartType`… déclarés en `enum` (FN-206 à FN-211).
-- [ ] **FM-074** Largeur des colonnes et ordre manuel des cartes : `columnWidths` et ordre stocké dans le schéma, pas dans chaque ligne (FN-203, FN-219).
+- [ ] **FM-074** [PARTIEL] Largeur des colonnes et ordre manuel des cartes : `columnWidths` et ordre stocké dans le schéma, pas dans chaque ligne (FN-203, FN-219).
 - [ ] **FM-075** [PARTIEL] Calculs de pied de colonne `calc="price:sum,done:percent-checked"` (FN-224).
 
 ### Modèles
@@ -194,3 +194,5 @@ FM-070 (suite) : dispositions `list` et `gallery` ajoutées à l’énumération
 FM-070, FM-073 (suite) : disposition `calendar` et attribut `dateProperty` (identifiant de la propriété Date qui place les pages) ajoutés, additifs.
 
 FM-059 (suite) : propriété `number` avec `format` facultatif dans le schéma (`number` par défaut, `comma`, `percent`, `euro`, `dollar`) ; valeur inconnue ignorée à la lecture et conservée dans le fichier.
+
+FM-074 (suite) : `columnWidths` est un attribut de la vue (`id:px,…`), comme dans Notion où chaque vue a ses largeurs, et non une clé du schéma ; l’ordre manuel des cartes reste à faire.

@@ -2285,3 +2285,8 @@ h3) {
 .database-value-visual > .database-input { flex: 0 1 auto; width: 7em; min-width: 0; }
 .database-number-bar { flex: 1; min-width: 40px; height: 4px; border-radius: 2px; background: linear-gradient(var(--blue), var(--blue)) 0 / var(--share) 100% no-repeat, var(--line); }
 .database-number-ring { flex: none; width: 16px; height: 16px; border-radius: 50%; background: conic-gradient(var(--blue) var(--share), var(--line) 0); -webkit-mask: radial-gradient(circle, transparent 4.5px, #000 5px); mask: radial-gradient(circle, transparent 4.5px, #000 5px); }
+
+/* Column edge of a table header: drag to resize (columnWidths). */
+.prose .database-table th.database-head { position: relative; box-sizing: border-box; }
+.database-resize { position: absolute; top: 0; right: -3px; bottom: 0; width: 6px; z-index: 1; cursor: col-resize; }
+.database-resize:hover, .database-resize:active { background: var(--blue); opacity: .5; }

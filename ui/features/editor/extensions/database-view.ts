@@ -340,9 +340,32 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         event.preventDefault(); rowMenu(target, database, row);
       });
 
+      /** Resized columns of this view, `title:320,prix:120`; others keep their default width. */
+      const widths = () => Object.fromEntries(((settings().columnWidths as string | undefined) ?? '').split(',').map(part => part.trim().split(':'))
+        .filter(([id, px]) => id && Number(px) > 0).map(([id, px]) => [id, Math.round(Number(px))]));
+      /** Notion's column edge: drag to resize; the width is saved when the pointer is released. */
+      const resizable = (th: HTMLElement, id: string) => {
+        const width = widths()[id]; if (width) th.style.width = `${width}px`;
+        if (!editor.isEditable) return;
+        const handle = el('span', 'database-resize'); handle.setAttribute('aria-hidden', 'true');
+        handle.addEventListener('pointerdown', event => {
+          // The header is also dragged to reorder columns; not while its edge is being resized.
+          event.preventDefault(); event.stopPropagation(); handle.setPointerCapture(event.pointerId);
+          const draggable = th.draggable; th.draggable = false;
+          const start = event.clientX, from = th.getBoundingClientRect().width;
+          const move = (e: PointerEvent) => { th.style.width = `${Math.max(80, Math.round(from + e.clientX - start))}px`; };
+          const up = () => {
+            handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', up); th.draggable = draggable;
+            setAttributes({ columnWidths: Object.entries({ ...widths(), [id]: parseInt(th.style.width) }).map(([key, px]) => `${key}:${px}`).join(',') });
+          };
+          handle.addEventListener('pointermove', move); handle.addEventListener('pointerup', up);
+        });
+        th.append(handle);
+      };
+
       function table(database: Page, properties: Property[], rows: Page[]) {
         const scroll = el('div', 'database-scroll'), table = el('table', 'database-table'), head = el('tr');
-        const nameHead = el('th', 'database-head'); nameHead.append(el('span', 'database-type-icon', 'Aa'), 'Nom'); head.append(nameHead);
+        const nameHead = el('th', 'database-head'); nameHead.append(el('span', 'database-type-icon', 'Aa'), 'Nom'); resizable(nameHead, 'title'); head.append(nameHead);
         for (const property of properties) {
           const th = el('th', 'database-head'), button = el('button'); button.type = 'button';
           button.append(el('span', 'database-type-icon', typeIcons[property.type]), property.name);
@@ -353,7 +376,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           th.addEventListener('dragover', event => { if (event.dataTransfer?.types.includes('application/x-fotion-property')) { event.preventDefault(); th.classList.add('drop-target'); } });
           th.addEventListener('dragleave', () => th.classList.remove('drop-target'));
           th.addEventListener('drop', event => { event.preventDefault(); th.classList.remove('drop-target'); const id = event.dataTransfer?.getData('application/x-fotion-property'); if (id) moveProperty(database, id, property.id); });
-          th.append(button); head.append(th);
+          th.append(button); resizable(th, property.id); head.append(th);
         }
         const add = el('th', 'database-head database-add'), plus = el('button', '', '+'); plus.type = 'button'; plus.setAttribute('aria-label', 'Ajouter une propriété');
         plus.addEventListener('click', () => addPropertyMenu(plus, host, database.id, id => { const ids = shownIds(); if (ids) setAttributes({ properties: [...ids, id].join(',') }); })); add.append(plus); head.append(add);
