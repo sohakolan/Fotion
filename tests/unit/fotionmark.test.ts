@@ -280,3 +280,9 @@ test('relative dates in a filter resolve from today, across month and year ends'
   const rows = [{ title: 'passé', values: { due: '2026-11-10' } }, { title: 'bientôt', values: { due: '2026-11-25' } }, { title: 'loin', values: { due: '2026-12-30' } }];
   assert.deepEqual(queryRows(rows, [due], { today: '2026-11-21', filter: parseFilter('due > today and due <= next-week') }).map(r => r.title), ['bientôt']);
 });
+
+test('a filter on today uses the local day, not the UTC one', () => {
+  const due: Property = { id: 'due', name: 'Échéance', type: 'date', options: [] };
+  const local = new Date().toLocaleDateString('sv-SE');
+  assert.deepEqual(queryRows([{ title: 'ici', values: { due: local } }], [due], { filter: parseFilter('due = today') }).map(r => r.title), ['ici']);
+});

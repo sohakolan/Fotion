@@ -139,7 +139,8 @@ function compare(a: CellValue, b: CellValue, property: Property): number {
  */
 export function queryRows<T extends QueryRow>(rows: readonly T[], properties: readonly Property[], view: { filter?: readonly FilterRule[]; join?: 'and' | 'or'; sort?: readonly SortRule[]; search?: string; today?: string }): T[] {
   const find = (id: string) => id === 'title' ? titleProperty : properties.find(p => p.id === id);
-  const today = view.today ?? new Date().toISOString().slice(0, 10);
+  // The local day, as the user sees it: a UTC day would shift near midnight.
+  const today = view.today ?? new Date().toLocaleDateString('sv-SE');
   const search = fold(view.search?.trim() ?? '');
   const test = (row: T, rule: FilterRule) => { const property = find(rule.property); return !property || matches(cell(row, property), rule, property, today); };
   // Under « Ou », a rule still being written (no value) is left out instead of matching every row.
