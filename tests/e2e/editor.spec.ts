@@ -2085,3 +2085,21 @@ test('a mixed selection shows bold as not pressed; bold applies to all, then rem
   await expect(page.locator('.prose p')).toHaveJSProperty('innerHTML', '<em>un deux trois</em>');
   await expect(bold).toHaveAttribute('aria-pressed', 'false');
 });
+
+test('IME composition, composed emoji and right-to-left text are typed and kept as they should', async ({ page }) => {
+  const created = await createDocument(page, 'مرحبا بالعالم\n\nDébut');
+  await expect(page.locator('.prose p').first()).toHaveCSS('direction', 'rtl');
+  await expect(page.locator('.prose p').nth(1)).toHaveCSS('direction', 'ltr');
+  await page.locator('.prose p').nth(1).click(); await page.waitForTimeout(100); await page.keyboard.press('End');
+  // A Japanese input method: only the committed text is inserted, not the steps of the composition.
+  const cdp = await page.context().newCDPSession(page);
+  for (const text of ['に', 'にほ', 'にほん']) await cdp.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length });
+  await cdp.send('Input.insertText', { text: '日本' });
+  await expect(page.locator('.prose p').nth(1)).toHaveText('Début日本');
+  // A family emoji (several code points joined) goes with one Backspace.
+  await page.keyboard.type(' 👩‍👩‍👧!');
+  await page.keyboard.press('Backspace'); await page.keyboard.press('Backspace');
+  await expect(page.locator('.prose p').nth(1)).toHaveText('Début日本 ');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  expect(((await (await page.request.get('/api/pages')).json()) as { id: string; content: string }[]).find(p => p.id === created.id)!.content).toBe('مرحبا بالعالم\n\nDébut日本');
+});
