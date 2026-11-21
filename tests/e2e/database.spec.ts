@@ -342,6 +342,13 @@ test('a calendar places pages on their date, creates one on a day and moves it b
   await view.getByRole('button', { name: 'Sans date 1' }).click();
   await page.locator('.undated-menu').getByRole('button', { name: /Plus tard/ }).click();
   await expect(page.getByRole('complementary', { name: 'Aperçu de la page' })).toBeVisible();
+  await page.getByRole('button', { name: 'Fermer l’aperçu' }).click();
+
+  // Dragged from the list onto a day, it takes that date.
+  await view.getByRole('button', { name: 'Sans date 1' }).click();
+  await page.locator('.undated-menu').getByRole('button', { name: /Plus tard/ }).dragTo(view.locator(`.database-calendar-day[data-day="${tenth}"]`));
+  await expect(view.locator(`.database-calendar-day[data-day="${tenth}"] .database-calendar-card`)).toHaveText('Plus tard');
+  await expect(view.getByRole('button', { name: /^Sans date/ })).toHaveCount(0);
 });
 
 test('a table footer calculates a column on the shown rows; the row menu duplicates and deletes rows', async ({ page }) => {

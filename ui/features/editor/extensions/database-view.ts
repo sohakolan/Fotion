@@ -454,7 +454,12 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
             box.append(el('div', 'popover-heading', 'Pages sans date'));
             for (const row of undated) {
               const item = el('button', 'kit-menu-item', `${row.icon || '📄'} ${row.title || 'Sans titre'}`); item.type = 'button';
-              item.addEventListener('click', () => { closePopover(); host.open(row.id); }); box.append(item);
+              item.addEventListener('click', () => { closePopover(); host.open(row.id); });
+              // Dragged onto a day, it takes that date (the day cells' drop handler).
+              item.draggable = editor.isEditable;
+              item.addEventListener('dragstart', event => event.dataTransfer?.setData('application/x-fotion-row', row.id));
+              item.addEventListener('dragend', () => closePopover());
+              box.append(item);
             }
           }));
           head.append(button);
