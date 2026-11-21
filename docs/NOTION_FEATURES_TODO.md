@@ -258,7 +258,7 @@ Format FotionMark : [écriture YAML de chaque type](FOTIONMARK_TODO.md#types-de-
 - [ ] **FN-191** [PARTIEL] Fichiers et médias multiples.
 - [ ] **FN-192** Personne et groupe — nécessite le périmètre collaboration.
 - [ ] **FN-193** [PARTIEL] Relation vers une ou plusieurs pages.
-- [ ] **FN-194** Agrégation de propriétés liées (rollup).
+- [ ] **FN-194** [PARTIEL] Agrégation de propriétés liées (rollup).
 - [ ] **FN-195** Formule typée.
 - [ ] **FN-196** [PARTIEL] Date de création et de dernière modification automatiques.
 - [ ] **FN-197** Créateur et dernier éditeur — nécessite identité/utilisateurs.
@@ -756,3 +756,5 @@ Retour à la ligne (21 novembre 2026) : Options de la vue → « Retour à la li
 Fichiers et médias (21 novembre 2026) : type de propriété 📎 : chaque fichier s’affiche par son nom (nom d’origine pour un fichier importé) et s’ouvre dans un nouvel onglet ; « + » ouvre le menu : retirer un fichier (×), « Importer un fichier » (copié dans `attachments/` du coffre) ou coller un lien http(s). La ligne garde une liste YAML ; tout autre schéma (`javascript:`, `file:`, chemin relatif) est refusé à l’écriture et signalé à la lecture. Filtre : vide / non vide. Une image s’affiche en vignette dans la cellule (nom en texte alternatif et en infobulle) et peut servir d’aperçu de galerie. Restent l’agrandissement d’une image et le réordonnancement des fichiers (FN-191 partiel). Preuves : test unitaire FotionMark, [scénario navigateur](../tests/e2e/database.spec.ts).
 
 Relation (21 novembre 2026) : type de propriété ↗ ; le menu de la propriété choisit la « Base liée » (`target` dans le schéma). La cellule affiche les pages liées (un clic ouvre l’aperçu, une page supprimée s’affiche « Page introuvable ») ; « + » ouvre la recherche dans les lignes de la base liée, un clic lie ou délie (✓). La ligne garde la liste des identifiants de pages. « Afficher dans <base liée> » crée la propriété d’en face (nommée d’après cette base, `reciprocal` des deux côtés) et recopie les liens existants ; ensuite, lier ou délier d’un côté met l’autre à jour ; décocher retire la propriété d’en face (ses valeurs restent dans les fichiers). Restent les agrégations (FN-194) et le filtre par page liée (FN-193 partiel). Preuves : test unitaire FotionMark, [scénario navigateur](../tests/e2e/database.spec.ts).
+
+Agrégation (21 novembre 2026) : type de propriété ⤴ ; son menu choisit la relation, la propriété des pages liées (Nom compris) et « Afficher l’original » (valeurs listées) ou un calcul (total, valeurs, vides, pourcentages, somme, moyenne, min, max, cochées…). Le résultat est recalculé à chaque affichage et jamais écrit ; les sommes d’un nombre suivent son format. Elle n’est pas encore filtrable ni triable (FN-194 partiel). Preuves : test unitaire FotionMark, [scénario navigateur](../tests/e2e/database.spec.ts).

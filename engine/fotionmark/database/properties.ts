@@ -7,7 +7,7 @@ import { readValue } from '../schema/attributes.ts';
  * Everything here works on plain YAML values and keeps what it does not understand.
  */
 
-export const propertyTypes = ['text', 'number', 'select', 'multi-select', 'status', 'date', 'checkbox', 'url', 'email', 'phone', 'edited', 'unique-id', 'files', 'relation'] as const;
+export const propertyTypes = ['text', 'number', 'select', 'multi-select', 'status', 'date', 'checkbox', 'url', 'email', 'phone', 'edited', 'unique-id', 'files', 'relation', 'rollup'] as const;
 export type PropertyType = typeof propertyTypes[number];
 export interface PropertyOption { name: string; color: string; group?: 'todo' | 'doing' | 'done' }
 /** Notion's number formats: plain, with thousands separators, percent (0.5 → 50 %), euro, dollar. */
@@ -16,7 +16,9 @@ export type NumberFormat = typeof numberFormats[number];
 /** Notion's « Afficher comme » for a number: the value, or a bar or ring filled to value / divideBy. */
 export const numberDisplays = ['number', 'bar', 'ring'] as const;
 export type NumberDisplay = typeof numberDisplays[number];
-export interface Property { id: string; name: string; type: PropertyType; options: PropertyOption[]; format?: NumberFormat; display?: NumberDisplay; divideBy?: number; prefix?: string; next?: number; target?: string; reciprocal?: string }
+export interface Property { id: string; name: string; type: PropertyType; options: PropertyOption[]; format?: NumberFormat; display?: NumberDisplay; divideBy?: number; prefix?: string; next?: number; target?: string; reciprocal?: string;
+  /** Rollup: the relation it follows, the property of the related pages (`title` for their name), and what it shows. */
+  rollup?: { relation: string; property: string; calc: string } }
 /** Empty is null; a value of the wrong type reads as undefined and stays untouched in the file. */
 export type CellValue = string | number | boolean | string[] | null;
 
@@ -60,7 +62,9 @@ export function readDatabase(raw: unknown): DatabaseReading | undefined {
     };
     const target = type === 'relation' && typeof entry.target === 'string' && readValue({ type: 'page' }, entry.target) !== undefined
       ? { target: entry.target, ...(typeof entry.reciprocal === 'string' && propertyId.test(entry.reciprocal) ? { reciprocal: entry.reciprocal } : {}) } : {};
-    properties.push({ id: entry.id, name: typeof entry.name === 'string' && entry.name ? entry.name : entry.id, type, options: type === 'status' && !options.length ? defaultStatusOptions : options, ...format, ...counter, ...target });
+    const rollup = type === 'rollup' && record(entry.rollup) && typeof entry.rollup.relation === 'string' && typeof entry.rollup.property === 'string' && typeof entry.rollup.calc === 'string'
+      ? { rollup: { relation: entry.rollup.relation, property: entry.rollup.property, calc: entry.rollup.calc } } : {};
+    properties.push({ id: entry.id, name: typeof entry.name === 'string' && entry.name ? entry.name : entry.id, type, options: type === 'status' && !options.length ? defaultStatusOptions : options, ...format, ...counter, ...target, ...rollup });
   });
   return { properties, problems };
 }
@@ -196,7 +200,7 @@ export function convertValue(value: unknown, to: PropertyType): unknown {
     case 'number': { const number = typeof value === 'number' ? value : Number(text.replace(',', '.')); return Number.isFinite(number) && text.trim() !== '' ? number : undefined; }
     case 'date': return writeCell({ id: '', name: '', type: 'date', options: [] }, text);
     // Computed from the file or assigned by the database: stored values are left as they are.
-    case 'edited': case 'unique-id': case 'files': case 'relation': return undefined;
+    case 'edited': case 'unique-id': case 'files': case 'relation': case 'rollup': return undefined;
     default: return Array.isArray(value) && to !== 'text' ? value.map(String)[0] : text;
   }
 }

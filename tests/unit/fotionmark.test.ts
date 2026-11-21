@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseDirective, parseAttributes, serializeAttributes, serializeContainer, serializeLeaf, directiveStart, parse, stringify, validate, readAttributes, writeAttributes, defineBlock, createRegistry, readDatabase, readCell, writeCell, newPropertyId, updateProperty, addProperty, newDatabase, reservedKeys, convertValue, optionNames, removeProperty, contactHref, assignUniqueIds, formatUniqueId, numberShare, fileLink, isImageFile, mirrorRelation, parseFilter, filterJoin, writeFilter, resolveDay, parseSort, writeSort, queryRows, rowCell, parseCalc, writeCalc, calculate, calculationsFor, serializeLeaf as leaf, type Property } from '../../engine/fotionmark';
+import { parseDirective, parseAttributes, serializeAttributes, serializeContainer, serializeLeaf, directiveStart, parse, stringify, validate, readAttributes, writeAttributes, defineBlock, createRegistry, readDatabase, readCell, writeCell, newPropertyId, updateProperty, addProperty, newDatabase, reservedKeys, convertValue, optionNames, removeProperty, contactHref, assignUniqueIds, formatUniqueId, numberShare, fileLink, isImageFile, mirrorRelation, parseFilter, filterJoin, writeFilter, resolveDay, parseSort, writeSort, queryRows, rowCell, parseCalc, writeCalc, calculate, calculationsFor, rollupValue, serializeLeaf as leaf, type Property } from '../../engine/fotionmark';
 
 test('attributes accept bare, quoted and escaped values and round-trip', () => {
   const attributes = parseAttributes('{width=50% title="Deux mots" note=\'a "b"\' flag}');
@@ -322,4 +322,20 @@ test('a two-way relation mirrors every link on the other side, leaving unreadabl
   const others = [{ id: 'acme.md', values: { projets: ['vieux.md'] } }, { id: 'globex.md', values: { projets: ['app.md'] } }, { id: 'initech.md', values: { projets: 'texte libre' } }];
   assert.deepEqual(Object.fromEntries(mirrorRelation(client, rows, others, projets)), { 'acme.md': ['site.md', 'app.md'] });
   assert.equal(readDatabase({ properties: [{ id: 'c', type: 'relation', target: 'x.md', reciprocal: 'projets' }] })!.properties[0].reciprocal, 'projets');
+});
+
+test('a rollup shows or reduces a property of the related pages, and is never stored', () => {
+  const tasks: Property = { id: 'taches', name: 'Tâches', type: 'relation', options: [], target: 'taches.md' };
+  const hours: Property = { id: 'heures', name: 'Heures', type: 'number', options: [] };
+  const title: Property = { id: 'title', name: 'Nom', type: 'text', options: [] };
+  const total: Property = { id: 'total', name: 'Total', type: 'rollup', options: [], rollup: { relation: 'taches', property: 'heures', calc: 'sum' } };
+  const names: Property = { id: 'noms', name: 'Noms', type: 'rollup', options: [], rollup: { relation: 'taches', property: 'title', calc: 'original' } };
+  const related = [{ id: 'a.md', title: 'Maquette', values: { heures: 3 } }, { id: 'b.md', title: 'Code', values: { heures: 5 } }, { id: 'c.md', title: 'Autre', values: { heures: 100 } }];
+  const row = { title: 'Site', values: { taches: ['a.md', 'b.md', 'disparu.md'] } };
+  assert.equal(rollupValue(total, tasks, hours, row, related), 8);
+  assert.deepEqual(rollupValue(names, tasks, title, row, related), ['Maquette', 'Code']);
+  assert.equal(rollupValue({ ...total, rollup: { relation: 'taches', property: 'heures', calc: 'count' } }, tasks, hours, row, related), 2);
+  assert.equal(rollupValue({ ...total, rollup: { relation: 'taches', property: 'heures', calc: 'bogus' } }, tasks, hours, row, related), undefined);
+  assert.deepEqual(readDatabase({ properties: [{ id: 'total', type: 'rollup', rollup: { relation: 'taches', property: 'heures', calc: 'sum' } }] })!.properties[0].rollup, { relation: 'taches', property: 'heures', calc: 'sum' });
+  assert.equal(convertValue(3, 'rollup'), undefined);
 });

@@ -778,3 +778,26 @@ test('a relation links rows of another database, chosen in its property menu', a
   await view.locator('.database-relation').click();
   await expect(page.getByRole('complementary', { name: 'Aperçu de la page' })).toBeVisible();
 });
+
+test('a rollup sums a property of the related pages, set up in its property menu', async ({ page }) => {
+  const tasks = await post(page, { title: 'Tâches', database: { properties: [{ id: 'heures', name: 'Heures', type: 'number' }] } });
+  const a = await post(page, { title: 'Maquette', parent: tasks.id, values: { heures: 3 } });
+  const b = await post(page, { title: 'Code', parent: tasks.id, values: { heures: 5.5 } });
+  const projects = await post(page, { title: 'Chantiers', database: { properties: [{ id: 'taches', name: 'Tâches', type: 'relation', target: tasks.id }, { id: 'total', name: 'Total', type: 'rollup' }] } });
+  await post(page, { title: 'Refonte', parent: projects.id, values: { taches: [a.id, b.id] } });
+  await createDocument(page, `::database-view{src=${projects.id}}`, 'Planning');
+  const view = page.locator('.fm-database-view');
+  await expect(view.getByLabel('Total de Refonte')).toContainText('Configurez l’agrégation');
+  await view.getByRole('button', { name: /Total$/ }).click();
+  const menu = page.locator('.property-menu');
+  await menu.getByRole('button', { name: 'Relation Tâches' }).click();
+  await expect(view.getByLabel('Total de Refonte')).toHaveText('Maquette, Code');
+  await menu.getByRole('button', { name: 'Propriété Heures' }).click();
+  await menu.getByRole('button', { name: 'Calcul Somme' }).click();
+  await expect(view.getByLabel('Total de Refonte')).toHaveText('8.5');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const saved = await stored(page);
+  expect(saved.find(p => p.id === projects.id)!.database!.properties[1]).toMatchObject({ rollup: { relation: 'taches', property: 'heures', calc: 'sum' } });
+  expect(saved.find(p => p.parent === projects.id)!.values).toEqual({ taches: [a.id, b.id] });
+});

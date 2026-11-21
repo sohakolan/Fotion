@@ -13,8 +13,15 @@ export interface DatabaseHost {
   open: (id: string) => void;
 }
 
-export const typeLabels: Record<PropertyType, string> = { text: 'Texte', number: 'Nombre', select: 'Sélection', 'multi-select': 'Sélection multiple', status: 'Statut', date: 'Date', checkbox: 'Case à cocher', url: 'URL', email: 'E-mail', phone: 'Téléphone', edited: 'Dernière modification', 'unique-id': 'ID', files: 'Fichiers et médias', relation: 'Relation' };
-export const typeIcons: Record<PropertyType, string> = { text: '≡', number: '#', select: '⌄', 'multi-select': '☰', status: '◔', date: '▦', checkbox: '☑', url: '🔗', email: '@', phone: '☏', edited: '◷', 'unique-id': '№', files: '📎', relation: '↗' };
+export const typeLabels: Record<PropertyType, string> = { text: 'Texte', number: 'Nombre', select: 'Sélection', 'multi-select': 'Sélection multiple', status: 'Statut', date: 'Date', checkbox: 'Case à cocher', url: 'URL', email: 'E-mail', phone: 'Téléphone', edited: 'Dernière modification', 'unique-id': 'ID', files: 'Fichiers et médias', relation: 'Relation', rollup: 'Agrégation' };
+export const typeIcons: Record<PropertyType, string> = { text: '≡', number: '#', select: '⌄', 'multi-select': '☰', status: '◔', date: '▦', checkbox: '☑', url: '🔗', email: '@', phone: '☏', edited: '◷', 'unique-id': '№', files: '📎', relation: '↗', rollup: '⤴' };
+/** Notion's « Calculer » menu labels, then the short label shown before the result. */
+export const calcLabels: Record<FotionMark.Calculation, readonly [string, string]> = {
+  count: ['Tout compter', 'Total'], values: ['Compter les valeurs', 'Valeurs'], unique: ['Compter les valeurs uniques', 'Uniques'],
+  empty: ['Compter les vides', 'Vides'], 'not-empty': ['Compter les non-vides', 'Non vides'], 'percent-empty': ['Pourcentage de vides', 'Vides'],
+  'percent-not-empty': ['Pourcentage de non-vides', 'Non vides'], sum: ['Somme', 'Somme'], average: ['Moyenne', 'Moyenne'], min: ['Min', 'Min'], max: ['Max', 'Max'],
+  checked: ['Cochées', 'Cochées'], unchecked: ['Non cochées', 'Non cochées'], 'percent-checked': ['Pourcentage de cochées', 'Cochées'],
+};
 const numberFormatLabels = [['number', 'Nombre'], ['comma', 'Nombre avec séparateurs'], ['percent', 'Pourcentage'], ['euro', 'Euro'], ['dollar', 'Dollar']] as const;
 const statusGroups = [['todo', 'À faire'], ['doing', 'En cours'], ['done', 'Terminé']] as const;
 const choice = (type: PropertyType) => type === 'select' || type === 'multi-select' || type === 'status';
@@ -120,6 +127,20 @@ export function optionPicker(anchor: HTMLElement, target: Target) {
     });
     field.append(input); box.append(field, list); draw();
   });
+}
+
+/** A rollup as text for one row; empty when it is not set up or has nothing to show. */
+export function rollupText(host: DatabaseHost, row: Page, property: Property): string {
+  const pages = host.pages(), database = databaseOf(row, pages), setup = property.rollup;
+  const relation = schemaOf(database).find(p => p.id === setup?.relation && p.type === 'relation');
+  const other = pages.find(p => p.id === relation?.target);
+  const target = setup?.property === 'title' ? { id: 'title', name: 'Nom', type: 'text' as const, options: [] } : schemaOf(other).find(p => p.id === setup?.property);
+  if (!setup || !relation || !other || !target) return '';
+  const value = FotionMark.rollupValue(property, relation, target, row, pages.filter(p => p.parent === other.id && !p.trashed));
+  if (value === undefined) return '';
+  if (Array.isArray(value)) return value.join(', ');
+  if (setup.calc.startsWith('percent')) return `${value.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`;
+  return ['sum', 'average', 'min', 'max'].includes(setup.calc) && target.type === 'number' ? FotionMark.formatNumber(value, target.format) : value.toLocaleString('fr-FR', { maximumFractionDigits: 2 });
 }
 
 /** Writes the other side of a two-way relation from this side's links (a no-op for a one-way relation). */
@@ -281,6 +302,11 @@ export function valueEditor(host: DatabaseHost, database: Page, row: Page, prope
     tags.addEventListener('click', () => optionPicker(tags, { host, database: database.id, row: row.id, property: property.id }));
     return tags;
   }
+  if (property.type === 'rollup') {
+    const text = rollupText(host, row, property), cell = el('div', 'database-value database-value-computed', text);
+    if (!property.rollup) cell.append(el('span', 'database-empty', 'Configurez l’agrégation dans le menu de la propriété'));
+    cell.setAttribute('aria-label', label); return cell;
+  }
   if (property.type === 'relation') {
     const wrap = el('div', 'database-value database-files'); wrap.setAttribute('aria-label', label);
     if (!property.target) wrap.append(el('span', 'database-empty', 'Choisissez la base liée dans le menu de la propriété'));
@@ -423,6 +449,24 @@ export function propertyMenu(anchor: HTMLElement, host: DatabaseHost, databaseId
         });
         toggle.setAttribute('role', 'menuitemcheckbox'); toggle.setAttribute('aria-checked', String(on)); toggle.querySelector('span')!.append(el('span', 'database-menu-check', on ? '✓' : ''));
         box.append(toggle);
+      }
+    }
+    if (property.type === 'rollup') {
+      // Notion's rollup setup: the relation, the property of the related pages, then what to show.
+      const setup = property.rollup ?? { relation: '', property: 'title', calc: 'original' };
+      const save = (patch: Partial<typeof setup>) => { const { database: db } = fresh({ host, database: databaseId, property: propertyId }); if (db) host.update(db.id, { database: FotionMark.updateProperty(db.database, propertyId, { rollup: { ...setup, ...patch } }) }); propertyMenu(anchor, host, databaseId, propertyId, onHide); };
+      const choice = (label: string, chosen: boolean, aria: string, action: () => void) => { const text = el('span', 'database-menu-label', label); if (chosen) text.append(el('span', 'database-menu-check', '✓')); const b = item(text, action); b.setAttribute('aria-label', aria); box.append(b); };
+      box.append(el('div', 'popover-heading', 'Relation'));
+      for (const relation of schemaOf(database).filter(p => p.type === 'relation')) choice(relation.name, relation.id === setup.relation, `Relation ${relation.name}`, () => save({ relation: relation.id, property: 'title', calc: 'original' }));
+      const other = host.pages().find(p => p.id === schemaOf(database).find(r => r.id === setup.relation)?.target);
+      if (other) {
+        const targets = [{ id: 'title', name: 'Nom', type: 'text' as const, options: [] }, ...schemaOf(other).filter(p => p.type !== 'rollup')];
+        box.append(el('div', 'popover-heading', 'Propriété'));
+        for (const target of targets) choice(target.name, target.id === setup.property, `Propriété ${target.name}`, () => save({ property: target.id, calc: 'original' }));
+        const target = targets.find(p => p.id === setup.property);
+        box.append(el('div', 'popover-heading', 'Calculer'));
+        choice('Afficher l’original', setup.calc === 'original', 'Calcul Afficher l’original', () => save({ calc: 'original' }));
+        for (const calc of target ? FotionMark.calculationsFor(target.id === 'title' ? 'title' : target.type) : []) choice(calcLabels[calc][0], setup.calc === calc, `Calcul ${calcLabels[calc][0]}`, () => save({ calc }));
       }
     }
     if (property.type === 'unique-id') {

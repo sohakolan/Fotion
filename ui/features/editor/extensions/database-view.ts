@@ -1,6 +1,6 @@
 import { DatabaseView as EngineDatabaseView, FotionMark, previewText, type Page } from '../../../../engine';
 import type { Transaction } from '@tiptap/pm/state';
-import { el, freeze, schemaOf, typeIcons, pill, valueEditor, propertyMenu, addPropertyMenu, openPopover, closePopover, store, formatDay, formatDateTime, localToday, monthNames, stepMonth, monthDays, type DatabaseHost } from '../lib/database-cells';
+import { el, freeze, schemaOf, calcLabels, rollupText, typeIcons, pill, valueEditor, propertyMenu, addPropertyMenu, openPopover, closePopover, store, formatDay, formatDateTime, localToday, monthNames, stepMonth, monthDays, type DatabaseHost } from '../lib/database-cells';
 
 export type { DatabaseHost } from '../lib/database-cells';
 type Property = FotionMark.Property;
@@ -8,13 +8,6 @@ const layouts = [['table', 'Tableau', '⊞'], ['board', 'Kanban', '▥'], ['list
 const groupable = (property: Property) => property.type === 'select' || property.type === 'status';
 const titleProperty: Property = { id: 'title', name: 'Nom', type: 'text', options: [] };
 const operatorLabels: Record<FotionMark.Operator, string> = { '=': 'Est', '!=': 'N’est pas', '<': 'Inférieur à', '>': 'Supérieur à', '<=': 'Inférieur ou égal à', '>=': 'Supérieur ou égal à', contains: 'Contient', 'not contains': 'Ne contient pas', 'is empty': 'Est vide', 'is not empty': 'N’est pas vide' };
-/** Notion's « Calculer » menu labels, then the short label shown before the result. */
-const calcLabels: Record<FotionMark.Calculation, readonly [string, string]> = {
-  count: ['Tout compter', 'Total'], values: ['Compter les valeurs', 'Valeurs'], unique: ['Compter les valeurs uniques', 'Uniques'],
-  empty: ['Compter les vides', 'Vides'], 'not-empty': ['Compter les non-vides', 'Non vides'], 'percent-empty': ['Pourcentage de vides', 'Vides'],
-  'percent-not-empty': ['Pourcentage de non-vides', 'Non vides'], sum: ['Somme', 'Somme'], average: ['Moyenne', 'Moyenne'], min: ['Min', 'Min'], max: ['Max', 'Max'],
-  checked: ['Cochées', 'Cochées'], unchecked: ['Non cochées', 'Non cochées'], 'percent-checked': ['Pourcentage de cochées', 'Cochées'],
-};
 const relativeDateLabels = [['today', 'Aujourd’hui'], ['yesterday', 'Hier'], ['tomorrow', 'Demain'], ['last-week', 'Il y a une semaine'], ['next-week', 'Dans une semaine'], ['last-month', 'Il y a un mois'], ['next-month', 'Dans un mois'], ['exact', 'Date exacte']] as const;
 const dateLabels: Partial<Record<FotionMark.Operator, string>> = { '<': 'Est avant', '>': 'Est après', '<=': 'Est le ou avant', '>=': 'Est le ou après' };
 /** Notion's small dropdown inside a menu: the current choice with ⌄, the choices listed under it, ✓ on the chosen one. */
@@ -173,7 +166,8 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
       const filters = () => FotionMark.parseFilter(settings().filter as string | undefined) ?? [];
       const sorts = () => FotionMark.parseSort(settings().sort as string | undefined);
       const propertyOf = (database: Page, id: string) => id === 'title' ? titleProperty : schemaOf(database).find(p => p.id === id);
-      const choices = (database: Page) => [titleProperty, ...schemaOf(database)];
+      // A rollup is computed from other pages: it is shown, not filtered or sorted on (yet).
+      const choices = (database: Page) => [titleProperty, ...schemaOf(database).filter(p => p.type !== 'rollup')];
       const join = () => FotionMark.filterJoin(settings().filter as string | undefined);
       const setFilters = (rules: FotionMark.FilterRule[], how = join()) => setAttributes({ filter: FotionMark.writeFilter(rules, how) });
       const setSorts = (rules: FotionMark.SortRule[]) => setAttributes({ sort: FotionMark.writeSort(rules) });
@@ -527,6 +521,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           const value = FotionMark.rowCell(row, property);
           if (value === null || value === undefined || (Array.isArray(value) && !value.length)) continue;
           if (property.type === 'edited') { values.append(el('span', 'database-item-value', formatDateTime(String(value)))); continue; }
+          if (property.type === 'rollup') { const text = rollupText(host, row, property); if (text) values.append(el('span', 'database-item-value', text)); continue; }
           if (property.type === 'relation') { (value as string[]).forEach(id => { const page = host.pages().find(p => p.id === id && !p.trashed); if (page) values.append(el('span', 'database-item-value', `↗ ${page.title || 'Sans titre'}`)); }); continue; }
           if (property.type === 'files') { (value as string[]).forEach(source => values.append(el('span', 'database-item-value', `📎 ${FotionMark.fileLink(source).name}`))); continue; }
           if (property.type === 'unique-id') { values.append(el('span', 'database-item-value', FotionMark.formatUniqueId(property, Number(value)))); continue; }
