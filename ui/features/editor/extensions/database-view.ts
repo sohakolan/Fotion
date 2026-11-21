@@ -588,6 +588,22 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           const column = el('div', 'database-column'); column.dataset.group = name;
           const header = el('div', 'database-column-header');
           header.append(name ? pill(group, name) : el('span', 'database-tag', label(name)), el('span', 'database-count', String(cards.length)));
+          // A column header dragged onto another moves its option there: the group order is the option order.
+          if (editor.isEditable && name) {
+            header.draggable = true;
+            header.addEventListener('dragstart', event => { event.stopPropagation(); event.dataTransfer?.setData('application/x-fotion-group', name); });
+          }
+          header.addEventListener('dragover', event => { if (name && event.dataTransfer?.types.includes('application/x-fotion-group')) { event.preventDefault(); header.classList.add('drop-before'); } });
+          header.addEventListener('dragleave', () => header.classList.remove('drop-before'));
+          header.addEventListener('drop', event => {
+            header.classList.remove('drop-before');
+            const moved = event.dataTransfer?.getData('application/x-fotion-group');
+            if (!moved || !name || moved === name) return;
+            event.preventDefault(); event.stopPropagation();
+            const options = group.options.filter(o => o.name !== moved), option = group.options.find(o => o.name === moved)!;
+            options.splice(options.findIndex(o => o.name === name), 0, option);
+            host.update(database.id, { database: FotionMark.updateProperty(database.database, group.id, { options }) });
+          });
           if (editor.isEditable) {
             const hide = el('button', 'database-column-hide'); hide.type = 'button'; hide.setAttribute('aria-label', `Masquer le groupe ${label(name)}`);
             hide.addEventListener('click', () => setHidden([...hidden, name])); header.append(hide);

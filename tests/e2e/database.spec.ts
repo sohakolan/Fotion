@@ -687,6 +687,12 @@ test('a board group can be hidden and shown again, names with commas included', 
   await view.getByRole('button', { name: 'Afficher le groupe Sans étape' }).click();
   await expect(view.locator('.database-column')).toHaveCount(3);
   await expect(view.locator('.database-hidden-groups')).toHaveCount(0);
+
+  // Dragging a column header before another reorders the options of the property, hence the groups.
+  await view.locator('.database-column[data-group="Signé"] .database-column-header').dragTo(view.locator('.database-column[data-group="Lead, froid"] .database-column-header'));
+  await expect.poll(() => view.locator('.database-column').evaluateAll(columns => columns.map(c => (c as HTMLElement).dataset.group))).toEqual(['', 'Signé', 'Lead, froid']);
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  expect((await stored(page)).find(p => p.id === database.id)!.database!.properties[0].options!.map(o => o.name)).toEqual(['Signé', 'Lead, froid']);
 });
 
 test('a files property links its files, imports one into the vault and removes one', async ({ page }) => {
