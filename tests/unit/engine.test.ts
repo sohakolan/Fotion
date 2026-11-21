@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { Editor } from '@tiptap/core';
-import { documentExtensions, convertToggle, countWords, countCharacters, previewText, looksLikeMarkdown, slashCommands, searchSlashCommands, slashQuery, withRecentSlashCommands, PageIndex, recencyGroup, BlockSelection, blockRange, parseDatePhrase, dateSuggestions, formatDate, type SlashCommand } from '../../engine';
+import { documentExtensions, convertToggle, countWords, countCharacters, previewText, looksLikeMarkdown, coverImage, slashCommands, searchSlashCommands, slashQuery, withRecentSlashCommands, PageIndex, recencyGroup, BlockSelection, blockRange, parseDatePhrase, dateSuggestions, formatDate, type SlashCommand } from '../../engine';
 const { JSDOM } = createRequire(import.meta.url)('jsdom');
 const dom = new JSDOM('<!doctype html><body></body>');
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, DOMParser: dom.window.DOMParser, Node: dom.window.Node, HTMLElement: dom.window.HTMLElement, getComputedStyle: dom.window.getComputedStyle });
@@ -327,4 +327,10 @@ test('looksLikeMarkdown spots Markdown blocks and marks, not ordinary prose', ()
     assert.ok(looksLikeMarkdown(text), text);
   for (const text of ['Bonjour le monde', 'Prix : 3 * 4 = 12', 'Il a dit #1 du classement', 'un - deux', 'a > b', 'Rendez-vous à 10::30'])
     assert.ok(!looksLikeMarkdown(text), text);
+});
+
+test('coverImage reads imported and linked image covers, not built-in ones or unsafe values', () => {
+  assert.equal(coverImage('attachments/abc-photo.jpg'), '/attachments/abc-photo.jpg');
+  assert.equal(coverImage('https://exemple.fr/banniere.png'), 'https://exemple.fr/banniere.png');
+  for (const value of ['landscape', 'sage', '', 'attachments/../secret', 'javascript:alert(1)', 'attachments/a b.png']) assert.equal(coverImage(value), undefined, value);
 });

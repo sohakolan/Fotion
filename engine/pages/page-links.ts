@@ -23,3 +23,12 @@ export function previewText(content: string, lines = 6): string {
       .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/(\*\*|__|\*|_|~~|`)/g, '').trim())
     .filter(Boolean).slice(0, lines).join('\n');
 }
+
+/**
+ * The image a page cover shows, when the cover is an image rather than one of the built-in ones: a file imported
+ * into the vault (`attachments/…`, served from the site root) or an http(s) address. Undefined for built-in covers.
+ */
+export function coverImage(cover: string): string | undefined {
+  if (/^attachments\/[^/\\\s.][^/\\\s]{0,199}$/.test(cover)) return `/${cover}`;
+  return /^https?:\/\/[^\s]+$/i.test(cover) ? cover : undefined;
+}

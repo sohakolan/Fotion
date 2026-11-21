@@ -201,7 +201,7 @@ Références : [S02](NOTION_REFERENCE.md#s02), [S03](NOTION_REFERENCE.md#s03), [
 - [ ] **FN-148** [PARTIEL] Choisir emoji, icône monochrome, couleur, image importée ou URL selon la référence.
 - [ ] **FN-149** [PARTIEL] Ajouter, changer et retirer une couverture.
 - [ ] **FN-150** Repositionner la couverture et conserver son cadrage.
-- [ ] **FN-151** Importer une couverture et parcourir une galerie.
+- [ ] **FN-151** [PARTIEL] Importer une couverture et parcourir une galerie : le menu de couverture propose « Importer une image » (copiée dans `attachments/` du coffre) et un lien d’image http(s) ; la clé `cover` accepte ces valeurs en plus des couvertures intégrées (le serveur refuse tout le reste) ; les cartes de galerie affichent aussi ces couvertures ([scénario navigateur](../tests/e2e/editor.spec.ts), tests du coffre et du moteur). Reste une galerie d’images plus fournie.
 - [x] **FN-152** Enregistrer police, petite taille et pleine largeur par page dans le Markdown.
 - [ ] **FN-153** [PARTIEL] Appliquer police par défaut, serif et monospace.
 - [ ] **FN-154** [PARTIEL] Basculer entre thème clair et sombre.

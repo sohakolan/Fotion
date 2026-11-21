@@ -1,4 +1,4 @@
-import { DatabaseView as EngineDatabaseView, FotionMark, previewText, type Page } from '../../../../engine';
+import { DatabaseView as EngineDatabaseView, FotionMark, previewText, coverImage, type Page } from '../../../../engine';
 import type { Transaction } from '@tiptap/pm/state';
 import { el, freeze, schemaOf, calcLabels, rollupText, typeIcons, pill, valueEditor, propertyMenu, addPropertyMenu, openPopover, closePopover, store, formatDay, formatDateTime, localToday, monthNames, stepMonth, monthDays, type DatabaseHost } from '../lib/database-cells';
 
@@ -772,9 +772,9 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
             if (image) { const img = el('img'); img.src = FotionMark.fileLink(image).href; img.alt = ''; img.referrerPolicy = 'no-referrer'; preview.append(img); }
             item.append(preview);
           } else if (kind === 'gallery' && choice !== 'none') {
-            const cover = choice === 'page-content' ? '' : row.cover;
-            const preview = el('div', `database-gallery-preview${cover ? ` cover-${cover}` : ''}`);
-            if (cover === 'landscape') { const img = el('img'); img.src = '/landscape.svg'; img.alt = ''; preview.append(img); }
+            const cover = choice === 'page-content' ? '' : row.cover, image = cover ? coverImage(cover) : undefined;
+            const preview = el('div', `database-gallery-preview${cover ? ` cover-${image ? 'image' : cover}` : ''}`);
+            if (cover === 'landscape' || image) { const img = el('img'); img.src = image ?? '/landscape.svg'; img.alt = ''; img.referrerPolicy = 'no-referrer'; preview.append(img); }
             else if (!cover && choice !== 'page-cover') preview.textContent = previewText(row.content ?? '');
             item.append(preview);
           }

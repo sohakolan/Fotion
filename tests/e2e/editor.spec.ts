@@ -1170,3 +1170,24 @@ test('Home lists the coming week of database dates, soonest first', async ({ pag
   const items = page.locator('section[aria-labelledby="home-upcoming"] .home-list button');
   await expect(items.filter({ hasText: /Réunion du jour|Rendu demain|Trop/ })).toHaveText([/^Réunion du jourAujourd’hui 09:30 · Échéance$/, /^Rendu demainDemain · Échéance$/]);
 });
+
+test('a cover can be an imported image or an image link', async ({ page }) => {
+  const created = await createDocument(page, 'Texte', 'Page à couverture');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  await page.getByRole('button', { name: 'Ajouter une couverture' }).click();
+  await page.locator('.cover-menu input[type=file]').setInputFiles({ name: 'banniere.png', mimeType: 'image/png', buffer: png });
+  const image = page.locator('.page-cover.cover-image img');
+  await expect(image).toHaveAttribute('src', /^\/attachments\/[0-9a-f]{12}-banniere\.png$/);
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const stored = async () => (await (await page.request.get('/api/pages')).json() as { id: string; cover: string }[]).find(p => p.id === created.id)!.cover;
+  expect(await stored()).toMatch(/^attachments\/[0-9a-f]{12}-banniere\.png$/);
+
+  await page.getByRole('button', { name: 'Changer la couverture' }).first().click();
+  const link = page.getByLabel('Lien de l’image de couverture');
+  await link.fill('javascript:alert(1)'); await link.press('Enter');
+  await expect(link).toHaveAttribute('aria-invalid', 'true');
+  await link.fill('https://exemple.fr/ciel.jpg'); await link.press('Enter');
+  await expect(image).toHaveAttribute('src', 'https://exemple.fr/ciel.jpg');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  expect(await stored()).toBe('https://exemple.fr/ciel.jpg');
+});

@@ -223,3 +223,11 @@ test('a database template is written as template: true, kept across saves, and r
   assert.doesNotMatch(readFileSync(join(vault.root, template.id), 'utf8'), /template/);
   assert.throws(() => vault.create({ ...blank, template: 'oui' }), VaultError);
 });
+
+test('a page cover may be an imported image or an http(s) address, nothing else', t => {
+  const vault = fixture(t);
+  assert.equal(vault.create({ ...blank, cover: 'attachments/abc-photo.jpg' }).cover, 'attachments/abc-photo.jpg');
+  assert.equal(vault.create({ ...blank, cover: 'https://exemple.fr/a.png' }).cover, 'https://exemple.fr/a.png');
+  assert.throws(() => vault.create({ ...blank, cover: 'javascript:alert(1)' }), VaultError);
+  assert.throws(() => vault.create({ ...blank, cover: '../hors.png' }), VaultError);
+});

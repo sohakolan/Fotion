@@ -2,9 +2,9 @@ import { createSignal, createMemo, createEffect, onMount, onCleanup, untrack, Fo
 import { Search, House, ChevronDown, ChevronRight, ChevronsLeft, PanelLeft, Plus, Settings, Trash2, Star, MoreHorizontal, LockKeyhole, Check, ArrowUpRight, X, Download, Copy, Undo2, FolderOpen, Upload, Smile, ImagePlus, RefreshCw, ArrowLeft, ArrowRight, CircleHelp, CheckCheck, SquarePen, Pencil, FileText, CornerUpRight, GripVertical, Link, Clock, ArrowDownLeft, SlidersHorizontal, ChevronsRight, Maximize2 } from 'lucide-solid';
 import type { Editor } from '@tiptap/core';
 import { PageTitle } from '../features/pages';
-import { PageIndex, normalizeSearch } from '../../engine';
+import { PageIndex, normalizeSearch, coverImage } from '../../engine';
 import { VersionHistory } from '../features/pages';
-import { DocumentEditor, PageProperties } from '../features/editor';
+import { DocumentEditor, PageProperties, upload } from '../features/editor';
 import type { Page, PageEdit } from '../../engine';
 import { byOrder, planPageMove, countWords, countCharacters, type PagePlacement } from '../../engine';
 import { Menu, MenuItem, MenuDivider, MenuFootnote, MenuLabel, Switch, EmojiPicker, modKey } from '../kit';
@@ -272,6 +272,13 @@ export default function App() {
     const a = document.createElement('a'); a.href = url; a.download = `${p.title.replace(/[/\\:*?"<>|]/g, '-') || 'Sans titre'}.md`; a.click(); URL.revokeObjectURL(url);
     setMenu(null); toast('Page exportée en Markdown');
   }
+  let coverInput!: HTMLInputElement;
+  /** « Importer une image »: the file is copied into the vault's attachments, the cover points to it. */
+  async function importCover(event: Event) {
+    const input = event.target as HTMLInputElement, file = input.files?.[0]; input.value = '';
+    if (!file) return;
+    try { const saved = await upload(file); update({ cover: saved.path }); setMenu(null); } catch (e) { setError((e as Error).message); }
+  }
   async function importFile(event: Event) {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0]; if (!file) return;
@@ -434,7 +441,7 @@ export default function App() {
         <Show when={!home()} fallback={<Home pages={visible()} recent={recent()} onOpen={id => void navigate(id)} onCreate={() => void create()} onSearch={openSearch} onImport={() => importInput.click()}/>}>
         <Show when={!loading()} fallback={<div class="loading">Ouverture de votre espace…</div>}>
           <Show when={active()} fallback={<div class="empty-workspace"><span>📝</span><h1>Une page blanche, mille possibilités.</h1><p>Créez votre première page pour commencer.</p><button class="primary-button" onClick={() => void create()}>Créer une page</button></div>}>
-            <Show when={active()?.cover}><div class={`page-cover cover-${active()?.cover}`}><Show when={active()?.cover === 'landscape'}><img src="/landscape.svg" alt="Paysage illustré de montagnes et de forêts"/></Show><button class="cover-change" onClick={e => openAppearance('cover', e.currentTarget)}>Changer la couverture</button></div></Show>
+            <Show when={active()?.cover}><div class={`page-cover ${coverImage(active()!.cover) ? 'cover-image' : `cover-${active()?.cover}`}`}><Show when={active()?.cover === 'landscape'}><img src="/landscape.svg" alt="Paysage illustré de montagnes et de forêts"/></Show><Show when={coverImage(active()!.cover)}>{image => <img src={image()} alt="" referrerPolicy="no-referrer"/>}</Show><button class="cover-change" onClick={e => openAppearance('cover', e.currentTarget)}>Changer la couverture</button></div></Show>
             <article class="document" classList={{ 'with-cover': !!active()?.cover, 'full-width': wide(), 'small-text': small(), 'serif-font': font() === 'serif', 'mono-font': font() === 'mono' }}>
               <Show when={active()?.icon}><div class="page-icon-wrap"><button class="page-icon" aria-label="Changer l’icône de la page" disabled={locked()} onClick={e => openAppearance('icon', e.currentTarget)}>{active()?.icon}</button></div></Show>
               <Show when={!locked()}><div class="page-customize"><button onClick={e => openAppearance('icon', e.currentTarget)}><Smile size={14}/>{active()?.icon ? 'Changer l’icône' : 'Ajouter une icône'}</button><button onClick={e => openAppearance('cover', e.currentTarget)}><ImagePlus size={14}/>{active()?.cover ? 'Changer la couverture' : 'Ajouter une couverture'}</button></div></Show>
@@ -501,7 +508,7 @@ export default function App() {
         <select aria-label="Affichage des liens entrants" value={backlinksMode()} onChange={e => update({ backlinks: e.currentTarget.value as 'expanded' | 'popover' | 'off' })}><option value="expanded">Développés</option><option value="popover">Dans une fenêtre</option><option value="off">Masqués</option></select></label>
     </Menu></Show>
     <Show when={menu() === 'icon'}><EmojiPicker label="Icône de la page" style={{ position: 'fixed', left: `${menuAnchor().x}px`, top: `${menuAnchor().y}px` }} onPick={icon => { update({ icon }); setMenu(null); }} onRemove={active()?.icon ? () => { update({ icon: '' }); setMenu(null); } : undefined}/></Show>
-    <Show when={menu() === 'cover'}><div class="cover-menu popover" style={{ left: `${menuAnchor().x}px`, top: `${menuAnchor().y}px`, right: 'auto' }}><div class="popover-heading">Couverture<button class="icon-button" aria-label="Fermer" onClick={() => setMenu(null)}><X size={15}/></button></div><div class="cover-grid"><For each={['landscape', 'sand', 'sage', 'blue', 'rose']}>{cover => <button class={`cover-swatch cover-${cover}`} aria-label={`Couverture ${cover}`} onClick={() => { update({ cover }); setMenu(null); }}>{cover === 'landscape' && <img src="/landscape.svg" alt="Montagnes"/>}</button>}</For></div><button onClick={() => { update({ cover: '' }); setMenu(null); }}>Supprimer la couverture</button></div></Show>
+    <Show when={menu() === 'cover'}><div class="cover-menu popover" style={{ left: `${menuAnchor().x}px`, top: `${menuAnchor().y}px`, right: 'auto' }}><div class="popover-heading">Couverture<button class="icon-button" aria-label="Fermer" onClick={() => setMenu(null)}><X size={15}/></button></div><div class="cover-grid"><For each={['landscape', 'sand', 'sage', 'blue', 'rose']}>{cover => <button class={`cover-swatch cover-${cover}`} aria-label={`Couverture ${cover}`} onClick={() => { update({ cover }); setMenu(null); }}>{cover === 'landscape' && <img src="/landscape.svg" alt="Montagnes"/>}</button>}</For></div><button onClick={() => coverInput.click()}>Importer une image</button><input ref={coverInput} type="file" accept="image/*" hidden onChange={importCover}/><input class="cover-link" placeholder="Coller un lien d’image https://…" aria-label="Lien de l’image de couverture" onKeyDown={e => { if (e.key !== 'Enter') return; const link = e.currentTarget.value.trim(); if (!coverImage(link)) { e.currentTarget.setAttribute('aria-invalid', 'true'); return; } update({ cover: link }); setMenu(null); }}/><button onClick={() => { update({ cover: '' }); setMenu(null); }}>Supprimer la couverture</button></div></Show>
     <Show when={pageContext()}>{context => <><div class="dismiss-layer" onClick={() => setPageContext(undefined)}/><div class="page-context-menu popover" style={{ left: `${context().x}px`, top: `${context().y}px` }}>
       <button onClick={async () => { const id = context().id; setPageContext(undefined); await navigate(id); titleInput?.focus(); titleInput?.select(); }}><Pencil size={16}/>Renommer</button>
       <button onClick={() => { const page = pages().find(p => p.id === context().id); if (page) update({ favorite: !page.favorite }, page.id); setPageContext(undefined); }}><Star size={16}/>{pages().find(p => p.id === context().id)?.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}</button>
