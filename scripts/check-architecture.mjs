@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { builtinModules } from 'node:module';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -110,5 +111,10 @@ for (const file of files) {
   };
   visit(source);
 }
+// Private data never goes to Git (FN-325): the vault and its history, local captures, secrets and local settings.
+const privatePath = /^(vault|ref)\/|(^|\/)\.history\/|(^|\/)\.env($|\.(?!example$))|(^|\/)\.claude\/settings\.local\.json$|\.(pem|key|p12)$|(^|\/)(credentials|secrets?)\.json$/;
+let tracked = [];
+try { tracked = execFileSync('git', ['ls-files'], { encoding: 'utf8' }).split('\n').filter(Boolean); } catch { /* not a Git checkout: nothing can be published */ }
+for (const path of tracked.filter(path => privatePath.test(path))) errors.push(`${path}: donnée privée suivie par Git (retirez-la : git rm --cached)`);
 if (errors.length) { console.error(errors.join('\n')); process.exitCode = 1; }
 else console.log(`Architecture vérifiée : ${files.length} fichiers, frontières et conventions respectées.`);

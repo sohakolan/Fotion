@@ -430,7 +430,7 @@ Format FotionMark : [interpréteur et aller-retour](FOTIONMARK_TODO.md#03-interp
 - [ ] **FN-322** Mesurer démarrage, saisie, recherche et déplacement sur des coffres de référence.
 - [x] **FN-323** Refuser chemins traversants, liens symboliques de fichiers et origines web étrangères dans les tests existants.
 - [x] **FN-324** Tester également dossiers symlinkés, Unicode, noms réservés et fichiers très volumineux : noms avec accents, emoji, idéogrammes, Unicode composé ou décomposé (macOS), `#`, `%`, `?` lus, écrits et servis par l’API ; coffre atteint par un lien symbolique ; page de 1,9 million de caractères lue et écrite entière — au-delà de 2 millions, l’erreur le dit (« Page trop volumineuse… », 413) au lieu de « Propriétés de page invalides » ; une page de fichier en lien symbolique reste refusée ([test du coffre](../tests/unit/vault.test.ts), [scénario navigateur](../tests/e2e/editor.spec.ts) avec un nom `Notes #1 100% ? été.md`).
-- [ ] **FN-325** Ne jamais publier coffre, historique, jetons ou configuration privée dans Git.
+- [x] **FN-325** Ne jamais publier coffre, historique, jetons ou configuration privée dans Git : `.gitignore` écarte `vault/`, `ref/`, `.env*`, réglages locaux, clés et fichiers de secrets ; `npm run check:architecture` (lancé par chaque build) échoue si Git suit malgré tout l’un d’eux, `.history/` compris (vérifié en ajoutant de force un fichier de `vault/`).
 
 ## 17. Collaboration et partage — HORS PÉRIMÈTRE ACTUEL
 

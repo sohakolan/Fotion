@@ -8,3 +8,10 @@ test-results/
 .env.*
 !.env.example
 ref/
+# Private, never published (FN-325; also checked by npm run check:architecture)
+.claude/settings.local.json
+*.pem
+*.key
+*.p12
+credentials.json
+secrets.json
