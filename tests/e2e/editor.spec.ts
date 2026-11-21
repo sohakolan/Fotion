@@ -881,3 +881,34 @@ test('blocks copied in one page are pasted with their structure in another page'
   expect(content).toContain('> [!NOTE]\n> Un encadré');
   expect(content).toContain('- [ ] Une tâche');
 });
+
+test('a rich paste keeps the styles, ⌘/Ctrl+Maj+V pastes plain text', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const created = await createDocument(page, '**Gras** et *italique*\n\nIci : \n\nLà : ');
+  await page.locator('.prose > p').first().click();
+  await page.waitForTimeout(100);
+  await page.keyboard.press('End'); await page.keyboard.press('Shift+Home');
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe('Gras et italique');
+  await page.keyboard.press('ControlOrMeta+c');
+  const paste = async (line: number, keys: string) => {
+    await page.locator('.prose > p').nth(line).click();
+    await page.waitForTimeout(100);
+    await page.keyboard.press('End'); await page.keyboard.press(keys);
+  };
+  await paste(1, 'ControlOrMeta+v');
+  await paste(2, 'ControlOrMeta+Shift+v');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const content = (await (await page.request.get('/api/pages')).json() as { id: string; content: string }[]).find(p => p.id === created.id)!.content;
+  expect(content).toContain('Ici : **Gras** et *italique*');
+  expect(content).toContain('Là : Gras et italique');
+
+  // Several lines become paragraphs; Markdown signs stay as typed characters.
+  await page.evaluate(() => navigator.clipboard.writeText('Ligne *une*\nLigne deux'));
+  await page.locator('.prose > p').last().click();
+  await page.waitForTimeout(100);
+  await page.keyboard.press('End'); await page.keyboard.press('Enter');
+  await page.keyboard.press('ControlOrMeta+Shift+v');
+  await expect(page.locator('.prose > p').nth(3)).toHaveText('Ligne *une*');
+  await expect(page.locator('.prose > p').nth(4)).toHaveText('Ligne deux');
+  await expect(page.locator('.prose em')).toHaveCount(2);
+});

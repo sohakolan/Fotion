@@ -481,6 +481,16 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
           if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === 'h' && lastColor) {
             applyColor(lastColor.kind, lastColor.value); event.preventDefault(); return true;
           }
+          // ⌘/Ctrl+Maj+V: the clipboard's plain text, without styles or Markdown read into it; one paragraph per line.
+          if ((event.metaKey || event.ctrlKey) && event.shiftKey && !event.altKey && event.key.toLowerCase() === 'v' && editor.isEditable) {
+            event.preventDefault();
+            void navigator.clipboard.readText().then(text => {
+              const lines = text.replace(/\r\n?/g, '\n').split('\n');
+              if (lines.length === 1) { editor.view.dispatch(editor.state.tr.insertText(text).scrollIntoView()); return; }
+              editor.chain().focus().insertContent(lines.map(line => ({ type: 'paragraph', content: line ? [{ type: 'text', text: line }] : [] }))).run();
+            }).catch(() => props.onError('Le presse-papiers n’est pas accessible : collez avec ⌘/Ctrl+V.'));
+            return true;
+          }
           if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key === '/') {
             const block = blockAt(editor.state.doc, caretPosition(editor));
             if (block) { const coords = editor.view.coordsAtPos(editor.state.selection.from); openBlockMenu(block, coords.left, coords.bottom + 8); }
