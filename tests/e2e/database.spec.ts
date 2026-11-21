@@ -367,6 +367,11 @@ test('a calendar places pages on their date, creates one on a day and moves it b
   await post(page, { title: 'Réunion', parent: database.id, values: { date: tenth, tags: ['Équipe'] } });
   await page.reload();
   await expect(view.locator('.database-calendar-card', { hasText: 'Réunion' }).locator('.database-item-values')).toHaveText('Équipe');
+  // Timed entries show their time and come first in the day, by time.
+  await post(page, { title: 'Café', parent: database.id, values: { date: `${tenth}T08:15` } });
+  await post(page, { title: 'Déjeuner', parent: database.id, values: { date: `${tenth}T12:30` } });
+  await page.reload();
+  await expect(view.locator(`.database-calendar-day[data-day="${tenth}"] .database-card-title`)).toHaveText(['08:15Café', '12:30Déjeuner', 'Plus tard', 'Réunion']);
   await expect(view.getByRole('button', { name: /^Sans date/ })).toHaveCount(0);
 });
 

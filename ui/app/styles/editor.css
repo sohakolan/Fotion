@@ -2277,3 +2277,4 @@ h3) {
 .date-picker-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: #fff; transition: transform .15s; }
 .date-picker-switch.on { background: var(--blue); }
 .date-picker-switch.on::after { transform: translateX(12px); }
+.database-calendar-time { margin-right: 6px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }

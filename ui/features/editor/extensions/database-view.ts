@@ -489,10 +489,15 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           const add = el('button', 'database-calendar-add', '+'); add.type = 'button'; add.setAttribute('aria-label', `Nouvelle page le ${formatDay(day)}`);
           add.addEventListener('click', () => void newRow(database, { [date.id]: day }));
           const top = el('div', 'database-calendar-day-head'); top.append(add, number); cell.append(top);
-          for (const row of rows.filter(r => dayOf(r) === day)) {
+          // Timed entries come first, by time, then the all-day ones in view order (Notion's day cell).
+          const timeOf = (row: Page) => { const value = FotionMark.readCell(date, row.values?.[date.id]); return typeof value === 'string' ? value.slice(11, 16) : ''; };
+          const entries = rows.filter(r => dayOf(r) === day).map((row, index) => ({ row, index, time: timeOf(row) }))
+            .sort((a, b) => (a.time ? 0 : 1) - (b.time ? 0 : 1) || a.time.localeCompare(b.time) || a.index - b.index);
+          for (const { row, time } of entries) {
             const card = el('div', 'database-card database-calendar-card'); card.draggable = editor.isEditable; card.dataset.row = row.id; withRowMenu(card, database, row);
             const title = el('button', 'database-card-title', row.title || 'Sans titre'); title.type = 'button';
             if (row.icon) title.prepend(el('span', 'database-card-icon', row.icon));
+            if (time) title.prepend(el('span', 'database-calendar-time', time));
             title.addEventListener('click', () => host.open(row.id));
             card.addEventListener('dragstart', event => { event.dataTransfer?.setData('application/x-fotion-row', row.id); card.classList.add('dragging'); });
             card.addEventListener('dragend', () => card.classList.remove('dragging'));
