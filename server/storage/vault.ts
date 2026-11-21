@@ -49,7 +49,8 @@ export class Vault {
     }
   }
   path(id: string) {
-    if (!id || id.startsWith('.') || /[/\\\x00-\x1f]/.test(id) || !id.endsWith('.md') || id.length > 220) throw new VaultError(400, 'Nom de fichier invalide.');
+    // No folder signs, no leading dot, no « : » (on Windows « C:x.md » is another drive, « a.md:x » a hidden stream).
+    if (!id || id.startsWith('.') || /[/\\:\x00-\x1f]/.test(id) || !id.endsWith('.md') || id.length > 220) throw new VaultError(400, 'Nom de fichier invalide.');
     const path = join(this.root, id);
     if (existsSync(path) && (!lstatSync(path).isFile() || lstatSync(path).isSymbolicLink())) throw new VaultError(400, 'Seuls les fichiers Markdown ordinaires sont acceptés.');
     return path;
@@ -60,8 +61,14 @@ export class Vault {
     const raw = readFileSync(path, 'utf8');
     return pageFromRaw(id, raw, statSync(path).mtime.toISOString());
   }
+  /**
+   * Every readable page. A file that cannot be read (a name refused, front matter that is not a YAML object) is left
+   * out with a warning instead of making the whole vault fail to open; `npm run fotionmark:check` names it.
+   */
   list() {
-    return readdirSync(this.root, { withFileTypes: true }).filter(f => f.isFile() && !f.name.startsWith('.') && f.name.endsWith('.md')).map(f => this.read(f.name));
+    return readdirSync(this.root, { withFileTypes: true }).filter(f => f.isFile() && !f.name.startsWith('.') && f.name.endsWith('.md')).flatMap(f => {
+      try { return [this.read(f.name)]; } catch (error) { console.warn(`Fotion : « ${f.name} » n’est pas lisible (${(error as Error).message}) — page écartée.`); return []; }
+    });
   }
   private historyRoot() {
     const root = join(this.root, '.history');

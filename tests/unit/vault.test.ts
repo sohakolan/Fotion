@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, readFileSync, writeFileSync, readdirSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { createServer } from 'node:http';
 import { Vault, VaultError, decode } from '../../server/storage/vault';
 const blank = { title: 'Essai', icon: '📝', parent: null, favorite: false, cover: '', content: '# Bonjour\n\n- [ ] Une tâche\n', trashed: false };
@@ -312,12 +312,14 @@ test('fotionmark:check lists each page problem with its file, line and a French 
   writeFileSync(join(vault.root, 'c-place.md'), '---\ntitle: Place\n---\n\n:::column\nSeule\n:::\n');
   writeFileSync(join(vault.root, 'd-ouvert.md'), '---\ntitle: Ouvert\n---\n\nAvant\n\n:::indent\nJamais fermé\n');
   writeFileSync(join(vault.root, 'e-yaml.md'), '---\n- pas un objet\n---\n\nTexte\n');
+  writeFileSync(join(vault.root, 'f-nom: deux-points.md'), 'Texte\n');
   const findings = checkVault(vault.root);
   assert.deepEqual(findings.map(f => [f.file, f.line, f.severity]), [
     ['b-attribut.md', 7, 'error'],
     ['c-place.md', 5, 'error'],
     ['d-ouvert.md', 7, 'error'],
     ['e-yaml.md', 1, 'error'],
+    ['f-nom: deux-points.md', 1, 'error'],
   ]);
   assert.match(findings[2].message, /« indent » non fermé/);
   assert.match(findings[3].message, /YAML/);
@@ -342,4 +344,29 @@ test('titles, icons and property values with YAML pitfalls are saved and read ba
     } catch (error) { failures.push(`${i}: ${(error as Error).message} ${JSON.stringify(values)}`); }
   }
   assert.deepEqual(failures.slice(0, 4), []);
+});
+
+test('any page id is refused or resolved inside the vault, never outside (FM-022, path safety)', t => {
+  const vault = fixture(t);
+  let state = 3;
+  const next = () => { state = (state * 1664525 + 1013904223) >>> 0; return state / 2 ** 32; };
+  const parts = ['..', '.', '/', '\\', '%2e%2e', '%2f', 'C:', ':', '\x00', '\n', 'a', 'é', '日本', '~', '$HOME', '..md', ' ', '.md', 'x.md'];
+  for (let i = 0; i < 2000; i++) {
+    const id = Array.from({ length: 1 + Math.floor(next() * 5) }, () => parts[Math.floor(next() * parts.length)]).join('');
+    let path: string | undefined;
+    try { path = vault.path(id); } catch (error) { assert.ok(error instanceof VaultError, `${JSON.stringify(id)} : ${(error as Error).message}`); continue; }
+    assert.ok(resolve(path).startsWith(resolve(vault.root) + sep), `${JSON.stringify(id)} → ${path}`);
+    assert.ok(!/[:/\\]/.test(id) && !id.startsWith('.'), JSON.stringify(id));
+  }
+  assert.throws(() => vault.path('C:evil.md'), VaultError);
+  assert.throws(() => vault.path('a.md:flux.md'), VaultError);
+});
+
+test('one unreadable file (bad front matter, refused name) is left out; the vault still opens with the other pages', t => {
+  const vault = fixture(t), page = vault.create(blank);
+  writeFileSync(join(vault.root, 'abime.md'), '---\n- pas un objet\n---\n\nTexte\n');
+  writeFileSync(join(vault.root, 'Réunion: lundi.md'), '---\ntitle: Réunion\n---\n\nTexte\n');
+  const warn = console.warn; const warned: string[] = []; console.warn = (message: string) => { warned.push(message); };
+  try { assert.deepEqual(vault.list().map(p => p.id), [page.id]); } finally { console.warn = warn; }
+  assert.equal(warned.length, 2);
 });

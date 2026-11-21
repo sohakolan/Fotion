@@ -25,6 +25,8 @@ export function checkVault(root: string): Finding[] {
   for (const file of readdirSync(root).filter(name => name.endsWith('.md') && !name.startsWith('.')).sort()) {
     const path = join(root, file);
     if (!lstatSync(path).isFile()) continue;
+    // A name the vault refuses: the page is left out when the vault opens.
+    if (/[:\\\x00-\x1f]/.test(file) || file.length > 220) { findings.push({ file, line: 1, severity: 'error', message: 'Nom de fichier refusé (« : », barre oblique inverse ou caractère de contrôle) : la page est écartée à l’ouverture. Renommez le fichier.' }); continue; }
     const raw = readFileSync(path, 'utf8');
     let body: string;
     try { body = decode(raw).content; } catch (error) { findings.push({ file, line: 1, severity: 'error', message: `En-tête YAML illisible : ${(error as Error).message}` }); continue; }
