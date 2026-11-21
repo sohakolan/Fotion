@@ -1322,3 +1322,24 @@ test('a template applied to an empty row fills its content, icon, cover and miss
   await page.locator('.templates-menu').getByRole('button', { name: 'Nouvelle page depuis Réunion type' }).click();
   await expect.poll(async () => ((await stored(page)) as unknown as { parent: string | null; title: string; template?: boolean; cover: string }[]).find(p => p.parent === database.id && p.title === 'Réunion type' && !p.template)?.cover).toBe('sand');
 });
+
+test('a template is duplicated or deleted from the templates menu', async ({ page }) => {
+  const database = await post(page, { title: 'Fiches', database: { properties: [] } });
+  const template = await post(page, { title: 'Fiche type', icon: '🗂️', parent: database.id, template: true, content: 'Contenu type' });
+  await createDocument(page, `::database-view{src=${database.id} template=${template.id}}`, 'Classeur');
+  const view = page.locator('.fm-database-view');
+  await view.getByRole('button', { name: 'Modèles' }).click();
+  await page.locator('.templates-menu').getByRole('button', { name: 'Dupliquer le modèle Fiche type' }).click();
+  await expect.poll(async () => (await stored(page)).filter(p => p.parent === database.id).map(p => p.title).sort()).toEqual(['Fiche type', 'Fiche type (copie)']);
+  const copy = (await stored(page)).find(p => p.title === 'Fiche type (copie)')! as unknown as { template?: boolean; content: string };
+  expect(copy.template).toBe(true);
+  expect(copy.content.trim()).toBe('Contenu type');
+  await view.getByRole('button', { name: 'Modèles' }).click();
+  await page.locator('.templates-menu').getByRole('button', { name: 'Supprimer le modèle Fiche type', exact: true }).click();
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  expect(((await stored(page)) as unknown as { id: string; trashed: boolean }[]).find(p => p.id === template.id)!.trashed).toBe(true);
+  // It was the view's default: the view no longer names it.
+  expect((await stored(page)).find(p => p.title === 'Classeur')!.content).toBe(`::database-view{src=${database.id}}`);
+  await view.getByRole('button', { name: 'Modèles' }).click();
+  await expect(page.locator('.templates-menu').getByRole('button', { name: /Nouvelle page depuis/ })).toHaveText([/Fiche type \(copie\)/]);
+});

@@ -508,7 +508,13 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
             const preset = el('button', `database-rule-remove${isDefault ? ' active' : ''}`, isDefault ? '★' : '☆'); preset.type = 'button';
             preset.setAttribute('aria-label', `${isDefault ? 'Retirer' : 'Définir'} comme modèle par défaut : ${template.title || 'Sans titre'}`); preset.setAttribute('aria-pressed', String(isDefault));
             preset.addEventListener('click', () => { closePopover(); setAttributes({ template: isDefault ? undefined : template.id }); });
-            line.append(use, preset, edit); box.append(line);
+            // FN-249: a template is copied (« (copie) », its own page) or sent to the trash (recoverable).
+            const name = template.title || 'Sans titre';
+            const copy = el('button', 'database-rule-remove', '⧉'); copy.type = 'button'; copy.setAttribute('aria-label', `Dupliquer le modèle ${name}`);
+            copy.addEventListener('click', () => { closePopover(); void host.createRow(database.id, template.values && Object.keys(template.values).length ? { ...template.values } : undefined, { template: true, title: `${name} (copie)`, icon: template.icon, cover: template.cover, content: template.content }); });
+            const remove = el('button', 'database-rule-remove', '×'); remove.type = 'button'; remove.setAttribute('aria-label', `Supprimer le modèle ${name}`);
+            remove.addEventListener('click', () => { closePopover(); if (isDefault) setAttributes({ template: undefined }); host.update(template.id, { trashed: true }); });
+            line.append(use, preset, edit, copy, remove); box.append(line);
           }
           const add = el('button', 'kit-menu-item', '+ Nouveau modèle'); add.type = 'button';
           add.addEventListener('click', () => { closePopover(); void host.createRow(database.id, undefined, { template: true }).then(page => { if (page) host.open(page.id); }); });

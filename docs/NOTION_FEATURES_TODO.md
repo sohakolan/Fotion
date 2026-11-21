@@ -334,7 +334,7 @@ Format FotionMark : [modèles de base](FOTIONMARK_TODO.md#modèles), FM-076 à F
 - [x] **FN-246** Appliquer un modèle à une page existante selon le comportement de référence : sur une ligne encore vide, le menu de la ligne propose « Appliquer le modèle « … » » : contenu, puis icône, couverture et valeurs qu’elle n’a pas encore (ses propres valeurs gardées) ; plus proposé une fois la page remplie ([scénario navigateur](../tests/e2e/database.spec.ts)).
 - [ ] **FN-247** Configurer des modèles récurrents et éviter les créations en double.
 - [ ] **FN-248** Gérer les mentions de dates contextuelles dans les modèles.
-- [ ] **FN-249** Parcourir et dupliquer des modèles locaux.
+- [x] **FN-249** Parcourir et dupliquer des modèles locaux : le menu « Modèles » d’une vue liste les modèles de la base et, pour chacun : nouvelle page, modèle par défaut, modifier, dupliquer (« (copie) », modèle à part entière) et supprimer (corbeille ; retiré comme modèle par défaut) ; « + Nouveau modèle » ([scénario navigateur](../tests/e2e/database.spec.ts)).
 - [ ] **FN-250** Importer un modèle partagé avec ses bases, relations et médias.
 - [ ] **FN-251** Personnaliser la disposition des pages d’une base.
 - [ ] **FN-252** Épingler des propriétés, créer des groupes et déplacer des éléments vers le panneau de détails.
