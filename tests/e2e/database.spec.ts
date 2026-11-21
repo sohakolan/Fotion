@@ -401,6 +401,19 @@ test('a calendar places pages on their date, creates one on a day and moves it b
   await expect(titles).toHaveCount(4);
   await expect(titles.nth(0)).toHaveText('08:15Café');
   await expect(titles.nth(1)).toHaveText('12:30Déjeuner');
+
+  // « Afficher : Semaine »: the seven days of the current week, browsed a week at a time.
+  await view.getByRole('button', { name: 'Options de la vue' }).click();
+  await page.locator('.view-menu').getByRole('button', { name: 'Semaine' }).click();
+  await expect(view.locator('.database-calendar-day')).toHaveCount(7);
+  await expect(view.locator('.database-calendar-number.today')).toHaveCount(1);
+  await expect(view.locator('.database-calendar-month')).toHaveText(/^Semaine du /);
+  const firstDay = await view.locator('.database-calendar-day').first().getAttribute('data-day');
+  expect(new Date(`${firstDay}T00:00:00`).getDay()).toBe(1);
+  await view.getByRole('button', { name: 'Semaine suivante' }).click();
+  await expect(view.locator('.database-calendar-number.today')).toHaveCount(0);
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  expect((await stored(page)).find(p => p.id === host.id)!.content).toContain('scale=week');
   await expect(view.getByRole('button', { name: /^Sans date/ })).toHaveCount(0);
 });
 

@@ -53,13 +53,16 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
       let search: string | undefined;
       /** The month a calendar shows is not saved either: it opens on the current month. */
       let month = localToday().slice(0, 7);
+      /** A day of the week a week calendar shows (not saved either). */
+      let week = localToday();
+      const shiftDay = (iso: string, days: number) => { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10); };
       /** Pages loaded beyond the view's limit with « Charger plus »; not saved, like Notion. */
       let extra = 0;
       /** View settings live in the directive: `layout`, `groupBy`, `filter`, `sort`. Defaults are never written. */
       const setAttributes = (patch: Record<string, string | undefined>) => {
         const pos = getPos(); if (typeof pos !== 'number' || !editor.isEditable) return;
         const next = { ...attributes(), ...patch };
-        for (const [key, value] of Object.entries(next)) if (!value || (key === 'layout' && value === 'table') || (key === 'cardSize' && value === 'medium') || (key === 'limit' && value === '50')) delete next[key];
+        for (const [key, value] of Object.entries(next)) if (!value || (key === 'layout' && value === 'table') || (key === 'cardSize' && value === 'medium') || (key === 'limit' && value === '50') || (key === 'scale' && value === 'month')) delete next[key];
         editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...current.attrs, attributes: next }));
       };
 
@@ -123,6 +126,13 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
             }
           }
           if (settings().layout === 'calendar') {
+            box.append(el('div', 'popover-heading', 'Afficher'));
+            for (const [scale, text] of [['month', 'Mois'], ['week', 'Semaine']] as const) {
+              const button = el('button', 'kit-menu-item', text); button.type = 'button';
+              if (settings().scale === scale) button.append(el('span', 'database-menu-check', '✓'));
+              button.addEventListener('click', () => { closePopover(); setAttributes({ scale }); });
+              box.append(button);
+            }
             box.append(el('div', 'popover-heading', 'Afficher le calendrier par'));
             for (const property of schemaOf(database).filter(p => p.type === 'date')) {
               const button = el('button', 'kit-menu-item'); button.type = 'button';
@@ -718,9 +728,15 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         const head = el('div', 'database-calendar-head');
         const navigation = (label: string, text: string, delta: number) => {
           const b = el('button', 'database-calendar-nav', text); b.type = 'button'; b.setAttribute('aria-label', label);
-          b.addEventListener('click', () => { month = delta ? stepMonth(month, delta) : localToday().slice(0, 7); render(); }); return b;
+          b.addEventListener('click', () => {
+            if (weekly) week = delta ? shiftDay(week, delta * 7) : localToday(); else month = delta ? stepMonth(month, delta) : localToday().slice(0, 7);
+            render();
+          }); return b;
         };
-        head.append(el('span', 'database-calendar-month', monthNames(month)));
+        const weekly = settings().scale === 'week';
+        // A week starts on Monday, as the month grid.
+        const monday = shiftDay(week, -((new Date(`${week}T00:00:00Z`).getUTCDay() + 6) % 7));
+        head.append(el('span', 'database-calendar-month', weekly ? `Semaine du ${formatDay(monday)}` : monthNames(month)));
         // Notion's « Pas de date »: pages the calendar cannot place, listed on demand; each one opens.
         const undated = rows.filter(row => !dayOf(row));
         if (undated.length) {
@@ -739,15 +755,16 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           }));
           head.append(button);
         }
-        head.append(navigation('Mois précédent', '‹', -1), navigation('Aujourd’hui', 'Aujourd’hui', 0), navigation('Mois suivant', '›', 1));
+        head.append(navigation(weekly ? 'Semaine précédente' : 'Mois précédent', '‹', -1), navigation('Aujourd’hui', 'Aujourd’hui', 0), navigation(weekly ? 'Semaine suivante' : 'Mois suivant', '›', 1));
         const grid = el('div', 'database-calendar-grid');
         grid.append(...['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'].map(day => el('div', 'database-calendar-weekday', day)));
-        const days = monthDays(month), today = localToday();
+        const days = weekly ? Array.from({ length: 7 }, (_, i) => shiftDay(monday, i)) : monthDays(month), today = localToday();
         // Six weeks always fit; a last week wholly in the next month is dropped, as Notion shows five rows then.
-        if (days.slice(35).every(day => day.slice(0, 7) !== month)) days.length = 35;
+        if (!weekly && days.slice(35).every(day => day.slice(0, 7) !== month)) days.length = 35;
+        grid.classList.toggle('weekly', weekly);
         for (const day of days) {
           const cell = el('div', 'database-calendar-day'); cell.dataset.day = day;
-          cell.classList.toggle('outside', day.slice(0, 7) !== month);
+          cell.classList.toggle('outside', !weekly && day.slice(0, 7) !== month);
           const number = el('span', `database-calendar-number${day === today ? ' today' : ''}`, String(Number(day.slice(8))));
           const add = el('button', 'database-calendar-add', '+'); add.type = 'button'; add.setAttribute('aria-label', `Nouvelle page le ${formatDay(day)}`);
           add.addEventListener('click', () => void newRow(database, { [date.id]: day }));
