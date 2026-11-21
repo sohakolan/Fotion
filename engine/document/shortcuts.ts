@@ -192,6 +192,8 @@ export const NotionShortcuts = Extension.create({
       // Tab nests the block under the one above; inside lists, code and tables their own Tab applies.
       Tab: () => { const code = codeTab(editor.state, 1); if (code) { editor.view.dispatch(code); return true; } syncCaret(editor); if (!handlesTab(editor.state)) return false; const tr = indentBlock(editor.state); if (tr) editor.view.dispatch(tr); return true; },
       'Shift-Tab': () => { const code = codeTab(editor.state, -1); if (code) { editor.view.dispatch(code); return true; } syncCaret(editor); if (!handlesTab(editor.state)) return false; const tr = outdentBlock(editor.state); if (tr) editor.view.dispatch(tr); return true; },
+      // Undo right after a Markdown shortcut (`**gras** `, `# `) gives back the typed text, like Notion; otherwise the history.
+      'Mod-z': () => editor.commands.undoInputRule(),
       'Mod-Shift-ArrowUp': () => moveCurrentBlock(editor, -1),
       'Mod-Shift-ArrowDown': () => moveCurrentBlock(editor, 1),
       'Mod-Enter': synced(() => actOnBlock(editor)),

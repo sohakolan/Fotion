@@ -1938,3 +1938,25 @@ test('undo takes back typing, then a slash conversion, then the new line, one st
   await page.keyboard.press('ControlOrMeta+z');
   await expect(page.locator('.prose > p')).toHaveText(['Un', '']);
 });
+
+test('undo right after a Markdown shortcut gives back the typed characters', async ({ page }) => {
+  await createDocument(page, 'Un');
+  await page.locator('.prose > p').first().click(); await page.waitForTimeout(100); await page.keyboard.press('End');
+  // The rule applies on the closing « ** »: undo right then.
+  await page.keyboard.type(' **gras**');
+  await expect(page.locator('.prose strong')).toHaveText('gras');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.locator('.prose strong')).toHaveCount(0);
+  await expect(page.locator('.prose > p').first()).toHaveText('Un **gras**');
+  // A block shortcut too: « # » then space makes a heading; undo leaves the « # » typed.
+  await page.keyboard.press('Enter'); await page.waitForTimeout(80);
+  await page.keyboard.type('# ');
+  await expect(page.locator('.prose > h1')).toHaveCount(1);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.locator('.prose > h1')).toHaveCount(0);
+  await expect(page.locator('.prose > p').nth(1)).toHaveText('# ');
+  // Without a shortcut just before, undo is the ordinary undo.
+  await page.keyboard.type('suite');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.locator('.prose > p').nth(1)).not.toContainText('suite');
+});
