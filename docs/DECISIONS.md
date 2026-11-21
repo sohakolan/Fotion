@@ -69,3 +69,13 @@ Forme `:nom[libellé]{attributs}` (remark-directive) pour les mentions et couleu
 - C. Ne rien effacer ; afficher la taille de l’historique dans « Mes fichiers » avec un bouton de nettoyage manuel.
 
 **Recommandation : C d’abord** (aucune donnée effacée sans geste de l’utilisateur), A ensuite si le dossier devient gênant. Rien n’est implémenté sans ton accord : c’est une suppression.
+
+## D9 — Choisir le coffre depuis l’interface (FN-314, FN-162)
+
+**Besoin.** Le dossier du coffre se choisit aujourd’hui au lancement (`FOTION_VAULT`, sinon `vault/`). Le choisir depuis l’application suppose que le serveur local accepte de changer de dossier : c’est lui donner le droit d’écrire où on le lui demande.
+
+- **A. Liste de coffres déclarés au lancement** (`FOTION_VAULTS=chemin1:chemin2`), choisis dans l’interface ; le serveur n’ouvre jamais un dossier hors de cette liste.
+- B. Sélecteur de dossier libre dans l’interface, mémorisé dans un fichier de réglages hors coffre (`~/.config/fotion/settings.json`).
+- C. Garder le choix au lancement seulement.
+
+**Recommandation : A.** Plusieurs coffres sans élargir ce que la page web peut demander au serveur ; B seulement avec une confirmation explicite à chaque nouveau dossier.

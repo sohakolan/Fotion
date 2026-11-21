@@ -1,6 +1,6 @@
 import { DatabaseView as EngineDatabaseView, FotionMark, previewText, coverImage, type Page } from '../../../../engine';
 import type { Transaction } from '@tiptap/pm/state';
-import { el, freeze, schemaOf, calcLabels, rollupText, typeIcons, pill, valueEditor, propertyMenu, addPropertyMenu, openPopover, closePopover, store, formatDay, formatDateTime, localToday, monthNames, stepMonth, monthDays, dayInWeek, weekdays, type DatabaseHost } from '../lib/database-cells';
+import { el, freeze, schemaOf, calcLabels, calcText, rollupText, typeIcons, pill, valueEditor, propertyMenu, addPropertyMenu, openPopover, closePopover, store, formatDay, formatDateTime, localToday, monthNames, stepMonth, monthDays, dayInWeek, weekdays, type DatabaseHost } from '../lib/database-cells';
 
 export type { DatabaseHost } from '../lib/database-cells';
 type Property = FotionMark.Property;
@@ -281,9 +281,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         const kind = calcs()[property.id];
         button.setAttribute('aria-label', `Calculer la colonne « ${property.name} »`);
         if (kind) {
-          const result = FotionMark.calculate(rows, property, kind);
-          const inUnit = ['sum', 'average', 'min', 'max'].includes(kind) && property.format && property.format !== 'number';
-          const text = result === undefined ? '—' : inUnit ? FotionMark.formatNumber(result, property.format) : `${result.toLocaleString('fr-FR', { maximumFractionDigits: kind.startsWith('percent') ? 1 : 2 })}${kind.startsWith('percent') ? ' %' : ''}`;
+          const text = calcText(kind, FotionMark.calculate(rows, property, kind), property);
           button.append(el('span', 'database-calc-label', calcLabels[kind][1]), el('span', 'database-calc-value', text));
         } else button.append(el('span', 'database-calc-label', 'Calculer ⌄'));
         button.classList.toggle('empty', !kind);

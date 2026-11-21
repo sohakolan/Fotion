@@ -1227,3 +1227,22 @@ test('a rollup whose relation or property is gone says so instead of staying bla
   await expect(view.getByLabel('Sans propriété de Refonte')).toHaveText('⚠ Propriété introuvable');
   await expect(view.getByLabel('Double de Refonte')).toHaveText('⚠ Cumul d’un cumul non pris en charge');
 });
+
+test('a date column computes its earliest date and its range in the table footer', async ({ page }) => {
+  const database = await post(page, { title: 'Jalons', database: { properties: [{ id: 'quand', name: 'Quand', type: 'date' }] } });
+  for (const [title, quand] of [['Début', '2026-11-03'], ['Fin', '2026-11-27']]) await post(page, { title, parent: database.id, values: { quand } });
+  await createDocument(page, `::database-view{src=${database.id}}`, 'Calendrier des jalons');
+  const view = page.locator('.fm-database-view');
+  // « Calculer » shows when the table is hovered.
+  await view.locator('table').hover();
+  const footer = view.getByRole('button', { name: 'Calculer la colonne « Quand »' });
+  await footer.click();
+  await page.locator('.calc-menu').getByRole('button', { name: 'Plage de dates' }).click();
+  await expect(footer).toContainText('24 jours');
+  await footer.click();
+  await page.locator('.calc-menu').getByRole('button', { name: 'Date la plus ancienne' }).click();
+  await expect(footer).toContainText('2026');
+  await expect(footer).toContainText('nov');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  expect((await stored(page)).find(p => p.title === 'Calendrier des jalons')!.content).toBe(`::database-view{src=${database.id} calc=quand:earliest}`);
+});

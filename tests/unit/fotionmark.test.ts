@@ -390,3 +390,14 @@ test('CSV text parses with quotes and either separator, and becomes a typed data
   // The exporter's own output reads back the same way.
   assert.deepEqual(parseCsv(databaseCsv(readDatabase(database)!.properties, rows)).slice(1).map(line => line[0]), ['Pain', 'Lait']);
 });
+
+test('date calculations: earliest, latest and the range in days, ignoring empty cells', async () => {
+  const { calculate, calculationsFor } = await import('../../engine/fotionmark/database/calculate');
+  const property = { id: 'quand', name: 'Quand', type: 'date' as const, options: [] };
+  const rows = ['2026-11-20', '2026-11-03T09:30', undefined, '2026-11-27'].map(value => ({ title: 'x', values: value ? { quand: value } : {} }));
+  assert.ok(calculationsFor('date').includes('range'));
+  assert.equal(new Date(calculate(rows, property, 'earliest')!).toISOString().slice(0, 10), '2026-11-03');
+  assert.equal(new Date(calculate(rows, property, 'latest')!).toISOString().slice(0, 10), '2026-11-27');
+  assert.equal(calculate(rows, property, 'range'), 24);
+  assert.equal(calculate([], property, 'earliest'), undefined);
+});

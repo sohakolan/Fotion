@@ -304,10 +304,10 @@ Références : [S16](NOTION_REFERENCE.md#s16), [S17](NOTION_REFERENCE.md#s17), [
 
 Format FotionMark : FM-066 (relations, rollups) et [formules](FOTIONMARK_TODO.md#08-formules--p2).
 
-- [ ] **FN-226** Relations unidirectionnelles et réciproques.
-- [ ] **FN-227** Limiter la cardinalité et supprimer un lien sans supprimer les pages.
+- [x] **FN-226** Relations unidirectionnelles et réciproques : une relation vers une autre base, à sens unique, ou réciproque avec « Afficher dans … » qui crée la propriété inverse et reporte les liens des deux côtés ([scénario navigateur](../tests/e2e/database.spec.ts)).
+- [ ] **FN-227** [PARTIEL] Limiter la cardinalité et supprimer un lien sans supprimer les pages : retirer un lien ne supprime aucune page et met à jour l’autre côté d’une relation réciproque ([scénario navigateur](../tests/e2e/database.spec.ts)). Reste la limite « 1 page » (nouvel attribut de relation : à valider).
 - [ ] **FN-228** Choisir les propriétés montrées dans le sélecteur de relation.
-- [ ] **FN-229** Rollups : compte, somme, moyenne, minimum, maximum et dates selon type.
+- [x] **FN-229** Rollups : compte, somme, moyenne, minimum, maximum et dates selon type : un cumul affiche l’original ou un calcul selon le type de la propriété visée — comptes et pourcentages pour tout type, somme, moyenne, min et max pour un nombre, date la plus ancienne, la plus récente et plage en jours pour une date (aussi en pied de tableau) ([test unitaire](../tests/unit/fotionmark.test.ts), [scénarios navigateur](../tests/e2e/database.spec.ts)).
 - [x] **FN-230** Rendre explicites les relations cassées et les cycles de calcul : une page liée disparue s’affiche « Page introuvable » ; un cumul dont la relation, la base liée ou la propriété n’existe plus l’indique dans sa cellule (« ⚠ Relation introuvable »…) ; un cumul d’un autre cumul n’est pas calculé (aucun cycle possible) et le dit ([scénario navigateur](../tests/e2e/database.spec.ts)).
 - [ ] **FN-231** Éditeur de formule avec complétion, documentation et erreurs localisées.
 - [ ] **FN-232** Types nombre, texte, booléen, date, liste, personne et page selon le langage cible.

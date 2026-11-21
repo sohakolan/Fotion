@@ -21,7 +21,17 @@ export const calcLabels: Record<FotionMark.Calculation, readonly [string, string
   empty: ['Compter les vides', 'Vides'], 'not-empty': ['Compter les non-vides', 'Non vides'], 'percent-empty': ['Pourcentage de vides', 'Vides'],
   'percent-not-empty': ['Pourcentage de non-vides', 'Non vides'], sum: ['Somme', 'Somme'], average: ['Moyenne', 'Moyenne'], min: ['Min', 'Min'], max: ['Max', 'Max'],
   checked: ['Cochées', 'Cochées'], unchecked: ['Non cochées', 'Non cochées'], 'percent-checked': ['Pourcentage de cochées', 'Cochées'],
+  earliest: ['Date la plus ancienne', 'Plus ancienne'], latest: ['Date la plus récente', 'Plus récente'], range: ['Plage de dates', 'Plage'],
 };
+/** A calculation's result as shown (table footer, rollup): dates as dates, a range in days, percentages, number formats. */
+export function calcText(kind: FotionMark.Calculation, value: number | undefined, property: Property | undefined) {
+  if (value === undefined) return '—';
+  if (kind === 'earliest' || kind === 'latest') return FotionMark.formatDateValue(new Date(value).toISOString().slice(0, 10), property?.dateFormat);
+  if (kind === 'range') return `${value} jour${value > 1 ? 's' : ''}`;
+  if (kind.startsWith('percent')) return `${value.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`;
+  if (['sum', 'average', 'min', 'max'].includes(kind) && property?.type === 'number' && property.format && property.format !== 'number') return FotionMark.formatNumber(value, property.format);
+  return value.toLocaleString('fr-FR', { maximumFractionDigits: 2 });
+}
 const numberFormatLabels = [['number', 'Nombre'], ['comma', 'Nombre avec séparateurs'], ['percent', 'Pourcentage'], ['euro', 'Euro'], ['dollar', 'Dollar']] as const;
 const statusGroups = [['todo', 'À faire'], ['doing', 'En cours'], ['done', 'Terminé']] as const;
 const choice = (type: PropertyType) => type === 'select' || type === 'multi-select' || type === 'status';
@@ -162,8 +172,9 @@ export function rollupText(host: DatabaseHost, row: Page, property: Property): s
   const value = FotionMark.rollupValue(property, relation, target, row, pages.filter(p => p.parent === other.id && !p.trashed && !p.template));
   if (value === undefined) return '';
   if (Array.isArray(value)) return value.join(', ');
-  if (setup.calc.startsWith('percent')) return `${value.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`;
-  return ['sum', 'average', 'min', 'max'].includes(setup.calc) && target.type === 'number' ? FotionMark.formatNumber(value, target.format) : value.toLocaleString('fr-FR', { maximumFractionDigits: 2 });
+  // A rollup of a number property keeps its number format (as before); the rest reads like the table footer.
+  if (['sum', 'average', 'min', 'max'].includes(setup.calc) && target.type === 'number') return FotionMark.formatNumber(value, target.format);
+  return calcText(setup.calc as FotionMark.Calculation, value, target);
 }
 
 /** Writes the other side of a two-way relation from this side's links (a no-op for a one-way relation). */

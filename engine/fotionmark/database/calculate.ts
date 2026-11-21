@@ -5,13 +5,14 @@ import { rowCell, type QueryRow } from './query.ts';
  * Column calculations of a table view (Notion's « Calculer »), stored as `calc="title:count,price:sum,done:percent-checked"`.
  * Results are computed on the rows the view shows, never written.
  */
-export const calculations = ['count', 'values', 'unique', 'empty', 'not-empty', 'percent-empty', 'percent-not-empty', 'sum', 'average', 'min', 'max', 'checked', 'unchecked', 'percent-checked'] as const;
+export const calculations = ['count', 'values', 'unique', 'empty', 'not-empty', 'percent-empty', 'percent-not-empty', 'sum', 'average', 'min', 'max', 'checked', 'unchecked', 'percent-checked', 'earliest', 'latest', 'range'] as const;
 export type Calculation = typeof calculations[number];
 
 /** Calculations Notion offers for a property type; `title` behaves as text. */
 export function calculationsFor(type: Property['type'] | 'title'): Calculation[] {
   if (type === 'checkbox') return ['count', 'checked', 'unchecked', 'percent-checked'];
   const common: Calculation[] = ['count', 'values', 'unique', 'empty', 'not-empty', 'percent-empty', 'percent-not-empty'];
+  if (type === 'date') return [...common, 'earliest', 'latest', 'range'];
   return type === 'number' ? [...common, 'sum', 'average', 'min', 'max'] : type === 'unique-id' ? ['count', 'min', 'max'] : common;
 }
 
@@ -22,12 +23,16 @@ export function parseCalc(text: string | undefined): Record<string, Calculation>
 }
 export const writeCalc = (calc: Record<string, Calculation>) => Object.entries(calc).map(([id, kind]) => `${id}:${kind}`).join(',');
 
-/** Result of a calculation; percentages are 0–100; undefined when there is nothing to compute (min of no number). */
+/**
+ * Result of a calculation; percentages are 0–100; undefined when there is nothing to compute (min of no number).
+ * Dates: `earliest` and `latest` give a time (ms since 1970, UTC), `range` the days from the first to the last.
+ */
 export function calculate(rows: readonly QueryRow[], property: Property, kind: Calculation): number | undefined {
   const values = rows.map(row => rowCell(row, property));
   const filled = values.filter(v => v !== null && v !== false && !(Array.isArray(v) && !v.length));
   const numbers = values.filter((v): v is number => typeof v === 'number');
   const percent = (part: number) => rows.length ? part / rows.length * 100 : 0;
+  const times = values.filter((v): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v)).map(v => Date.parse(v.length === 10 ? `${v}T00:00:00Z` : `${v}Z`)).filter(Number.isFinite);
   switch (kind) {
     case 'count': return rows.length;
     case 'values': return filled.flatMap(v => Array.isArray(v) ? v : [v]).length;
@@ -43,6 +48,9 @@ export function calculate(rows: readonly QueryRow[], property: Property, kind: C
     case 'checked': return values.filter(v => v === true).length;
     case 'unchecked': return values.filter(v => v !== true).length;
     case 'percent-checked': return percent(values.filter(v => v === true).length);
+    case 'earliest': return times.length ? Math.min(...times) : undefined;
+    case 'latest': return times.length ? Math.max(...times) : undefined;
+    case 'range': return times.length ? Math.round((Math.max(...times) - Math.min(...times)) / 86_400_000) : undefined;
   }
 }
 
