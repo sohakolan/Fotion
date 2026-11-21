@@ -1,4 +1,4 @@
-import { withinParagraph } from '../fotionmark';
+import { withinParagraph, withinReach } from '../fotionmark';
 import { Node, InputRule } from '@tiptap/core';
 
 /**
@@ -31,9 +31,9 @@ export const InlineMath = Node.create({
   renderHTML: ({ node }) => ['span', { 'data-latex': node.attrs.latex, class: 'math-inline' }, node.attrs.latex],
   renderText: ({ node }) => `$${node.attrs.latex}$`,
   markdownTokenizer: {
-    name: 'inlineMath', level: 'inline', start: source => source.indexOf('$'),
+    name: 'inlineMath', level: 'inline', start: withinReach(source => source.indexOf('$')),
     tokenize(source) {
-      const match = source.match(/^\$(?![\s$])((?:\\\$|[^$\n])+?)(?<!\s)\$(?!\d)/);
+      const match = source.match(/^\$(?![\s$])((?:\\\$|[^$\n]){1,2000}?)(?<!\s)\$(?!\d)/);
       if (!match) return;
       return { type: 'inlineMath', raw: match[0], latex: match[1] };
     },

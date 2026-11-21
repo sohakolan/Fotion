@@ -47,6 +47,18 @@ Garde : [scénario](../tests/e2e/database.spec.ts) vérifiant qu’une page sans
 
 Pistes suivantes, mesurées avant d’agir : `linkifyjs` (liens automatiques), les tableaux ProseMirror, les menus (slash, couleurs) chargés à la première ouverture.
 
+## Fichiers adverses — 21 novembre 2026 (FM-009)
+
+| Cas | Avant | Après |
+| --- | ---: | ---: |
+| 100 000 « * » d’affilée | 27,6 s | 0,04 s |
+| 100 000 « [ » d’affilée | 18,1 s | 0,46 s |
+| 100 conteneurs imbriqués | 0,09 s | 0,09 s |
+| 10 000 attributs | 0,07 s | 0,07 s |
+| Ligne d’un million de caractères | 0,06 s | 0,06 s |
+
+Causes : marked cherche un délimiteur fermant à chaque « * » d’une suite (contourné : 50 délimiteurs ou plus sont du texte) ; nos lecteurs en ligne et le soulignement de StarterKit parcouraient tout le reste du paragraphe à chaque morceau de texte (recherches bornées à 2 000 caractères, sans rien manquer). Garde : [test de linéarité](../tests/unit/roundtrip.test.ts).
+
 ## Preuves reproductibles
 
 - [Chargement différé](../ui/features/editor/lib/lazy-highlighting.ts) et [rendu syntaxique](../ui/features/editor/lib/syntax-highlighting.ts).

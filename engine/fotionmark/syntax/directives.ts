@@ -69,6 +69,26 @@ export const withinParagraph = (find: (source: string) => number) => (source: st
   return find(end < 0 ? source : source.slice(0, end + 1));
 };
 
+/**
+ * An inline tokenizer's `start`: where the construct may begin, looked for in the next 2 000 characters only.
+ * Found nowhere there, that point is given as a cut: marked splits the text there (adjacent text joins back) and
+ * looks again from it, so nothing is missed — and a long paragraph is no longer rescanned whole at every piece
+ * of text (a run of 100 000 « [ » took 18 s; FM-009).
+ */
+export const withinReach = (find: (source: string) => number, reach = 2000) => (source: string) => {
+  if (source.length <= reach) return find(source);
+  const at = find(source.slice(0, reach));
+  return at < 0 ? reach : at;
+};
+
+/**
+ * marked looks for a closing delimiter at every « * » or « _ » of a run: a run of 50 000 took 5 s (quadratic,
+ * FM-009). A run of 50 or more cannot be emphasis: it is read as text at once; shorter ones go to marked as usual.
+ */
+export const longDelimiterRuns = {
+  emStrong(src: string) { const run = src.match(/^(?:\*{50,}|_{50,})/); return run ? { type: 'text', raw: run[0], text: run[0] } : false; },
+};
+
 /** Index of the first line that may start a directive, for Markdown block lexers. */
 export const directiveStart = withinParagraph(source => {
   const match = source.match(/(?:^|\n)(:{2,}[A-Za-z])/);

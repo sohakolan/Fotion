@@ -1,4 +1,4 @@
-import { withinParagraph } from '../fotionmark';
+import { withinParagraph, withinReach } from '../fotionmark';
 import { Node } from '@tiptap/core';
 
 /**
@@ -6,7 +6,8 @@ import { Node } from '@tiptap/core';
  * footnote references `[^1]`, wiki links `[[Page]]` / `[[Page|texte]]`, named HTML entities `&nbsp;` (inline),
  * footnote definitions `[^1]: …` (block). `&amp;`, `&lt;`, `&gt;`, `&quot;` and numeric entities are read as their character.
  */
-const inline = /^(?:\[\^[^\]\s]+\]|\[\[[^\]\n]+\]\]|&(?!(?:amp|lt|gt|quot);)[a-zA-Z][a-zA-Z0-9]{1,31};)/;
+// Bounded lengths (FM-009): tried at every « [ », an unbounded scan to the end of the line made a run of « [ » quadratic.
+const inline = /^(?:\[\^[^\]\s]{1,200}\]|\[\[[^\]\n]{1,500}\]\]|&(?!(?:amp|lt|gt|quot);)[a-zA-Z][a-zA-Z0-9]{1,31};)/;
 /** Characters of the named entities seen most in notes; others show as written. */
 const entities: Record<string, string> = { nbsp: '\u00a0', ensp: '\u2002', emsp: '\u2003', thinsp: '\u2009', shy: '\u00ad', copy: '©', reg: '®', trade: '™', hellip: '…', mdash: '—', ndash: '–', laquo: '«', raquo: '»', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', euro: '€', deg: '°', times: '×', divide: '÷', middot: '·', bull: '•', larr: '←', rarr: '→', uarr: '↑', darr: '↓', check: '✓', apos: "'" };
 
@@ -24,7 +25,7 @@ export const RawInline = Node.create({
   },
   markdownTokenizer: {
     name: 'rawInline', level: 'inline',
-    start: source => source.search(/\[\^|\[\[|&[a-zA-Z]/),
+    start: withinReach(source => source.search(/\[\^|\[\[|&[a-zA-Z]/)),
     tokenize(source) { const match = source.match(inline); return match ? { type: 'rawInline', raw: match[0] } : undefined; },
   },
   parseMarkdown: (token, helpers) => helpers.createNode('rawInline', { raw: token.raw }),

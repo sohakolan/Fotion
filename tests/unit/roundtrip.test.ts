@@ -143,3 +143,21 @@ test('a container directive left unclosed is kept as written to the end of the f
     assert.equal(read(written).written, source);
   }
 });
+
+test('adversarial pages read in linear time: deep nesting, many attributes, huge lines, long runs of * and [', () => {
+  const nest = (n: number) => { let s = 'cœur'; for (let i = 0; i < n; i++) s = `${':'.repeat(3 + i)}indent\n${s}\n${':'.repeat(3 + i)}`; return s; };
+  const cases: [string, (n: number) => string, number][] = [
+    ['imbrication', nest, 10],
+    ['attributs', n => `::video{${Array.from({ length: n }, (_, i) => `a${i}=x`).join(' ')}}`, 1000],
+    ['ligne', n => 'mot '.repeat(n / 4), 100_000],
+    ['astérisques', n => '*'.repeat(n) + 'x', 5000],
+    ['crochets', n => '['.repeat(n) + 'x', 5000],
+  ];
+  for (const [label, make, n] of cases) {
+    const time = (size: number) => { const source = make(size), start = performance.now(); read(source); return performance.now() - start; };
+    time(n);
+    const small = time(n), large = time(n * 10);
+    // Ten times the input: about ten times the time when linear (quadratic was ~100 times: 27 s for 100 000 « * »).
+    assert.ok(large < small * 30 + 300, `${label} : ${Math.round(small)} ms → ${Math.round(large)} ms`);
+  }
+});

@@ -1,3 +1,4 @@
+import { withinReach } from '../fotionmark';
 import { Mark, mergeAttributes } from '@tiptap/core';
 import { textColors, colorId, type ColorId } from '../models/palette';
 
@@ -24,7 +25,7 @@ export const TextColor = Mark.create({
     return `<span data-fotion-color="${color}" data-fotion-background="${background}" style="color:${palette(color).text};background-color:${palette(background).background}">${helpers.renderChildren(node)}</span>`;
   },
   markdownTokenizer: {
-    name: 'textColor', level: 'inline', start: src => src.indexOf('<span data-fotion-color='),
+    name: 'textColor', level: 'inline', start: withinReach(src => src.indexOf('<span data-fotion-color=')),
     tokenize(src, _tokens, lexer) {
       const opening = src.match(/^<span data-fotion-color="([a-z]+)" data-fotion-background="([a-z]+)"(?: style="[^"]*")?>/);
       if (!opening) return;

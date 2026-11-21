@@ -1,3 +1,4 @@
+import { withinReach } from '../fotionmark';
 import { Node } from '@tiptap/core';
 import { formatDate, isDateValue } from '../operations/date-query';
 
@@ -16,7 +17,7 @@ export const DateMention = Node.create({
   renderHTML: ({ node }) => ['time', { datetime: node.attrs.date, class: 'date-mention', ...(node.attrs.reminder ? { 'data-reminder': 'true' } : {}) }, `@${isDateValue(node.attrs.date) ? formatDate(node.attrs.date) : 'Date invalide'}`],
   renderText: ({ node }) => `@${formatDate(node.attrs.date)}`,
   markdownTokenizer: {
-    name: 'dateMention', level: 'inline', start: source => source.indexOf('<time '),
+    name: 'dateMention', level: 'inline', start: withinReach(source => source.indexOf('<time ')),
     tokenize(source) {
       const match = source.match(/^<time datetime="([^"]+)"( data-reminder="true")?>[^<]*<\/time>/);
       if (!match || !isDateValue(match[1])) return;

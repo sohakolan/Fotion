@@ -1,3 +1,4 @@
+import { withinReach } from '../fotionmark';
 import { Node, mergeAttributes } from '@tiptap/core';
 import { pageHref, pageIdFromHref } from '../pages/page-links';
 import type { Page } from '../models/page';
@@ -15,9 +16,10 @@ export const PageMention = Node.create<{ getPage: (id: string) => Pick<Page, 'ti
   },
   renderText: ({ node }) => node.attrs.label || 'Sans titre',
   markdownTokenizer: {
-    name: 'pageMention', level: 'inline', start: src => src.indexOf('['),
+    name: 'pageMention', level: 'inline', start: withinReach(src => src.indexOf('[')),
     tokenize(src) {
-      const match = src.match(/^\[((?:\\.|[^\]\\\n])*)\]\((\.\/[^\s)]+) "fotion:page"\)/);
+      // Bounded label and target (FM-009): tried at every « [ », an unbounded scan made long runs quadratic.
+      const match = src.match(/^\[((?:\\.|[^\]\\\n]){0,500})\]\((\.\/[^\s)]{1,1000}) "fotion:page"\)/);
       if (!match) return;
       const id = pageIdFromHref(match[2]);
       if (!id) return;

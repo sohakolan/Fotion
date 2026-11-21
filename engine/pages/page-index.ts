@@ -4,6 +4,9 @@ import type { Page } from '../models/page';
 
 // Tiptap registers custom tokenizers on the shared marked instance. Keep indexing independent.
 const markdown = new Marked({ gfm: true });
+// Long runs of * or _ (FM-009): read as text at once, as the editor does (`longDelimiterRuns` in FotionMark;
+// repeated here, the pages module depends on nothing else).
+markdown.use({ tokenizer: { emStrong(src: string) { const run = src.match(/^(?:\*{50,}|_{50,})/); return run ? { type: 'text', raw: run[0], text: run[0] } : false; } } as never });
 
 /** `wiki`: titles an Obsidian wiki link `[[Titre]]` points to (last path segment, alias and heading left out), normalized. */
 type Entry = { content: string; text: string; normalized: string; links: Set<string>; wiki: Set<string> };
