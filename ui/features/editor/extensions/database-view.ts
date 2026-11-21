@@ -305,6 +305,12 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         });
       }
 
+      /** Right-click on a card, list item or calendar entry opens the row menu, as in Notion. */
+      const withRowMenu = (target: HTMLElement, database: Page, row: Page) => target.addEventListener('contextmenu', event => {
+        if (!editor.isEditable) return;
+        event.preventDefault(); rowMenu(target, database, row);
+      });
+
       function table(database: Page, properties: Property[], rows: Page[]) {
         const scroll = el('div', 'database-scroll'), table = el('table', 'database-table'), head = el('tr');
         const nameHead = el('th', 'database-head'); nameHead.append(el('span', 'database-type-icon', 'Aa'), 'Nom'); head.append(nameHead);
@@ -360,7 +366,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           header.append(name ? pill(group, name) : el('span', 'database-tag', `Sans ${group.name.toLocaleLowerCase()}`), el('span', 'database-count', String(cards.length)));
           column.append(header);
           for (const row of cards) {
-            const card = el('div', 'database-card'); card.draggable = editor.isEditable; card.dataset.row = row.id;
+            const card = el('div', 'database-card'); card.draggable = editor.isEditable; card.dataset.row = row.id; withRowMenu(card, database, row);
             const title = el('button', 'database-card-title', row.title || 'Sans titre'); title.type = 'button';
             if (row.icon) title.prepend(el('span', 'database-card-icon', row.icon));
             title.addEventListener('click', () => host.open(row.id));
@@ -392,7 +398,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
       function pages(database: Page, properties: Property[], rows: Page[], kind: 'list' | 'gallery') {
         const wrap = el('div', `database-${kind}`);
         for (const row of rows) {
-          const item = el('div', `database-${kind}-item`); item.dataset.row = row.id;
+          const item = el('div', `database-${kind}-item`); item.dataset.row = row.id; withRowMenu(item, database, row);
           const title = el('button', 'database-card-title', row.title || 'Sans titre'); title.type = 'button';
           title.prepend(el('span', 'database-card-icon', row.icon || '📄'));
           title.addEventListener('click', () => host.open(row.id));
@@ -436,7 +442,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           add.addEventListener('click', () => void newRow(database, { [date.id]: day }));
           const top = el('div', 'database-calendar-day-head'); top.append(add, number); cell.append(top);
           for (const row of rows.filter(r => dayOf(r) === day)) {
-            const card = el('div', 'database-card database-calendar-card'); card.draggable = editor.isEditable; card.dataset.row = row.id;
+            const card = el('div', 'database-card database-calendar-card'); card.draggable = editor.isEditable; card.dataset.row = row.id; withRowMenu(card, database, row);
             const title = el('button', 'database-card-title', row.title || 'Sans titre'); title.type = 'button';
             if (row.icon) title.prepend(el('span', 'database-card-icon', row.icon));
             title.addEventListener('click', () => host.open(row.id));
@@ -503,7 +509,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         dom,
         update(updated) { if (updated.type !== current.type) return false; current = updated; render(); return true; },
         // Keys, clicks and card drags inside the view belong to its fields, not to the document.
-        stopEvent: event => !!(event.target as HTMLElement).closest?.('input, button, select, .database-card, .database-column, .database-calendar-day, .database-head'),
+        stopEvent: event => !!(event.target as HTMLElement).closest?.('input, button, select, .database-card, .database-column, .database-calendar-day, .database-head, .database-list-item, .database-gallery-item'),
         ignoreMutation: () => true,
         destroy() { lock.disconnect(); editor.off('transaction', changed); dom.removeEventListener('focusout', refocusOut); closePopover(); },
       };

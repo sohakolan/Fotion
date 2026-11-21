@@ -174,6 +174,14 @@ test('a board groups cards by status and dragging a card changes its value', asy
   await page.locator('.view-menu').getByRole('menuitemcheckbox', { name: 'Masquer les groupes vides' }).click();
   await expect(view.locator('.database-column-header')).toHaveCount(3);
 
+  // Right-click on a card opens the row menu: duplicating keeps the column value.
+  await view.locator('.database-card').first().click({ button: 'right' });
+  await page.locator('.row-menu').getByRole('button', { name: 'Dupliquer' }).click();
+  await expect(view.locator('.database-column[data-group="En cours"] .database-card')).toHaveCount(2);
+  await view.locator('.database-card').nth(1).click({ button: 'right' });
+  await page.locator('.row-menu').getByRole('button', { name: 'Supprimer' }).click();
+  await expect(view.locator('.database-column[data-group="En cours"] .database-card')).toHaveCount(1);
+
   // The view menu switches the layout; the choice is written in the directive.
   for (const [label, item] of [['Liste', '.database-list-item'], ['Galerie', '.database-gallery-item']]) {
     await view.getByRole('button', { name: 'Options de la vue' }).click();
