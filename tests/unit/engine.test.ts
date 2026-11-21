@@ -363,3 +363,21 @@ test('findInDoc finds every occurrence across marks, ignoring case, inside one b
   assert.deepEqual(findInDoc(editor.state.doc, '  '), []);
   assert.equal(findInDoc(editor.state.doc, 'cha').length, 4);
 });
+
+test('undo steps: typing groups, a new block or a conversion is its own step', async () => {
+  const { undo } = await import('@tiptap/pm/history');
+  const editor = new Editor({ extensions: documentExtensions(), content: 'Un', contentType: 'markdown' });
+  const text = () => editor.getMarkdown().trim();
+  const end = () => editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+  end(); editor.commands.insertContent(' deux'); editor.commands.insertContent(' trois');
+  editor.commands.splitBlock(); editor.commands.insertContent('Quatre');
+  editor.commands.setNode('heading', { level: 1 }); editor.commands.insertContent(' cinq');
+  assert.equal(text(), 'Un deux trois\n\n# Quatre cinq');
+  const step = () => { undo(editor.state, editor.view.dispatch); return text(); };
+  assert.equal(step(), 'Un deux trois\n\n# Quatre');
+  assert.equal(step(), 'Un deux trois\n\nQuatre');
+  assert.equal(step(), 'Un deux trois');
+  assert.equal(editor.state.doc.childCount >= 2, true);
+  step();
+  assert.equal(step(), 'Un');
+});
