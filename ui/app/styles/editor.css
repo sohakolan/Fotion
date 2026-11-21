@@ -2299,3 +2299,11 @@ h3) {
 /* « Retour à la ligne »: titles and texts grow to their content instead of being cut. */
 textarea.database-wrap { display: block; resize: none; height: auto; min-height: 32px; padding: 7px 8px; line-height: 1.5; field-sizing: content; white-space: pre-wrap; overflow-wrap: anywhere; }
 .prose .database-table td:has(textarea.database-wrap) { height: auto; vertical-align: top; }
+
+/* Board: hide a group from its header; hidden groups listed at the end. */
+.database-column-hide::before { content: "⊘"; }
+.database-column-hide { margin-left: auto; width: 22px; height: 22px; border-radius: var(--radius); color: var(--muted); visibility: hidden; }
+.database-column:hover .database-column-hide { visibility: visible; }
+.database-column-hide:hover { background: var(--hover); }
+.database-hidden-groups { flex: 0 0 200px; display: flex; flex-direction: column; gap: 2px; }
+.database-hidden-groups .kit-menu-item { justify-content: space-between; }

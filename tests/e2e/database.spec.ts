@@ -652,3 +652,29 @@ test('« Retour à la ligne » wraps long titles and texts in the table', async 
   expect(pages.find(p => p.parent === database.id)!.title).toBe('Court');
   expect(pages.find(p => p.id === host.id)!.content).toContain('wrap=true');
 });
+
+test('a board group can be hidden and shown again, names with commas included', async ({ page }) => {
+  const database = await post(page, { title: 'Pipeline', database: { properties: [{ id: 'etape', name: 'Étape', type: 'select', options: [{ name: 'Lead, froid', color: 'blue' }, { name: 'Signé', color: 'green' }] }] } });
+  await post(page, { title: 'Acme', parent: database.id, values: { etape: 'Lead, froid' } });
+  await post(page, { title: 'Globex', parent: database.id });
+  const host = await createDocument(page, `::database-view{src=${database.id} layout=board}`, 'Ventes');
+  const view = page.locator('.fm-database-view');
+  await expect(view.locator('.database-column')).toHaveCount(3);
+  for (const name of ['Lead, froid', 'Sans étape']) {
+    await view.locator('.database-column', { hasText: name }).hover();
+    await view.getByRole('button', { name: `Masquer le groupe ${name}` }).click();
+  }
+  await expect(view.locator('.database-column')).toHaveCount(1);
+  const hiddenItems = view.locator('.database-hidden-groups .kit-menu-item');
+  await expect(hiddenItems).toHaveCount(2);
+  // Listed in the board's column order: « Sans … » first.
+  await expect(hiddenItems).toHaveText(['Sans étape1', 'Lead, froid1']);
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  expect((await stored(page)).find(p => p.id === host.id)!.content).toContain('hiddenGroups=Lead%2C%20froid,}');
+  await page.reload();
+  await expect(view.locator('.database-column')).toHaveCount(1);
+  await view.getByRole('button', { name: 'Afficher le groupe Lead, froid' }).click();
+  await view.getByRole('button', { name: 'Afficher le groupe Sans étape' }).click();
+  await expect(view.locator('.database-column')).toHaveCount(3);
+  await expect(view.locator('.database-hidden-groups')).toHaveCount(0);
+});

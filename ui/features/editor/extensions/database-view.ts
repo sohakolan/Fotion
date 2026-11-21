@@ -460,12 +460,22 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         const valueOf = (row: Page) => { const value = FotionMark.readCell(group, row.values?.[group.id]); return typeof value === 'string' ? value : ''; };
         const names = group.options.map(option => option.name);
         const columns = [...(rows.some(row => !names.includes(valueOf(row))) ? [''] : []), ...names];
+        // Option names may hold commas: each one is URI-encoded in `hiddenGroups`.
+        const hidden = ((settings().hiddenGroups as string | undefined) ?? '').split(',').filter((part, i, all) => part || all.length > 1).map(decodeURIComponent);
+        const setHidden = (list: string[]) => setAttributes({ hiddenGroups: list.length ? list.map(encodeURIComponent).join(',') || ',' : undefined });
+        const label = (name: string) => name || `Sans ${group.name.toLocaleLowerCase()}`;
+        const hiddenShown: [string, number][] = [];
         for (const name of columns) {
           const cards = rows.filter(row => name ? valueOf(row) === name : !names.includes(valueOf(row)));
           if (!cards.length && settings().hideEmpty === true) continue;
+          if (hidden.includes(name)) { hiddenShown.push([name, cards.length]); continue; }
           const column = el('div', 'database-column'); column.dataset.group = name;
           const header = el('div', 'database-column-header');
-          header.append(name ? pill(group, name) : el('span', 'database-tag', `Sans ${group.name.toLocaleLowerCase()}`), el('span', 'database-count', String(cards.length)));
+          header.append(name ? pill(group, name) : el('span', 'database-tag', label(name)), el('span', 'database-count', String(cards.length)));
+          if (editor.isEditable) {
+            const hide = el('button', 'database-column-hide'); hide.type = 'button'; hide.setAttribute('aria-label', `Masquer le groupe ${label(name)}`);
+            hide.addEventListener('click', () => setHidden([...hidden, name])); header.append(hide);
+          }
           column.append(header);
           for (const row of cards) {
             const card = el('div', 'database-card'); card.draggable = editor.isEditable; card.dataset.row = row.id; withRowMenu(card, database, row);
@@ -488,6 +498,17 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           const add = el('button', 'database-column-add', '+ Nouvelle page'); add.type = 'button';
           add.addEventListener('click', () => void newRow(database, name ? { [group.id]: name } : undefined));
           column.append(add); wrap.append(column);
+        }
+        // Notion's « Groupes masqués »: each one with its count, a click shows it again.
+        if (hiddenShown.length) {
+          const aside = el('div', 'database-hidden-groups'); aside.append(el('div', 'popover-heading', 'Groupes masqués'));
+          for (const [name, count] of hiddenShown) {
+            const show = el('button', 'kit-menu-item'); show.type = 'button'; show.setAttribute('aria-label', `Afficher le groupe ${label(name)}`);
+            show.append(name ? pill(group, name) : el('span', 'database-tag', label(name)), el('span', 'database-count', String(count)));
+            show.addEventListener('click', () => setHidden(hidden.filter(n => n !== name)));
+            aside.append(show);
+          }
+          wrap.append(aside);
         }
         return wrap;
       }
