@@ -469,7 +469,12 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
           const wiki = (event.target as HTMLElement).closest('.fotion-wiki-link')?.getAttribute('data-fotion-inline');
           if (wiki) {
             const target = wikiTarget(wiki.slice(2, -2)), found = props.pages.find(page => !page.trashed && normalizeSearch(page.title) === target);
-            if (found) { event.preventDefault(); props.onOpenPage(found.id); return true; }
+            event.preventDefault();
+            if (found) { props.onOpenPage(found.id); return true; }
+            // No page with that title yet: Obsidian creates it; here as a sub-page of this one, then opened.
+            const title = wiki.slice(2, -2).split('|')[0].split('#')[0].split('/').pop()!.trim();
+            if (title && editor.isEditable) void props.onCreateSubpage(title).then(page => { if (page) props.onOpenPage(page.id); });
+            return true;
           }
           const link = (event.target as HTMLElement).closest('a[href]');
           const id = pageIdFromHref(link?.getAttribute('href') || '');

@@ -1039,4 +1039,10 @@ test('an Obsidian wiki link opens the page with that title, which lists it as a 
   await page.locator('.prose .fotion-wiki-link').click();
   await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue('Glossaire wiki');
   await expect(page.locator('.backlinks')).toContainText('1 lien entrant');
+
+  // A link to a title no page has yet creates that page, under the page holding the link.
+  await createDocument(page, 'À créer : [[Nouvelle idée wiki]].', 'Page source wiki');
+  await page.locator('.prose .fotion-wiki-link').click();
+  await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue('Nouvelle idée wiki');
+  await expect(page.locator('.backlinks')).toContainText('1 lien entrant');
 });
