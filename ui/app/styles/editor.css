@@ -2318,3 +2318,13 @@ textarea.database-wrap { display: block; resize: none; height: auto; min-height:
 .database-file-image { text-decoration: none; }
 .database-file-thumb { display: block; height: 24px; max-width: 48px; object-fit: cover; border-radius: 3px; box-shadow: 0 0 0 1px var(--line); }
 .database-template-banner { margin: 0 0 8px; padding: 6px 10px; border-radius: var(--radius); background: var(--hover); color: var(--muted); font-size: 13px; }
+
+/* Bulk selection in a table: a box at the start of each name, shown on hover or once something is ticked. */
+.database-select { position: absolute; left: 6px; top: 50%; translate: 0 -50%; margin: 0; opacity: 0; }
+.database-head .database-select { position: static; translate: none; margin-right: 6px; vertical-align: middle; }
+.database-cell-title { position: relative; }
+.database-table tr:hover .database-select, .database-select:checked, .database-select:focus-visible, .database-table:has(.database-select:checked) .database-select { opacity: 1; }
+.database-cell-title:has(.database-select) .database-input { padding-left: 28px; }
+.database-table tr.selected td { background: color-mix(in srgb, var(--blue) 8%, transparent); }
+.database-selection { display: flex; align-items: center; gap: 4px; padding: 6px 0; }
+.database-selection-count { margin-right: 8px; font-size: 13px; color: var(--blue); font-weight: 500; }

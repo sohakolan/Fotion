@@ -403,15 +403,35 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         if (created) host.open(created.id);
       }
 
+      /** A copy of a row: « (copie) » after its title, its icon, content and values, but its own unique IDs. */
+      const duplicate = (database: Page, row: Page) => {
+        const values = withIds(database, Object.fromEntries(Object.entries(row.values ?? {}).filter(([key]) => schemaOf(database).find(p => p.id === key)?.type !== 'unique-id')));
+        return host.createRow(database.id, Object.keys(values).length ? values : undefined, { title: row.title ? `${row.title} (copie)` : '', icon: row.icon, content: row.content });
+      };
+      /** Rows ticked in the table for a bulk action; not saved, emptied of rows that left the view. */
+      const selected = new Set<string>();
+      const tick = (id: string, label: string, on: boolean, change: (on: boolean) => void) => {
+        const box = el('input', 'database-select'); box.type = 'checkbox'; box.checked = on; box.setAttribute('aria-label', label);
+        box.addEventListener('change', () => { change(box.checked); render(); }); return box;
+      };
+      /** Notion's selection bar: how many, then the actions on all of them. */
+      function selectionBar(database: Page, rows: Page[]) {
+        const bar = el('div', 'database-selection'); bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Lignes sélectionnées');
+        const picked = () => rows.filter(row => selected.has(row.id));
+        const action = (text: string, run: () => void, className = '') => { const b = el('button', `database-tool ${className}`, text); b.type = 'button'; b.addEventListener('click', run); bar.append(b); };
+        bar.append(el('span', 'database-selection-count', `${selected.size} sélectionnée${selected.size > 1 ? 's' : ''}`));
+        action('Dupliquer', () => { const rows = picked(); selected.clear(); void Promise.all(rows.map(row => duplicate(database, row))); });
+        action('Supprimer', () => { for (const row of picked()) host.update(row.id, { trashed: true }); selected.clear(); render(); }, 'database-menu-danger');
+        action('Désélectionner', () => { selected.clear(); render(); });
+        return bar;
+      }
+
       /** Notion's row menu: open, duplicate (title, icon, values and content), delete (to the trash, restorable). */
       function rowMenu(anchor: HTMLElement, database: Page, row: Page) {
         openPopover(anchor, 'row-menu', box => {
           const item = (label: string, action: () => void, className = '') => { const b = el('button', `kit-menu-item ${className}`, label); b.type = 'button'; b.addEventListener('click', () => { closePopover(); action(); }); box.append(b); };
           item('Ouvrir', () => host.open(row.id));
-          // The copy gets its own unique IDs, never the original's.
-          const copied = () => withIds(database, Object.fromEntries(Object.entries(row.values ?? {}).filter(([key]) => schemaOf(database).find(p => p.id === key)?.type !== 'unique-id')));
-          item('Dupliquer', () => { const values = copied(); void host.createRow(database.id, Object.keys(values).length ? values : undefined)
-            .then(copy => { if (copy) host.update(copy.id, { title: row.title ? `${row.title} (copie)` : '', icon: row.icon, content: row.content }); }); });
+          item('Dupliquer', () => void duplicate(database, row));
           box.append(el('div', 'popover-divider'));
           item('Supprimer', () => host.update(row.id, { trashed: true }), 'database-menu-danger');
         });
@@ -449,7 +469,10 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
       /** `all` is every row the view keeps (filters, search), for the footer; `rows` the ones loaded. */
       function table(database: Page, properties: Property[], rows: Page[], all = rows) {
         const scroll = el('div', 'database-scroll'), table = el('table', 'database-table'), head = el('tr');
-        const nameHead = el('th', 'database-head'); nameHead.append(el('span', 'database-type-icon', 'Aa'), 'Nom'); resizable(nameHead, 'title'); head.append(nameHead);
+        for (const id of selected) if (!rows.some(row => row.id === id)) selected.delete(id);
+        const nameHead = el('th', 'database-head');
+        if (editor.isEditable && rows.length) nameHead.append(tick('', 'Tout sélectionner', rows.every(row => selected.has(row.id)), on => rows.forEach(row => on ? selected.add(row.id) : selected.delete(row.id))));
+        nameHead.append(el('span', 'database-type-icon', 'Aa'), 'Nom'); resizable(nameHead, 'title'); head.append(nameHead);
         for (const property of properties) {
           const th = el('th', 'database-head'), button = el('button'); button.type = 'button';
           button.append(el('span', 'database-type-icon', typeIcons[property.type]), property.name);
@@ -472,6 +495,8 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           const more = el('button', 'database-open database-row-menu', '⋯'); more.type = 'button'; more.setAttribute('aria-label', `Actions de ${row.title || 'Sans titre'}`);
           more.addEventListener('click', () => rowMenu(more, database, row));
           const actions = el('span', 'database-row-actions'); actions.append(open, more);
+          if (editor.isEditable) titleCell.append(tick(row.id, `Sélectionner ${row.title || 'Sans titre'}`, selected.has(row.id), on => on ? selected.add(row.id) : selected.delete(row.id)));
+          tr.classList.toggle('selected', selected.has(row.id));
           titleCell.append(titleInput(row), actions); tr.append(titleCell);
           for (const property of properties) { const td = el('td', `database-cell database-cell-${property.type}`); td.append(valueEditor(host, database, row, property, { wrap: settings().wrap === true })); tr.append(td); }
           tr.append(el('td', 'database-cell')); body.append(tr);
@@ -479,7 +504,9 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         const foot = el('tfoot'), sums = el('tr');
         sums.append(calcCell(titleProperty, all), ...properties.map(property => calcCell(property, all)), el('td', 'database-calc'));
         foot.append(sums);
-        table.append(thead, body, foot); scroll.append(table);
+        table.append(thead, body, foot);
+        if (selected.size) scroll.append(selectionBar(database, rows));
+        scroll.append(table);
         const button = el('button', 'database-new-row', '+ Nouvelle page'); button.type = 'button';
         button.addEventListener('click', () => void newRow(database));
         scroll.append(button);
@@ -674,7 +701,8 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
       function render() {
         dom.classList.remove('database-readonly');
         // A field being typed in is never replaced; the view re-renders when it loses focus.
-        if ((document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement) && dom.contains(document.activeElement)) return;
+        const typing = (document.activeElement instanceof HTMLInputElement && document.activeElement.type !== 'checkbox') || document.activeElement instanceof HTMLTextAreaElement;
+        if (typing && dom.contains(document.activeElement)) return;
         dom.replaceChildren();
         const database = host.pages().find(page => page.id === source());
         if (!database || database.trashed || !FotionMark.readDatabase(database.database)) {
