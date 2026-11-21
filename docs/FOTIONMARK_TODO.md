@@ -79,7 +79,7 @@ Chaque bloc est déclaré, lié à l’éditeur et couvert par un aller-retour. 
 - [x] **FM-046** `link-to-page{page}` (FN-078).
 - [x] **FM-047** `video`, `audio`, `pdf{src}`, `file{src name size}` (FN-086, FN-087).
 - [ ] **FM-048** [PARTIEL] `embed{url height}` : iframe isolée, aucune requête avant activation (FN-086).
-- [ ] **FM-049** [PARTIEL] `bookmark{url title description image}` : rafraîchir l’aperçu à la demande (FN-085).
+- [ ] **FM-049** [PARTIEL] `bookmark{url title description image}` : rafraîchir l’aperçu à la demande (FN-085). Sécurité de l’aperçu (lu par le serveur local) : chaque nom d’hôte est résolu et toutes ses adresses vérifiées (boucle locale, réseaux privés, lien local, NAT d’opérateur, IPv4 dans IPv6 — avant, « localhost. » ou un nom public pointant vers 127.0.0.1 passaient), et chaque redirection est vérifiée avant d’être suivie (avant, une page publique pouvait rediriger la requête vers une adresse privée) ([tests](../tests/unit/vault.test.ts)). Reste connu : un nom re-résolu entre la vérification et la requête (rebinding DNS).
 - [x] **FM-050** `breadcrumb` (FN-080).
 - [ ] **FM-051** [PARTIEL] `button[libellé]` avec modèle inséré ; actions multiples en section 09 (FN-082).
 - [x] **FM-052** Corriger la table du vocabulaire dans la spécification (ligne vide qui coupe le tableau avant `breadcrumb`).

@@ -183,8 +183,23 @@ test('imported files are stored once under attachments/ and only media are serve
 
 test('link previews refuse local and private addresses', async () => {
   const { linkPreview } = await import('../../server/http/link-preview');
-  for (const url of ['file:///etc/passwd', 'http://localhost:5175', 'http://127.0.0.1/', 'http://192.168.1.10/', 'http://[::1]/', 'http://printer.local/', 'pas une url'])
+  for (const url of ['file:///etc/passwd', 'http://localhost:5175', 'http://127.0.0.1/', 'http://192.168.1.10/', 'http://[::1]/', 'http://printer.local/', 'pas une url',
+    // A trailing dot, carrier-grade NAT, IPv4 inside IPv6, unspecified, numeric forms of 127.0.0.1.
+    'http://localhost.:5175/', 'http://100.64.0.1/', 'http://[::ffff:127.0.0.1]/', 'http://0.0.0.0/', 'http://2130706433/', 'http://0x7f.1/'])
     await assert.rejects(linkPreview(url), (e: VaultError) => e.status === 400, url);
+});
+
+test('a link preview checks every redirect before following it: a public page cannot send it to a private one', async () => {
+  const { linkPreview } = await import('../../server/http/link-preview');
+  const real = globalThis.fetch, requested: string[] = [];
+  globalThis.fetch = (async (input: URL | string) => {
+    requested.push(String(input));
+    return new Response('', { status: 302, headers: { location: 'http://127.0.0.1:5175/api/pages' } });
+  }) as typeof fetch;
+  try {
+    await assert.rejects(linkPreview('http://93.184.216.34/'), (e: VaultError) => e.status === 400);
+    assert.deepEqual(requested, ['http://93.184.216.34/']);
+  } finally { globalThis.fetch = real; }
 });
 test('database rows store values as YAML keys, empty cells remove them and foreign keys keep saving', t => {
   const vault = fixture(t);
