@@ -205,7 +205,7 @@ Références : [S02](NOTION_REFERENCE.md#s02), [S03](NOTION_REFERENCE.md#s03), [
 - [x] **FN-152** Enregistrer police, petite taille et pleine largeur par page dans le Markdown.
 - [ ] **FN-153** [PARTIEL] Appliquer police par défaut, serif et monospace.
 - [ ] **FN-154** [PARTIEL] Basculer entre thème clair et sombre.
-- [ ] **FN-155** Suivre automatiquement le thème système.
+- [x] **FN-155** Suivre automatiquement le thème système : « Paramètre système » (choix par défaut, comme Notion) dans Paramètres → Apparence suit le système en direct ; Clair ou Sombre le fixent ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [ ] **FN-156** [PARTIEL] Redimensionner et masquer la barre latérale.
 - [ ] **FN-157** Afficher temporairement la barre latérale au survol quand elle est masquée.
 - [ ] **FN-158** Conserver les états d’arborescence et de défilement entre sessions.

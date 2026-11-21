@@ -1051,3 +1051,16 @@ test('an Obsidian wiki link opens the page with that title, which lists it as a 
   await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue('Page source wiki');
   await expect(page.locator('.prose .fotion-wiki-link')).not.toHaveClass(/unresolved/);
 });
+
+test('the system appearance is followed live until a fixed one is chosen', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.getByRole('button', { name: 'Paramètres', exact: true }).click();
+  await expect(page.getByRole('combobox', { name: 'Apparence' })).toHaveValue('system');
+  await page.getByRole('combobox', { name: 'Apparence' }).selectOption('dark');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+});
