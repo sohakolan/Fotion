@@ -97,6 +97,13 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
             button.addEventListener('click', () => { toggleProperty(database, property.id); reopen(); });
             box.append(button);
           }
+          if (settings().layout === 'table') {
+            const wrap = el('button', 'kit-menu-item'); wrap.type = 'button'; wrap.setAttribute('role', 'menuitemcheckbox');
+            const on = settings().wrap === true; wrap.setAttribute('aria-checked', String(on));
+            wrap.append('Retour à la ligne', el('span', 'database-menu-check', on ? '✓' : ''));
+            wrap.addEventListener('click', () => { closePopover(); setAttributes({ wrap: on ? undefined : 'true' }); });
+            box.append(el('div', 'popover-divider'), wrap);
+          }
           if (['table', 'list', 'gallery'].includes(settings().layout as string)) {
             box.append(el('div', 'popover-heading', 'Limite de chargement'));
             for (const n of ['10', '25', '50', '100']) {
@@ -356,9 +363,9 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         if (created) requestAnimationFrame(() => dom.querySelector<HTMLInputElement>(`[data-row="${CSS.escape(created.id)}"] .database-title-input`)?.focus());
       };
       const titleInput = (row: Page) => {
-        const title = el('input', 'database-input database-title-input'); title.value = row.title; title.placeholder = 'Sans titre'; title.setAttribute('aria-label', 'Nom de la ligne');
+        const title = (settings().wrap === true ? el('textarea', 'database-input database-title-input database-wrap') : el('input', 'database-input database-title-input')) as HTMLInputElement; title.value = row.title; title.placeholder = 'Sans titre'; title.setAttribute('aria-label', 'Nom de la ligne');
         title.addEventListener('change', () => host.update(row.id, { title: title.value }));
-        title.addEventListener('keydown', event => { if (event.key === 'Enter') title.blur(); });
+        title.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); title.blur(); } });
         return title;
       };
 
@@ -432,7 +439,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
           more.addEventListener('click', () => rowMenu(more, database, row));
           const actions = el('span', 'database-row-actions'); actions.append(open, more);
           titleCell.append(titleInput(row), actions); tr.append(titleCell);
-          for (const property of properties) { const td = el('td', `database-cell database-cell-${property.type}`); td.append(valueEditor(host, database, row, property)); tr.append(td); }
+          for (const property of properties) { const td = el('td', `database-cell database-cell-${property.type}`); td.append(valueEditor(host, database, row, property, { wrap: settings().wrap === true })); tr.append(td); }
           tr.append(el('td', 'database-cell')); body.append(tr);
         }
         const foot = el('tfoot'), sums = el('tr');
@@ -600,7 +607,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
       function render() {
         dom.classList.remove('database-readonly');
         // A field being typed in is never replaced; the view re-renders when it loses focus.
-        if (document.activeElement instanceof HTMLInputElement && dom.contains(document.activeElement)) return;
+        if ((document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement) && dom.contains(document.activeElement)) return;
         dom.replaceChildren();
         const database = host.pages().find(page => page.id === source());
         if (!database || database.trashed || !FotionMark.readDatabase(database.database)) {
@@ -649,7 +656,7 @@ export const DatabaseView = EngineDatabaseView.extend<{ host: DatabaseHost }>({
         dom,
         update(updated) { if (updated.type !== current.type) return false; current = updated; render(); return true; },
         // Keys, clicks and card drags inside the view belong to its fields, not to the document.
-        stopEvent: event => !!(event.target as HTMLElement).closest?.('input, button, select, .database-card, .database-column, .database-calendar-day, .database-head, .database-list-item, .database-gallery-item, .database-link-action'),
+        stopEvent: event => !!(event.target as HTMLElement).closest?.('input, textarea, button, select, .database-card, .database-column, .database-calendar-day, .database-head, .database-list-item, .database-gallery-item, .database-link-action'),
         ignoreMutation: () => true,
         destroy() { lock.disconnect(); editor.off('transaction', changed); dom.removeEventListener('focusout', refocusOut); closePopover(); },
       };

@@ -275,7 +275,7 @@ Format FotionMark : [directive `::database-view`](FOTIONMARK_TODO.md#vues), FM-0
 
 - [ ] **FN-202** Créer, nommer, dupliquer, réordonner et supprimer une vue.
 - [ ] **FN-203** [PARTIEL] Vue tableau : colonnes redimensionnables, cellules éditables, pied de calcul.
-- [ ] **FN-204** Vue tableau : visibilité des propriétés et retour à la ligne.
+- [ ] **FN-204** [PARTIEL] Vue tableau : visibilité des propriétés et retour à la ligne.
 - [ ] **FN-205** Vue liste : propriétés affichées, icônes et densité.
 - [ ] **FN-206** [PARTIEL] Vue Kanban : groupes, sous-groupes, colonnes vides et déplacement des cartes.
 - [ ] **FN-207** [PARTIEL] Vue galerie : aperçu, taille des cartes, cadrage et propriétés.
@@ -750,3 +750,5 @@ Colonnes redimensionnables (21 novembre 2026) : le bord droit d’un en-tête de
 Filtres Et/Ou (21 novembre 2026) : dès deux règles, le menu d’une règle propose « Lien entre les filtres » : Et (toutes les conditions) ou Ou (au moins une) ; « ou » s’affiche entre les pastilles, l’expression s’écrit `a or b`. Sous « Ou », une nouvelle ligne ne reçoit aucune valeur imposée et une règle encore vide est ignorée. Restent les groupes imbriqués (FN-217 partiel). Preuves : tests unitaires FotionMark, [scénario navigateur](../tests/e2e/database.spec.ts).
 
 Limite de chargement (21 novembre 2026) : tableau, liste et galerie affichent les 50 premières pages (Options de la vue → « Limite de chargement » 10, 25, 50 ou 100, écrit dans `limit`), puis « Charger plus (N restantes) » en ajoute autant, sans l’enregistrer. Le pied de tableau compte toutes les lignes filtrées, chargées ou non. Restent la virtualisation et le Kanban par groupe (FN-225 partiel). Preuve : [scénario navigateur](../tests/e2e/database.spec.ts).
+
+Retour à la ligne (21 novembre 2026) : Options de la vue → « Retour à la ligne » (tableau) : les titres et les propriétés Texte passent sur plusieurs lignes et la ligne du tableau grandit ; Entrée valide toujours sans insérer de saut de ligne ; écrit `wrap=true`. Reste le retour à la ligne par colonne (FN-204 partiel). Preuve : [scénario navigateur](../tests/e2e/database.spec.ts).

@@ -187,7 +187,7 @@ export function datePicker(anchor: HTMLElement, target: Target) {
 export const formatDateTime = (iso: string) => `${formatDay(new Date(iso).toLocaleDateString('sv-SE'))} ${new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
 
 /** The editor of one value, for a table cell, a board card or the properties of an open row. */
-export function valueEditor(host: DatabaseHost, database: Page, row: Page, property: Property, options: { placeholder?: string } = {}) {
+export function valueEditor(host: DatabaseHost, database: Page, row: Page, property: Property, options: { placeholder?: string; wrap?: boolean } = {}) {
   // Computed from the file, never edited.
   if (property.type === 'edited' || property.type === 'unique-id') {
     const stored = FotionMark.readCell(property, row.values?.[property.id]);
@@ -218,7 +218,8 @@ export function valueEditor(host: DatabaseHost, database: Page, row: Page, prope
     button.addEventListener('click', () => datePicker(button, { host, database: database.id, row: row.id, property: property.id }));
     return button;
   }
-  const input = el('input', 'database-value database-input');
+  // « Retour à la ligne »: a text grows on several lines (a textarea answers the same calls an input does here).
+  const input = (options.wrap && property.type === 'text' ? el('textarea', 'database-value database-input database-wrap') : el('input', 'database-value database-input')) as HTMLInputElement;
   input.setAttribute('aria-label', label);
   if (options.placeholder) input.placeholder = options.placeholder;
   const shown = value === null ? '' : String(value);
@@ -242,7 +243,7 @@ export function valueEditor(host: DatabaseHost, database: Page, row: Page, prope
   if (property.type === 'email') input.type = 'email';
   if (property.type === 'url') input.type = 'url';
   input.addEventListener('change', () => store(host, database, row, property, FotionMark.writeCell(property, input.value)));
-  input.addEventListener('keydown', event => { if (event.key === 'Enter') input.blur(); if (event.key === 'Escape') { input.value = shown; input.blur(); } });
+  input.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); input.blur(); } if (event.key === 'Escape') { input.value = shown; input.blur(); } });
   if (visual) { const wrap = el('div', 'database-value-visual'); wrap.append(input, visual); return wrap; }
   // A URL, e-mail or phone gets Notion's action: ↗ opens the site, the mail or the call.
   const href = typeof value === 'string' ? FotionMark.contactHref(property.type, value) : undefined;
@@ -365,7 +366,7 @@ export function addPropertyMenu(anchor: HTMLElement, host: DatabaseHost, databas
 
 /** Notion's properties under the title of an open row: icon and name (menu), value editor, then « Ajouter une propriété ». */
 export function renderProperties(container: HTMLElement, host: DatabaseHost, row: Page) {
-  if (document.activeElement instanceof HTMLInputElement && container.contains(document.activeElement)) return;
+  if ((document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement) && container.contains(document.activeElement)) return;
   container.replaceChildren();
   const database = databaseOf(row, host.pages());
   if (!database) return;
@@ -385,7 +386,7 @@ export function renderProperties(container: HTMLElement, host: DatabaseHost, row
 /** A locked page: values and menus are shown, not edited; opening a row and searching still work. */
 export function freeze(container: HTMLElement) {
   container.classList.add('database-readonly');
-  for (const field of container.querySelectorAll<HTMLInputElement | HTMLButtonElement>('input, button')) {
+  for (const field of container.querySelectorAll<HTMLInputElement | HTMLButtonElement>('input, textarea, button')) {
     if (field.matches('.database-open, .database-card-title, .database-calendar-nav, .database-load-more, .database-search, .database-tool[aria-label="Rechercher"]')) continue;
     if (field instanceof HTMLInputElement && field.type !== 'checkbox') field.readOnly = true; else field.disabled = true;
   }

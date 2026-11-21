@@ -473,9 +473,9 @@ test('a table footer calculates a column on the shown rows; the row menu duplica
   // The view menu lists visible properties in the view's order; dragging one there reorders the columns too.
   await view.getByRole('button', { name: 'Options de la vue' }).click();
   const menu = page.locator('.view-menu');
-  await expect(menu.getByRole('menuitemcheckbox')).toHaveText([/Nombre/, /Étiquettes/]);
+  await expect(menu.locator('[data-property]')).toHaveText([/Nombre/, /Étiquettes/]);
   await menu.locator('[data-property="tags"]').dragTo(menu.locator('[data-property="nombre"]'));
-  await expect(menu.getByRole('menuitemcheckbox')).toHaveText([/Étiquettes/, /Nombre/]);
+  await expect(menu.locator('[data-property]')).toHaveText([/Étiquettes/, /Nombre/]);
   await page.keyboard.press('Escape');
   await expect(view.locator('thead th')).toHaveText(['AaNom', '☰Étiquettes', '#Nombre', '+']);
 });
@@ -629,4 +629,26 @@ test('a view loads its limit of pages, then more on demand; the footer counts th
   await expect(view.locator('.database-load-more')).toHaveCount(0);
   await expect(page.locator('.save-status')).toHaveText('Enregistré');
   expect((await stored(page)).find(p => p.id === host.id)!.content).toContain('limit=10');
+});
+
+test('« Retour à la ligne » wraps long titles and texts in the table', async ({ page }) => {
+  const long = 'Un titre très long qui ne tient pas dans la largeur de la colonne du tableau';
+  const database = await post(page, { title: 'Notes', database: { properties: [{ id: 'resume', name: 'Résumé', type: 'text' }] } });
+  await post(page, { title: long, parent: database.id, values: { resume: long } });
+  const host = await createDocument(page, `::database-view{src=${database.id}}`, 'Lecture');
+  const view = page.locator('.fm-database-view');
+  const title = view.getByLabel('Nom de la ligne');
+  const oneLine = (await title.boundingBox())!.height;
+  await view.getByRole('button', { name: 'Options de la vue' }).click();
+  await page.locator('.view-menu').getByRole('menuitemcheckbox', { name: 'Retour à la ligne' }).click();
+  await expect(view.locator('textarea.database-title-input')).toHaveValue(long);
+  await expect(view.locator(`textarea[aria-label="Résumé de ${long}"]`)).toHaveValue(long);
+  expect((await title.boundingBox())!.height).toBeGreaterThan(oneLine * 1.5);
+  // Enter still validates the title instead of adding a line break.
+  await title.fill('Court'); await title.press('Enter');
+  await expect(title).toHaveValue('Court');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const pages = await stored(page);
+  expect(pages.find(p => p.parent === database.id)!.title).toBe('Court');
+  expect(pages.find(p => p.id === host.id)!.content).toContain('wrap=true');
 });
