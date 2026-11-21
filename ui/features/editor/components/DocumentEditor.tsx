@@ -141,14 +141,18 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
       editor.chain().focus().insertContentAt(empty ? { from: picker.pos, to: picker.pos + node.nodeSize } : picker.pos + node.nodeSize, block).run();
       return;
     }
-    await sendBlockTo(picker.pos, page.id);
+    await sendBlocksTo([picker.pos], page.id);
   }
   /** « Déplacer vers » and a block dropped on a sidebar page: the block leaves only once the target page has saved it. */
-  async function sendBlockTo(pos: number, pageId: string, copy = false) {
-    const node = editor.state.doc.nodeAt(pos); if (!node || pageId === props.pageId) return;
-    const markdown = editor.markdown?.serialize({ type: 'doc', content: [node.toJSON()] }) ?? '';
-    if (markdown.trim() && await props.onMoveBlock(markdown.trim(), pageId) && !copy && editor.state.doc.nodeAt(pos) === node) editor.chain().focus().deleteRange({ from: pos, to: pos + node.nodeSize }).run();
+  async function sendBlocksTo(positions: number[], pageId: string, copy = false) {
+    const nodes = positions.map(pos => editor.state.doc.nodeAt(pos));
+    if (!nodes.length || nodes.some(node => !node) || pageId === props.pageId) return;
+    const markdown = editor.markdown?.serialize({ type: 'doc', content: nodes.map(node => node!.toJSON()) }) ?? '';
+    // Blocks are siblings in order (a block selection): they leave as one range.
+    const from = positions[0], to = positions.at(-1)! + nodes.at(-1)!.nodeSize;
+    if (markdown.trim() && await props.onMoveBlock(markdown.trim(), pageId) && !copy && positions.every((pos, index) => editor.state.doc.nodeAt(pos) === nodes[index])) editor.chain().focus().deleteRange({ from, to }).run();
   }
+
   const dateNode = () => { revision(); const edit = dateEdit(); const node = edit && editor.state.doc.nodeAt(edit.pos); return node?.type.name === 'dateMention' ? node : undefined; };
   /** Updates the date mention being edited; a reminder always carries a time (9:00 by default, like Notion). */
   function updateDate(patch: { day?: string; time?: string; reminder?: boolean }) {
@@ -587,7 +591,7 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
   return <>
     <div ref={element} class="editor" />
     <Show when={ready() && props.editable}><SelectionRectangle editor={editor}/></Show>
-    <Show when={ready() && props.editable}><BlockControls editor={editor} onMenu={openBlockMenu} onAdd={insertBelow} onDropOnPage={(pos, id, copy) => void sendBlockTo(pos, id, copy)}/></Show>
+    <Show when={ready() && props.editable}><BlockControls editor={editor} onMenu={openBlockMenu} onAdd={insertBelow} onDropOnPage={(positions, id, copy) => void sendBlocksTo(positions, id, copy)}/></Show>
     <Show when={selection()}>{position => <div class="bubble-menu" role="toolbar" aria-label="Mise en forme" style={{ left: `${position().x}px`, top: `${position().y}px` }} onMouseDown={e => e.preventDefault()}>
       <button title="Transformer en titre" onClick={() => { const block = blockAt(editor.state.doc, caretPosition(editor)); if (block) { openBlockMenu(block, position().x, position().y + 38); setTransform(true); } }}>{editor?.isActive('heading') ? `Titre ${editor.getAttributes('heading').level}` : 'Texte'} <ChevronDown size={12}/></button><span class="menu-separator"/>
       <button aria-label="Gras" classList={{ active: active('bold') }} onClick={() => editor.chain().focus().toggleBold().run()}><Bold size={16}/></button>

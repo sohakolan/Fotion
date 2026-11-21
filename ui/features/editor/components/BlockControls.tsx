@@ -5,7 +5,7 @@ import { blockAt, moveBlockTransaction, moveSelectionTo, BlockSelection, type Bl
 import { Tooltip, altKey } from '../../../kit';
 
 type PositionedBlock = Block & { element: HTMLElement; left: number; top: number };
-export default function BlockControls(props: { editor: Editor; onMenu: (block: Block, x: number, y: number) => void; onAdd: (block: Block, above: boolean) => void; onDropOnPage?: (pos: number, pageId: string, copy: boolean) => void }) {
+export default function BlockControls(props: { editor: Editor; onMenu: (block: Block, x: number, y: number) => void; onAdd: (block: Block, above: boolean) => void; onDropOnPage?: (positions: number[], pageId: string, copy: boolean) => void }) {
   const [hovered, setHovered] = createSignal<PositionedBlock>();
   const [drag, setDrag] = createSignal<{ text: string; x: number; y: number }>();
   const [line, setLine] = createSignal<{ x: number; y: number; width: number }>();
@@ -110,7 +110,7 @@ export default function BlockControls(props: { editor: Editor; onMenu: (block: B
     };
     const finish = (event: PointerEvent) => {
       // ⌥/Alt held on release copies the block into the page instead of moving it.
-      if (dragging && source && pageRow && props.editor.state.doc === startDoc) props.onDropOnPage?.(source.pos, pageRow.dataset.pageId!, event.altKey);
+      if (dragging && source && pageRow && props.editor.state.doc === startDoc) props.onDropOnPage?.(selected ? selected.blocks() : [source.pos], pageRow.dataset.pageId!, event.altKey);
       else if (dragging && source && target && props.editor.state.doc === startDoc) {
         // A block of a multi-block selection carries the whole selection along, in its order. The selection
         // seen when the drag started is set back first: the editor may have lost it with its focus.
