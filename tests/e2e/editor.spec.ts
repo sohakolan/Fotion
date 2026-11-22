@@ -2424,3 +2424,30 @@ test('exporting a page gives its whole file: cover and properties kept in the fr
   expect(text).toContain('title: Export complet');
   expect(text.trimEnd().endsWith('Corps')).toBe(true);
 });
+
+test('every « Transformer en » shortcut from every block type keeps the text, and its formatting outside code (FN-056)', async ({ page }) => {
+  test.setTimeout(120_000);
+  const types = ['P', 'H1', 'H2', 'H3', 'UL[data-type=taskList]', 'UL', 'OL', 'DETAILS', 'DIV'];
+  // What the block menu greys out too: a toggle keeps a body that lists and code cannot hold.
+  const impossible = (a: number, b: number) => (b === 7 && [4, 5, 6, 8].includes(a)) || (a === 7 && [4, 5, 6, 8].includes(b));
+  const sources = ['Texte **riche**', '# Texte **riche**', '## Texte **riche**', '### Texte **riche**', '- [ ] Texte **riche**', '- Texte **riche**', '1. Texte **riche**', '<details>\n<summary>Texte **riche**</summary>\n\n</details>', '```\nTexte riche\n```'];
+  const failures: string[] = [];
+  const first = () => page.locator('.prose > *').first().evaluate(e => e.tagName + (e.getAttribute('data-type') === 'taskList' ? '[data-type=taskList]' : ''));
+  for (let a = 0; a < sources.length; a++) {
+    await createDocument(page, `${sources[a]}\n\nAprès`, `Conversions ${a}`);
+    for (let b = 0; b < types.length; b++) {
+      await page.locator('.prose').locator('p, h1, h2, h3, summary, pre').filter({ hasText: 'Texte riche' }).first().click(); await page.waitForTimeout(80);
+      await page.keyboard.press('End');
+      await page.keyboard.press(`ControlOrMeta+Alt+${b}`);
+      const tag = await first(), text = await page.locator('.prose').innerText(), bold = await page.locator('.prose strong').count();
+      if (tag !== types[impossible(a, b) ? a : b]) failures.push(`${a}→${b}: ${tag}`);
+      if (!/Texte riche[\s\S]*Après/.test(text)) failures.push(`${a}→${b}: texte ${JSON.stringify(text)}`);
+      if (a !== 8 && b !== 8 && !bold) failures.push(`${a}→${b}: gras perdu`);
+      if (tag === types[a]) continue;
+      // One undo brings the block back; if not, that is a failure too, and the page starts again.
+      await page.keyboard.press('ControlOrMeta+z'); await page.waitForTimeout(150);
+      if (await first() !== types[a] || !/Texte riche/.test(await page.locator('.prose').innerText())) { failures.push(`${a}→${b}: annulation ${await first()}`); await createDocument(page, `${sources[a]}\n\nAprès`, `Conversions ${a}.${b}`); }
+    }
+  }
+  expect(failures).toEqual([]);
+});

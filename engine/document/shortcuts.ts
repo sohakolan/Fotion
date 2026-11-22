@@ -159,16 +159,23 @@ export const NotionShortcuts = Extension.create({
   },
   addKeyboardShortcuts() {
     const editor = this.editor;
+    // Same rules as the block menu's « Transformer en »: a toggle turns into text or a heading keeping its body, and a
+    // list turned into its own type stays as it is (Tiptap's toggle would remove it).
+    const unfold = (level: number) => { const block = blockAt(editor.state.doc, caretPosition(editor)); if (block?.node.type.name !== 'toggle') return false; const tr = convertToggle(editor.state, block.pos, { toggle: false, level }); if (tr) editor.view.dispatch(tr); return true; };
+    // Through one chain, the key then counted as handled: a chain that lifts a list item then finds it already a paragraph
+    // reports false although it changed the page, and StarterKit's own Mod-Alt-0 ran again, a second undo step.
+    const list = (name: string, run: () => boolean) => () => editor.isActive(name) || run();
+    const block = (run: () => boolean) => { run(); return true; };
     const turn: Record<string, () => boolean> = {
-      0: () => editor.commands.setParagraph(),
-      1: () => editor.commands.setHeading({ level: 1 }),
-      2: () => editor.commands.setHeading({ level: 2 }),
-      3: () => editor.commands.setHeading({ level: 3 }),
-      4: () => editor.commands.toggleTaskList(),
-      5: () => editor.commands.toggleBulletList(),
-      6: () => editor.commands.toggleOrderedList(),
+      0: () => unfold(0) || block(() => editor.chain().setParagraph().run()),
+      1: () => unfold(1) || block(() => editor.chain().setHeading({ level: 1 }).run()),
+      2: () => unfold(2) || block(() => editor.chain().setHeading({ level: 2 }).run()),
+      3: () => unfold(3) || block(() => editor.chain().setHeading({ level: 3 }).run()),
+      4: list('taskList', () => editor.chain().toggleTaskList().run()),
+      5: list('bulletList', () => editor.chain().toggleBulletList().run()),
+      6: list('orderedList', () => editor.chain().toggleOrderedList().run()),
       7: () => { const block = blockAt(editor.state.doc, caretPosition(editor)); const tr = block && convertToggle(editor.state, block.pos, { toggle: true, level: 0 }); if (tr) editor.view.dispatch(tr); return !!tr; },
-      8: () => editor.commands.toggleCodeBlock(),
+      8: list('codeBlock', () => editor.chain().toggleCodeBlock().run()),
     };
     // macOS uses Cmd+Option+digit, Windows and Linux Ctrl+Shift+digit.
     const synced = (run: () => boolean) => () => { syncCaret(editor); return run(); };

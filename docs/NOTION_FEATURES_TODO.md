@@ -77,7 +77,7 @@ Références : [S01](NOTION_REFERENCE.md#s01), [S03](NOTION_REFERENCE.md#s03), [
 - [ ] **FN-053** [PARTIEL] Parcourir le menu / avec les flèches, valider avec Entrée et fermer avec Échap.
 - [ ] **FN-054** [PARTIEL] Gérer les commandes récemment utilisées et les catégories selon la version de référence.
 - [ ] **FN-055** [PARTIEL] Ouvrir un sélecteur de blocs avec le bouton + dans la marge.
-- [ ] **FN-056** [PARTIEL] Transformer un bloc sans perdre son texte ; couvrir tous les couples de conversion compatibles.
+- [ ] **FN-056** [PARTIEL] Transformer un bloc sans perdre son texte ; couvrir tous les couples de conversion compatibles. Raccourcis Cmd+Option+0…8 vérifiés sur les 81 couples (texte, titres 1-3, tâches, puces, numérotée, dépliante, code) : texte et gras gardés hors code, une seule annulation rend le bloc d’origine, mêmes refus que le menu (liste ou code ↔ dépliante). Corrigé : un raccourci vers le type de liste ou de code actuel la supprimait ; Texte et Titres ne convertissaient pas une liste dépliante ; une liste convertie en texte demandait deux annulations ; après une annulation, un clic sur le titre d’une liste dépliante faisait perdre le focus à l’éditeur (Cmd+Z sans effet) ([scénario navigateur](../tests/e2e/editor.spec.ts)). Reste : la même grille pour le menu « Transformer en » et les autres blocs (citation, encadré).
 - [ ] **FN-057** [PARTIEL] Convertir plusieurs blocs à la fois et expliquer les conversions impossibles.
 - [ ] **FN-058** [PARTIEL] Reconnaître les raccourcis Markdown de tous les blocs pris en charge.
 - [x] **FN-059** Exposer les actions de suppression, duplication, couleur et déplacement dans / quand la référence les propose.
