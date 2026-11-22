@@ -3,6 +3,13 @@ import { parseDirective, parseBlocks, validateNode, hasErrors, directiveStart } 
 
 const unclosedOpening = /^(:{3,})([A-Za-z][\w-]*)[^\n]*(?:\n|$)/;
 
+/** Why a block is kept as written: the first error FotionMark finds (unknown block, invalid value, wrong place) (FM-034). */
+function blockNotice(raw: string) {
+  const [block] = parseBlocks(raw);
+  const reason = block && block.type !== 'markdown' ? validateNode(block).find(diagnostic => diagnostic.severity === 'error')?.message : undefined;
+  return `${reason ?? `Bloc « ${parseDirective(raw)?.name || 'inconnu'} » non pris en charge`} — conservé tel quel`;
+}
+
 /** A FotionMark block this version cannot display: shown as a notice and saved back unchanged. */
 export const DirectiveBlock = Node.create({
   name: 'directiveBlock', group: 'block', atom: true, selectable: true,
@@ -10,7 +17,7 @@ export const DirectiveBlock = Node.create({
   parseHTML: () => [{ tag: 'div[data-fotion-raw]' }],
   renderHTML: ({ node }) => {
     const unclosed = !parseDirective(node.attrs.raw) && node.attrs.raw.match(unclosedOpening);
-    const notice = unclosed ? `Bloc « ${unclosed[2]} » non fermé (il manque « ${unclosed[1]} ») — conservé tel quel jusqu’à la fin de la page` : `Bloc « ${parseDirective(node.attrs.raw)?.name || 'inconnu'} » non pris en charge — conservé tel quel`;
+    const notice = unclosed ? `Bloc « ${unclosed[2]} » non fermé (il manque « ${unclosed[1]} ») — conservé tel quel jusqu’à la fin de la page` : blockNotice(node.attrs.raw);
     return ['div', { 'data-fotion-raw': node.attrs.raw, class: 'fotion-directive', contenteditable: 'false' }, notice];
   },
   markdownTokenizer: {

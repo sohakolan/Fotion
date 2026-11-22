@@ -212,3 +212,10 @@ test('pages from anywhere never turn into active scripts: dangerous links, handl
   // Blocks pointing at a script are kept as written, shown as an inert notice.
   for (const source of ['::embed{url=javascript:alert(1)}', '::bookmark{url=javascript:alert(1)}', '::video{src=javascript:alert(1)}']) assert.match(html(source), /class="fotion-directive"/, source);
 });
+
+test('a block kept as written says why: unknown block, invalid value or wrong place, in French (FM-034)', () => {
+  const notice = (markdown: string) => { const editor = new Editor({ extensions: documentExtensions(), content: markdown, contentType: 'markdown' }); const html = editor.getHTML(); editor.destroy(); return html.match(/class="fotion-directive"[^>]*>([^<]*)</)?.[1]; };
+  assert.equal(notice('::inconnu{a=1}'), 'Bloc inconnu « inconnu » — conservé tel quel');
+  assert.equal(notice('::embed{url=https://example.com height=9999}'), 'Valeur invalide pour height : 9999 — conservé tel quel');
+  assert.equal(notice(':::column\nSeule\n:::'), '« column » doit être dans « columns » — conservé tel quel');
+});

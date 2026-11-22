@@ -54,7 +54,7 @@ Aujourd’hui, mentions, dates et couleurs utilisent des formats hérités (sect
 - [ ] **FM-031** [PARTIEL] Unicité des `id` dans une page ; diagnostic sur doublon et proposition de renommage. Fait : `validate` signale chaque réutilisation d’un `id` (blocs imbriqués compris) par un avertissement — les deux blocs restent affichés et conservés —, repris par `npm run fotionmark:check` avec la ligne ([tests](../tests/unit/fotionmark.test.ts), [outil](../tests/unit/vault.test.ts)). Reste : la proposition de renommage dans l’interface (avec FM-034).
 - [ ] **FM-032** Dossier `migrations/` : première migration testée sur un bloc fictif, appliquée à la lecture, réécrite seulement à la prochaine modification.
 - [ ] **FM-033** En-tête `fotionmark: 1` : lecture, refus explicite d’une version future inconnue (page en lecture seule, rien n’est perdu).
-- [ ] **FM-034** Diagnostics visibles dans l’interface : badge sur le bloc conservé, message en français et lien vers la ligne source (FN-088).
+- [ ] **FM-034** [PARTIEL] Diagnostics visibles dans l’interface : badge sur le bloc conservé, message en français et lien vers la ligne source (FN-088). Fait : le bloc conservé dit pourquoi, en français (« Bloc inconnu « x » », « Valeur invalide pour height : 9999 », « « column » doit être dans « columns » ») au lieu de « non pris en charge » ([test](../tests/unit/roundtrip.test.ts)). Reste : lien vers la ligne source, avertissements (doublons d’`id`) affichés.
 
 ## 05. Formats hérités — P1
 
