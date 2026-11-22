@@ -410,6 +410,15 @@ export default function App() {
     const a = document.createElement('a'); a.href = url; a.download = `${p.title.replace(/[/\\:*?"<>|]/g, '-') || 'Sans titre'}.md`; a.click(); URL.revokeObjectURL(url);
     setMenu(null); toast('Page exportée en Markdown');
   }
+  /** The page as Markdown any tool reads (GitHub, a Markdown editor): Fotion's blocks as links or their content (FM-095). */
+  function exportStandard() {
+    const p = active(); if (!p) return;
+    const text = `# ${p.icon ? `${p.icon} ` : ''}${p.title || 'Sans titre'}\n\n${FotionMark.standardMarkdown(p.content, id => pages().find(page => page.id === id)?.title)}\n`;
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }));
+    const link = document.createElement('a'); link.href = url; link.download = `${p.title.replace(/[/\\:*?"<>|]/g, '-') || 'Sans titre'}.md`; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setMenu(null); toast('Page exportée en Markdown standard');
+  }
   /** The page, its sub-pages and the files they show, as a ZIP laid out like a Notion export (FN-288). */
   async function exportArchive(whole = false) {
     const page = active(); if (!page && !whole) return;
@@ -848,6 +857,7 @@ export default function App() {
       <MenuItem icon={<Download size={16}/>} onClick={() => { setMenu(null); importInput.click(); }}>Importer</MenuItem>
       <MenuItem icon={<Upload size={16}/>} onClick={exportPage}>Exporter</MenuItem>
       <MenuItem icon={<Upload size={16}/>} onClick={() => void exportArchive()}>Exporter avec les sous-pages (.zip)</MenuItem>
+      <MenuItem icon={<Upload size={16}/>} onClick={exportStandard}>Exporter en Markdown standard</MenuItem>
       <MenuDivider/>
       <MenuFootnote>{(() => {
         // The page's counts, then the selection's when text is selected (Notion's word count).

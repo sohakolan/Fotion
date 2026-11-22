@@ -153,7 +153,7 @@ Le plus gros chantier de parité. **Aucune interface avant que FM-053 à FM-058 
 
 - [ ] **FM-093** Rendu dégradé dans Obsidian, GitHub et un lecteur CommonMark : chaque bloc reste lisible (texte, lien ou image) ; captures de référence.
 - [ ] **FM-094** Compatibilité remark-directive : un corpus lu par remark-directive produit le même arbre de directives.
-- [ ] **FM-095** Export « Markdown standard » : directives remplacées par leur rendu dégradé, sans perte du contenu (FN-287).
+- [x] **FM-095** Export « Markdown standard » (menu de page → « Exporter en Markdown standard ») : titre en `#`, vidéos, audios, PDF, intégrations, signets, fichiers, liens vers une page et vues de base en liens ; colonnes, retraits en leur contenu ; boutons en leur libellé ; fil d’Ariane et sommaire retirés ; couleurs et dates en texte ; commentaires de métadonnées retirés ; rien n’est touché dans les blocs de code ; un bloc inconnu reste tel qu’écrit (`standardMarkdown` ; [test](../tests/unit/fotionmark.test.ts), [scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [ ] **FM-096** Import d’un export Notion : correspondance bloc par bloc vers FotionMark, CSV de bases → pages lignes + schéma (FN-282, FN-289).
 - [ ] **FM-097** Liens relatifs entre pages et assets conservés après déplacement dans le coffre (FN-292, FN-315).
 

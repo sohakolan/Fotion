@@ -427,3 +427,37 @@ test('conversionPreview counts values converted, kept as they are and partly los
   assert.deepEqual(conversionPreview(['12', 'douze', ''], 'number'), { converted: 1, kept: 1, lost: 0 });
   assert.deepEqual(conversionPreview([['A', 'B']], 'text'), { converted: 1, kept: 0, lost: 0 });
 });
+
+test('standardMarkdown gives a page in Markdown any tool reads, losing nothing written (FM-095)', async () => {
+  const { standardMarkdown } = await import('../../engine/fotionmark');
+  const page = [
+    'Texte <span data-fotion-color="red" data-fotion-background="default" style="color:red">rouge</span> le <time datetime="2026-11-03">3 novembre 2026</time>, voir [Projet](./projet.md "fotion:page").',
+    '<nav data-fotion-toc></nav>',
+    '::breadcrumb',
+    '::::columns\n:::column\nGauche\n:::\n:::column\n::video{src="https://www.youtube.com/watch?v=x"}\n:::\n::::',
+    '::embed{url=https://example.com/carte}',
+    '::bookmark{url=https://example.com title="Exemple" description="Un site"}',
+    '::file{src=attachments/abc-rapport.pdf name=rapport.pdf size=10}',
+    '::link-to-page{page=projet.md}',
+    '::database-view{src=taches.md layout=board}',
+    ':::indent\nRetrait\n:::',
+    '![Photo](attachments/abc-a.png) <!-- fotion:image %7B%7D -->',
+    '```\n<span data-fotion-color="red">gardé dans le code</span>\n::video{src=x}\n```',
+    '::inconnu{a=1}',
+  ].join('\n\n');
+  const titles: Record<string, string> = { 'projet.md': 'Projet Alpha', 'taches.md': 'Tâches' };
+  assert.equal(standardMarkdown(page, id => titles[id]), [
+    'Texte rouge le 3 novembre 2026, voir [Projet](./projet.md).',
+    'Gauche',
+    '[Vidéo](https://www.youtube.com/watch?v=x)',
+    '[https://example.com/carte](https://example.com/carte)',
+    '[Exemple](https://example.com) — Un site',
+    '[rapport.pdf](attachments/abc-rapport.pdf)',
+    '[Projet Alpha](./projet.md)',
+    '[Base « Tâches »](./taches.md)',
+    'Retrait',
+    '![Photo](attachments/abc-a.png)',
+    '```\n<span data-fotion-color="red">gardé dans le code</span>\n::video{src=x}\n```',
+    '::inconnu{a="1"}',
+  ].join('\n\n'));
+});

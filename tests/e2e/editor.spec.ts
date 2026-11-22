@@ -2396,3 +2396,12 @@ test('no request leaves for another site before the reader agrees (embeds, video
   await expect.poll(() => outside.some(url => url.includes('youtube'))).toBe(true);
   expect(outside.every(url => url.includes('youtube'))).toBe(true);
 });
+
+test('a page exports as standard Markdown: Fotion blocks become links or their content', async ({ page }) => {
+  await createDocument(page, 'Avant\n\n::video{src="https://www.youtube.com/watch?v=x"}\n\n::::columns\n:::column\nGauche\n:::\n:::column\nDroite\n:::\n::::', 'Page standard');
+  await page.getByRole('button', { name: 'Options de la page' }).click();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Exporter en Markdown standard' }).click()]);
+  expect(download.suggestedFilename()).toBe('Page standard.md');
+  const text = await (await import('node:fs/promises')).readFile((await download.path())!, 'utf8');
+  expect(text).toBe('# 📝 Page standard\n\nAvant\n\n[Vidéo](https://www.youtube.com/watch?v=x)\n\nGauche\n\nDroite\n');
+});
