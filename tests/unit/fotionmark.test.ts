@@ -469,3 +469,10 @@ test('a block id used twice in a page is reported once, as a warning, nested blo
   assert.deepEqual(duplicates.map(d => [d.severity, d.path]), [['warning', '/1:indent/0:breadcrumb']]);
   assert.equal(validate(parseBlocks('::breadcrumb{id=a}\n\n::breadcrumb{id=b}')).filter(d => d.message.includes('en double')).length, 0);
 });
+
+test('each block knows the line it opens on, nested ones and those after code fences included (FM-024)', async () => {
+  const { parseBlocks } = await import('../../engine/fotionmark');
+  const nodes = parseBlocks('Texte\n\n```\n::video{src=x}\n```\n\n::breadcrumb\n:::indent\nUn\n\n::breadcrumb\n:::\n\n::breadcrumb', 5);
+  const lines = (list: typeof nodes): unknown[] => list.flatMap(node => node.type === 'markdown' ? [] : [[node.name, node.line], ...(node.type === 'block' ? lines(node.children) : [])]);
+  assert.deepEqual(lines(nodes), [['breadcrumb', 11], ['indent', 12], ['breadcrumb', 15], ['breadcrumb', 18]]);
+});
