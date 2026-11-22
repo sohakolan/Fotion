@@ -2231,6 +2231,11 @@ test('two tabs editing the same page: the later save does not overwrite the firs
   // The second tab keeps its text and offers to export it.
   await expect(other.locator('.prose')).toHaveText('Base commune second');
   await expect(other.getByRole('button', { name: 'Exporter ma copie' })).toBeVisible();
+  // The save keeps failing, so the copy is this tab's text, not the file on disk.
+  const [download] = await Promise.all([other.waitForEvent('download'), other.getByRole('button', { name: 'Exporter ma copie' }).click()]);
+  const text = await (await import('node:fs/promises')).readFile((await download.path())!, 'utf8');
+  expect(text).toContain('title: "Deux onglets"');
+  expect(text.trimEnd().endsWith('Base commune second')).toBe(true);
 });
 
 test('a tab shows at once what another tab saved', async ({ page, context }) => {
