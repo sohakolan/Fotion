@@ -2451,3 +2451,39 @@ test('every « Transformer en » shortcut from every block type keeps the text, 
   }
   expect(failures).toEqual([]);
 });
+
+test('every « Transformer en » of the block menu from every block type keeps the text, or is greyed out (FN-056)', async ({ page }) => {
+  test.setTimeout(240_000);
+  const labels = ['Texte', 'Titre 1', 'Titre 2', 'Titre 3', 'Liste de tâches', 'Liste à puces', 'Liste numérotée', 'Liste dépliante', 'Code', 'Citation', 'Encadré'];
+  const tags = ['P', 'H1', 'H2', 'H3', 'UL[taskList]', 'UL', 'OL', 'DETAILS', 'DIV', 'BLOCKQUOTE', 'CALLOUT'];
+  const sources = ['Texte **riche**', '# Texte **riche**', '## Texte **riche**', '### Texte **riche**', '- [ ] Texte **riche**', '- Texte **riche**', '1. Texte **riche**', '<details>\n<summary>Texte **riche**</summary>\n\n</details>', '```\nTexte riche\n```', '> Texte **riche**', '> [!NOTE]\n> Texte **riche**'];
+  const failures: string[] = [];
+  const first = () => page.locator('.prose > *').first().evaluate(e => e.matches('[data-type=taskList]') ? 'UL[taskList]' : e.matches('.callout, [data-callout], aside') ? 'CALLOUT' : e.tagName);
+  const open = async () => {
+    await page.locator('.prose > *').first().hover();
+    await page.getByRole('button', { name: 'Déplacer ou modifier le bloc', exact: true }).click();
+    const menu = page.getByRole('menu', { name: 'Options du bloc' });
+    await menu.getByRole('menuitem', { name: 'Transformer en' }).click();
+    return menu;
+  };
+  for (let a = 0; a < sources.length; a++) {
+    await createDocument(page, `${sources[a]}\n\nAprès`, `Menu ${a}`);
+    for (let b = 0; b < labels.length; b++) {
+      if (a === b) continue;
+      const item = (await open()).getByRole('menuitem', { name: labels[b], exact: true });
+      if (await item.isDisabled()) { await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); failures.push(`${a}→${b}: grisé`); continue; }
+      await item.click(); await page.waitForTimeout(100);
+      const tag = await first(), text = await page.locator('.prose').innerText(), bold = await page.locator('.prose strong').count();
+      if (tag !== tags[b]) failures.push(`${a}→${b}: ${tag}`);
+      if (!/Texte riche[\s\S]*Après/.test(text)) failures.push(`${a}→${b}: texte ${JSON.stringify(text.slice(0, 60))}`);
+      if (a !== 8 && b !== 8 && !bold) failures.push(`${a}→${b}: gras perdu`);
+      await page.getByRole('textbox', { name: 'Contenu de la page' }).focus();
+      await page.keyboard.press('ControlOrMeta+z'); await page.waitForTimeout(150);
+      if (await first() !== tags[a] || !/Texte riche/.test(await page.locator('.prose').innerText())) { failures.push(`${a}→${b}: annulation ${await first()}`); await createDocument(page, `${sources[a]}\n\nAprès`, `Menu ${a}.${b}`); }
+    }
+  }
+  // Greyed out: only a toggle with a block that cannot hold its body (lists, code, quote, callout), as the shortcuts.
+  const greyed = [4, 5, 6, 8, 9, 10].flatMap(x => [`${x}→7: grisé`, `7→${x}: grisé`]);
+  expect(failures.filter(f => !greyed.includes(f))).toEqual([]);
+  expect(failures.filter(f => f.endsWith('grisé')).sort()).toEqual(greyed.sort());
+});
