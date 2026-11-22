@@ -2487,3 +2487,32 @@ test('every « Transformer en » of the block menu from every block type keeps t
   expect(failures.filter(f => !greyed.includes(f))).toEqual([]);
   expect(failures.filter(f => f.endsWith('grisé')).sort()).toEqual(greyed.sort());
 });
+
+test('blocks of different types turn into one type at once, one undo brings them all back, greyed items say why (FN-057)', async ({ page }) => {
+  await createDocument(page, '# Titre **gras**\n\n- Puce\n\n> Citation\n\nFin', 'Plusieurs blocs');
+  await page.locator('.prose > h1').click(); await page.waitForTimeout(100);
+  await page.keyboard.press('Escape'); await page.keyboard.press('Shift+ArrowDown'); await page.keyboard.press('Shift+ArrowDown');
+  await expect(page.locator('.prose .block-selected')).toHaveCount(3);
+  await page.keyboard.press('ControlOrMeta+/');
+  const menu = page.locator('.block-menu');
+  await menu.getByRole('menuitem', { name: 'Transformer en' }).click();
+  await menu.getByRole('menuitem', { name: 'Titre 2', exact: true }).click();
+  await expect(page.locator('.prose > h2')).toHaveText(['Titre gras', 'Puce', 'Citation']);
+  await expect(page.locator('.prose > h2 strong')).toHaveText('gras');
+  await page.getByRole('textbox', { name: 'Contenu de la page' }).focus();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.locator('.prose > *')).toHaveText(['Titre gras', 'Puce', 'Citation', 'Fin']);
+  await expect(page.locator('.prose > h1, .prose > ul, .prose > blockquote')).toHaveCount(3);
+  // One block: what cannot be done says why.
+  await createDocument(page, '<details>\n<summary>Plier</summary>\n\nCorps\n\n</details>\n\n- Puce', 'Grisés');
+  for (const [block, target, reason] of [['.prose > details', 'Liste à puces', 'Une liste dépliante devient du texte ou un titre'], ['.prose > ul', 'Liste dépliante', 'Seuls un texte ou un titre'], ['.prose > ul', 'Page', 'hors d’une liste']] as const) {
+    await page.locator(block).first().hover();
+    await page.getByRole('button', { name: 'Déplacer ou modifier le bloc', exact: true }).click();
+    const options = page.getByRole('menu', { name: 'Options du bloc' });
+    await options.getByRole('menuitem', { name: 'Transformer en' }).click();
+    const item = options.getByRole('menuitem', { name: target, exact: true });
+    await expect(item).toBeDisabled();
+    await expect(item).toHaveAttribute('title', new RegExp(reason));
+    await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+  }
+});

@@ -399,6 +399,14 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
     const heading = label.match(/^Titre ([123])$/);
     if (heading) return { toggle: false, level: Number(heading[1]) };
   }
+  /** Why a conversion is greyed out, said in the terms of the blocks involved (FN-057). */
+  function cannotTransform(label: string) {
+    if (blockMenu()?.blocks) return 'Cette conversion se fait un bloc à la fois.';
+    if (label === 'Page') return 'Seul un bloc hors d’une liste ou d’une colonne devient une page.';
+    return editor.state.doc.nodeAt(blockMenu()?.pos ?? 0)?.type.name === 'toggle'
+      ? 'Une liste dépliante devient du texte ou un titre : son contenu passe alors à la suite.'
+      : 'Seuls un texte ou un titre deviennent une liste dépliante.';
+  }
   function canTransform(label: string) {
     const pos = blockMenu()?.pos; if (pos === undefined) return false;
     // A page replaces one top-level block (a list item would leave its list): one at a time.
@@ -784,7 +792,7 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
       <Show when={!transform()} fallback={<>
         <MenuItem icon={<ChevronRight size={14} class="back-chevron"/>} onClick={() => { setTransform(false); setBlockQuery(''); }}>Transformer en</MenuItem>
         <MenuDivider/>
-        <div class="transform-options"><For each={filteredBlocks().filter(b => !['Séparateur', 'Tableau', 'Table des matières', 'Image'].includes(b.label) && !b.id.startsWith('columns'))}>{item => <MenuItem icon={item.icon()} disabled={!canTransform(item.label)} title={!canTransform(item.label) ? (blockMenu()?.blocks ? 'Cette conversion se fait un bloc à la fois.' : 'Conversion indisponible pour préserver la structure du bloc.') : undefined} onClick={() => transformBlock(item.label, item.action)}>{item.label}</MenuItem>}</For></div>
+        <div class="transform-options"><For each={filteredBlocks().filter(b => !['Séparateur', 'Tableau', 'Table des matières', 'Image'].includes(b.label) && !b.id.startsWith('columns'))}>{item => <MenuItem icon={item.icon()} disabled={!canTransform(item.label)} title={!canTransform(item.label) ? cannotTransform(item.label) : undefined} onClick={() => transformBlock(item.label, item.action)}>{item.label}</MenuItem>}</For></div>
       </>}>
         <MenuItem icon={<Trash2 size={16}/>} onClick={() => { const node = editor.state.doc.nodeAt(position().pos); if (node) editor.chain().focus().deleteRange({ from: position().pos, to: position().pos + node.nodeSize }).run(); closeBlockMenu(); }}>Supprimer</MenuItem>
         {/* The handle holds the whole row of columns: one item per column, named by its first words. */}
