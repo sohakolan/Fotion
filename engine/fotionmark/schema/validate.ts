@@ -10,11 +10,23 @@ const blockId = /^[a-z0-9][a-z0-9-]{0,63}$/;
  * Errors mean the block cannot be shown and must be preserved verbatim; warnings are informative.
  */
 export function validate(nodes: FotionNode[], registry: Registry, parent?: BlockNode, path = ''): Diagnostic[] {
-  return nodes.flatMap((node, index) => {
+  const out = nodes.flatMap((node, index) => {
     if (node.type === 'markdown') return [];
     const where = `${path}/${index}:${node.name}`;
     const own = validateNode(node, registry, parent, where);
     return node.type === 'block' && registry.has(node.name) ? [...own, ...validate(node.children, registry, node, where)] : own;
+  });
+  return path ? out : [...out, ...duplicateIds(nodes)];
+}
+
+/** An `id` names one block of the page (links to a block rely on it): a second use is reported, both are kept (FM-031). */
+function duplicateIds(nodes: FotionNode[], seen = new Set<string>(), path = ''): Diagnostic[] {
+  return nodes.flatMap((node, index) => {
+    if (node.type === 'markdown') return [];
+    const where = `${path}/${index}:${node.name}`, id = node.attributes.id;
+    const own: Diagnostic[] = id !== undefined && seen.has(id) ? [{ severity: 'warning', path: where, message: `Identifiant de bloc en double : ${id} (un lien vers ce bloc mènera au premier)` }] : [];
+    if (id !== undefined) seen.add(id);
+    return node.type === 'block' ? [...own, ...duplicateIds(node.children, seen, where)] : own;
   });
 }
 

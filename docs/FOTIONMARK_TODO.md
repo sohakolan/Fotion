@@ -51,7 +51,7 @@ Aujourd’hui, mentions, dates et couleurs utilisent des formats hérités (sect
 - [x] **FM-028** Diagnostics `error` / `warning` sans modifier l’arbre ; attribut inconnu conservé avec avertissement.
 - [ ] **FM-029** Type `color` (palette `--c-*` de Notion) et type `id` (`[a-z0-9-]`) partagés par tous les blocs.
 - [ ] **FM-030** Type `list` (valeurs séparées par des virgules) pour les propriétés affichées, tris et ordres.
-- [ ] **FM-031** Unicité des `id` dans une page ; diagnostic sur doublon et proposition de renommage.
+- [ ] **FM-031** [PARTIEL] Unicité des `id` dans une page ; diagnostic sur doublon et proposition de renommage. Fait : `validate` signale chaque réutilisation d’un `id` (blocs imbriqués compris) par un avertissement — les deux blocs restent affichés et conservés —, repris par `npm run fotionmark:check` avec la ligne ([tests](../tests/unit/fotionmark.test.ts), [outil](../tests/unit/vault.test.ts)). Reste : la proposition de renommage dans l’interface (avec FM-034).
 - [ ] **FM-032** Dossier `migrations/` : première migration testée sur un bloc fictif, appliquée à la lecture, réécrite seulement à la prochaine modification.
 - [ ] **FM-033** En-tête `fotionmark: 1` : lecture, refus explicite d’une version future inconnue (page en lecture seule, rien n’est perdu).
 - [ ] **FM-034** Diagnostics visibles dans l’interface : badge sur le bloc conservé, message en français et lien vers la ligne source (FN-088).

@@ -334,6 +334,7 @@ test('fotionmark:check lists each page problem with its file, line and a French 
   writeFileSync(join(vault.root, 'd-ouvert.md'), '---\ntitle: Ouvert\n---\n\nAvant\n\n:::indent\nJamais fermé\n');
   writeFileSync(join(vault.root, 'e-yaml.md'), '---\n- pas un objet\n---\n\nTexte\n');
   writeFileSync(join(vault.root, 'f-nom: deux-points.md'), 'Texte\n');
+  writeFileSync(join(vault.root, 'g-double.md'), '---\ntitle: Double\n---\n\n::breadcrumb{id=x}\n\n::breadcrumb{id=x}\n');
   const findings = checkVault(vault.root);
   assert.deepEqual(findings.map(f => [f.file, f.line, f.severity]), [
     ['b-attribut.md', 7, 'error'],
@@ -341,6 +342,7 @@ test('fotionmark:check lists each page problem with its file, line and a French 
     ['d-ouvert.md', 7, 'error'],
     ['e-yaml.md', 1, 'error'],
     ['f-nom: deux-points.md', 1, 'error'],
+    ['g-double.md', 7, 'warning'],
   ]);
   assert.match(findings[2].message, /« indent » non fermé/);
   assert.match(findings[3].message, /YAML/);

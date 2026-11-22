@@ -461,3 +461,11 @@ test('standardMarkdown gives a page in Markdown any tool reads, losing nothing w
     '::inconnu{a="1"}',
   ].join('\n\n'));
 });
+
+test('a block id used twice in a page is reported once, as a warning, nested blocks included (FM-031)', async () => {
+  const { parseBlocks, validate } = await import('../../engine/fotionmark');
+  const page = '::breadcrumb{id=a}\n\n:::indent{id=b}\n::breadcrumb{id=a}\n:::\n\n::breadcrumb{id=c}';
+  const duplicates = validate(parseBlocks(page)).filter(d => d.message.includes('en double'));
+  assert.deepEqual(duplicates.map(d => [d.severity, d.path]), [['warning', '/1:indent/0:breadcrumb']]);
+  assert.equal(validate(parseBlocks('::breadcrumb{id=a}\n\n::breadcrumb{id=b}')).filter(d => d.message.includes('en double')).length, 0);
+});

@@ -45,8 +45,14 @@ export function checkVault(root: string): Finding[] {
         return;
       }
       const nth = counts.get(node.name) ?? 0; counts.set(node.name, nth + 1);
-      for (const diagnostic of validate([node])) findings.push({ file, line: lineOf(body, node.name, nth, offset), severity: diagnostic.severity === 'error' ? 'error' : 'warning', message: diagnostic.message });
+      for (const diagnostic of validate([node]).filter(d => !d.message.includes('en double'))) findings.push({ file, line: lineOf(body, node.name, nth, offset), severity: diagnostic.severity === 'error' ? 'error' : 'warning', message: diagnostic.message });
     });
+    // Ids repeated across blocks are only seen on the whole page; the line is the top-level block holding the repeat.
+    for (const diagnostic of validate(nodes).filter(d => d.message.includes('en double'))) {
+      const top = Number(diagnostic.path.split('/')[1].split(':')[0]), node = nodes[top] as { name: string };
+      const nth = nodes.slice(0, top).filter(other => other.type !== 'markdown' && other.name === node.name).length;
+      findings.push({ file, line: lineOf(body, node.name, nth, offset), severity: 'warning', message: diagnostic.message });
+    }
   }
   return findings;
 }
