@@ -402,6 +402,7 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
   /** Why a conversion is greyed out, said in the terms of the blocks involved (FN-057). */
   function cannotTransform(label: string) {
     if (blockMenu()?.blocks) return 'Cette conversion se fait un bloc à la fois.';
+    if (editor.state.doc.nodeAt(blockMenu()?.pos ?? 0)?.type.name === 'columns') return 'Une rangée de colonnes ne se transforme pas : placez le curseur dans un de ses blocs et tapez / ou ⌘⌥ + chiffre.';
     if (label === 'Page') return 'Seul un bloc hors d’une liste ou d’une colonne devient une page.';
     return editor.state.doc.nodeAt(blockMenu()?.pos ?? 0)?.type.name === 'toggle'
       ? 'Une liste dépliante devient du texte ou un titre : son contenu passe alors à la suite.'
@@ -409,6 +410,9 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
   }
   function canTransform(label: string) {
     const pos = blockMenu()?.pos; if (pos === undefined) return false;
+    // The handle of a row of columns stands for the whole row: converting it acted on the caret's block, or made the
+    // whole row a page, whichever block was pointed at.
+    if (editor.state.doc.nodeAt(pos)?.type.name === 'columns') return false;
     // A page replaces one top-level block (a list item would leave its list): one at a time.
     if (label === 'Page') return !blockMenu()?.blocks && editor.state.doc.resolve(pos).depth === 0;
     const target = conversionTarget(label);

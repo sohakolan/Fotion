@@ -2516,3 +2516,18 @@ test('blocks of different types turn into one type at once, one undo brings them
     await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
   }
 });
+
+test('a row of columns is not turned into anything from its handle: the menu says how to convert a block inside it', async ({ page }) => {
+  const created = await createDocument(page, '::::columns\n:::column\nGauche\n\nSecond\n:::\n:::column\nDroite\n:::\n::::\n\nFin', 'Colonnes grisées');
+  await page.locator('.prose').getByText('Second').hover();
+  await page.getByRole('button', { name: 'Déplacer ou modifier le bloc', exact: true }).click();
+  const menu = page.getByRole('menu', { name: 'Options du bloc' });
+  await menu.getByRole('menuitem', { name: 'Transformer en' }).click();
+  for (const name of ['Page', 'Titre 1', 'Liste dépliante']) {
+    await expect(menu.getByRole('menuitem', { name, exact: true })).toBeDisabled();
+    await expect(menu.getByRole('menuitem', { name, exact: true })).toHaveAttribute('title', /rangée de colonnes/);
+  }
+  await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+  const content = (await (await page.request.get('/api/pages')).json() as { id: string; content: string }[]).find(p => p.id === created.id)!.content;
+  expect(content).toContain(':::column\nGauche\n\nSecond\n:::');
+});
