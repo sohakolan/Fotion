@@ -147,7 +147,7 @@ Le plus gros chantier de parité. **Aucune interface avant que FM-053 à FM-058 
 
 - [ ] **FM-090** `html` : conteneur dont le corps est rendu dans une iframe `sandbox` sans script réseau par défaut.
 - [ ] **FM-091** Fournisseurs d’intégration reconnus par URL (YouTube, Vimeo, Figma, Google Maps, GitHub Gist…) avec repli `bookmark` (FN-086).
-- [ ] **FM-092** Aucune requête réseau avant activation par l’utilisateur ; test qui le prouve.
+- [x] **FM-092** Aucune requête réseau avant activation par l’utilisateur ; test qui le prouve : une page avec vidéo, intégration et signet n’envoie aucune requête hors de l’ordinateur à l’ouverture ; après le clic, seul le bloc accepté se charge ([scénario navigateur](../tests/e2e/editor.spec.ts) observant toutes les requêtes). Les images distantes (`![](https://…)`, couverture) se chargent tout de suite, comme dans Notion : décision D11.
 
 ## 11. Interopérabilité — P1
 

@@ -90,3 +90,13 @@ Chacune ajoute une clé ou une valeur aux fichiers ; rien de plus n’est écrit
 - **Nombre — `currency`** (FN-183) : code ISO (`EUR`, `USD`, `GBP`, `CHF`, `JPY`…) au lieu des seuls formats `euro`/`dollar` ; et **`precision`** (0 à 6 décimales). *(Ajouter ; `euro`/`dollar` restent lus.)*
 - **Nombre affiché en barre ou anneau — `color`** et **`showNumber: false`** (FN-184). *(Ajouter.)*
 - **Fichiers inutilisés** (FN-313) : les supprimer depuis « Mes fichiers » — après confirmation, vers une corbeille de fichiers `attachments/.trash/` ou définitivement ? *(Corbeille.)*
+
+## D11 — Images distantes : charger tout de suite ou après accord (FM-092)
+
+**Constat.** Intégrations, vidéos et signets n’envoient aucune requête avant un clic (testé). Mais une image `![](https://…)` ou une couverture `https://…` se charge dès l’ouverture de la page, comme dans Notion : une page importée peut ainsi signaler son ouverture à un site tiers (pixel de suivi).
+
+- **A. Garder le comportement de Notion** : les images distantes s’affichent tout de suite.
+- B. Les afficher après un clic « Afficher l’image de example.com », comme les intégrations ; mémoriser l’accord par site.
+- C. Proposer d’importer l’image dans le coffre (copie locale) au premier affichage.
+
+**Recommandation : B pour les pages importées, A pour les images ajoutées soi-même**, ou B partout si la confidentialité prime — à toi de trancher.

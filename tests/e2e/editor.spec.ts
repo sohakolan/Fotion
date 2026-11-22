@@ -2381,3 +2381,18 @@ test('a passage pasted from Word keeps its heading, emphasis and lists, as real 
   await expect(page.locator('.save-status')).toHaveText('Enregistré');
   expect(((await (await page.request.get('/api/pages')).json()) as { id: string; content: string }[]).find(p => p.id === created.id)!.content).toBe('Début\n\n# Titre Word\n\n**Gras** et *italique*\n\n- Premier\n- Second\n\n1. Un\n2. Deux');
 });
+
+test('no request leaves for another site before the reader agrees (embeds, videos, bookmarks)', async ({ page }) => {
+  const outside: string[] = [];
+  page.on('request', request => { const host = new URL(request.url()).hostname; if (!['127.0.0.1', 'localhost'].includes(host) && !request.url().startsWith('data:')) outside.push(request.url()); });
+  // Nothing outside is really reached during the test.
+  await page.route(url => !['127.0.0.1', 'localhost'].includes(url.hostname), route => route.fulfill({ status: 204, body: '' }));
+  await createDocument(page, 'Avant\n\n::video{src="https://www.youtube.com/watch?v=dQw4w9WgXcQ"}\n\n::embed{url=https://example.com/carte}\n\n::bookmark{url=https://example.com title="Exemple"}\n\nAprès', 'Sans requête');
+  await expect(page.locator('.prose .media-consent')).toHaveCount(2);
+  await page.waitForTimeout(800);
+  expect(outside).toEqual([]);
+  // Once the reader agrees, that one block loads.
+  await page.locator('.prose .fm-video .media-consent').click();
+  await expect.poll(() => outside.some(url => url.includes('youtube'))).toBe(true);
+  expect(outside.every(url => url.includes('youtube'))).toBe(true);
+});
