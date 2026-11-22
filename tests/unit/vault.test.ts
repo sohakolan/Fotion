@@ -443,3 +443,16 @@ test('a Markdown file is imported up to 2 million characters, whatever its scrip
   const fits = vault.import('tient.md', `---\ntitle: Tient\n---\n\n${'x'.repeat(1_999_000)}`);
   assert.equal(vault.write(fits.id, { ...fits, content: fits.content }, fits.version).content.length, fits.content.length);
 });
+
+test('a page source is its file exactly as stored, front matter included, through the API too', async t => {
+  const vault = fixture(t);
+  const page = vault.create({ ...blank, title: 'Avec couverture', cover: 'attachments/a.png', content: 'Texte' });
+  const raw = vault.source(page.id);
+  assert.match(raw, /cover: attachments\/a\.png/); assert.match(raw, /\n\nTexte\n?$/);
+  assert.throws(() => vault.source('absente.md'), (e: VaultError) => e.status === 404);
+  const server = createServer((req, res) => void vaultMiddleware(vault)(req, res, () => { res.statusCode = 404; res.end(); }));
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const response = await fetch(`http://127.0.0.1:${(server.address() as { port: number }).port}/api/pages/${encodeURIComponent(page.id)}/source`);
+  assert.equal(await response.text(), raw);
+});

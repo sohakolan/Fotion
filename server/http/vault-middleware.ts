@@ -54,6 +54,8 @@ export function vaultMiddleware(vault: Vault) {
         res.end(JSON.stringify(versions[2] ? vault.snapshot(id, versions[2]) : vault.history(id))); return;
       }
       if (req.method === 'GET' && url.pathname === '/api/events') { listen(req, res); return; }
+      const source = url.pathname.match(/^\/api\/pages\/([^/]+)\/source$/);
+      if (req.method === 'GET' && source) { res.setHeader('Content-Type', 'text/markdown; charset=utf-8'); res.end(vault.source(decodeURIComponent(source[1]))); return; }
       if (req.method === 'GET' && url.pathname === '/api/link-preview') { res.end(JSON.stringify(await linkPreview(url.searchParams.get('url') || ''))); return; }
       const asset = url.pathname.match(/^\/api\/attachments\/([^/]+)$/);
       if (req.method === 'GET' && asset) {

@@ -403,9 +403,17 @@ export default function App() {
       toast('Version restaurée. La version remplacée reste dans l’historique.');
     } finally { setRestoringHistory(false); }
   }
-  function exportPage() {
+  /**
+   * The page's own file, as stored: its whole front matter (cover, properties, database, order…) with its text (FN-287).
+   * Unsaved edits are saved first; if that fails (the « Exporter ma copie » of a save error), the copy is built here.
+   */
+  async function exportPage() {
     const p = active(); if (!p) return;
-    const text = `---\ntitle: ${JSON.stringify(p.title)}\nicon: ${JSON.stringify(p.icon)}\n---\n\n${p.content}`;
+    const saved = await flush();
+    const text = saved ? await fetch(`/api/pages/${encodeURIComponent(p.id)}/source`).then(response => response.ok ? response.text() : undefined).catch(() => undefined) : undefined;
+    exportText(p, text ?? `---\ntitle: ${JSON.stringify(p.title)}\nicon: ${JSON.stringify(p.icon)}\n---\n\n${p.content}`);
+  }
+  function exportText(p: Page, text: string) {
     const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }));
     const a = document.createElement('a'); a.href = url; a.download = `${p.title.replace(/[/\\:*?"<>|]/g, '-') || 'Sans titre'}.md`; a.click(); URL.revokeObjectURL(url);
     setMenu(null); toast('Page exportée en Markdown');

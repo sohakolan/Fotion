@@ -55,6 +55,13 @@ export class Vault {
     if (existsSync(path) && (!lstatSync(path).isFile() || lstatSync(path).isSymbolicLink())) throw new VaultError(400, 'Seuls les fichiers Markdown ordinaires sont acceptés.');
     return path;
   }
+  /** A page's file exactly as stored: front matter (cover, properties, database…) and text, for an export. */
+  source(id: string) {
+    const path = this.path(id);
+    if (!existsSync(path)) throw new VaultError(404, 'Page introuvable.');
+    return readFileSync(path, 'utf8');
+  }
+
   read(id: string): Page {
     const path = this.path(id);
     if (!existsSync(path)) throw new VaultError(404, 'Page introuvable.');

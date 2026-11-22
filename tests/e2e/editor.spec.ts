@@ -2405,3 +2405,17 @@ test('a page exports as standard Markdown: Fotion blocks become links or their c
   const text = await (await import('node:fs/promises')).readFile((await download.path())!, 'utf8');
   expect(text).toBe('# 📝 Page standard\n\nAvant\n\n[Vidéo](https://www.youtube.com/watch?v=x)\n\nGauche\n\nDroite\n');
 });
+
+test('exporting a page gives its whole file: cover and properties kept in the front matter', async ({ page }) => {
+  const created = await createDocument(page, 'Corps', 'Export complet');
+  // The cover is written on disk outside the editor: the export must read it from the file.
+  expect((await page.request.put(`/api/pages/${encodeURIComponent(created.id)}`, { data: { ...created, cover: 'sage' } })).ok()).toBeTruthy();
+  await page.reload();
+  await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue('Export complet');
+  await page.getByRole('button', { name: 'Options de la page' }).click();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Exporter', exact: true }).click()]);
+  const text = await (await import('node:fs/promises')).readFile((await download.path())!, 'utf8');
+  expect(text).toContain('cover: sage');
+  expect(text).toContain('title: Export complet');
+  expect(text.trimEnd().endsWith('Corps')).toBe(true);
+});
