@@ -139,8 +139,8 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
     if (picker.purpose === 'link' || picker.purpose === 'view') {
       // A linked view shows an existing database here without copying it (`::database-view{src=…}`).
       const block = picker.purpose === 'view' ? { type: 'database-view', attrs: { attributes: { src: page.id }, label: null } } : { type: 'link-to-page', attrs: { attributes: { page: page.id } } };
-      const empty = node.type.name === 'paragraph' && !node.content.size;
-      editor.chain().focus().insertContentAt(empty ? { from: picker.pos, to: picker.pos + node.nodeSize } : picker.pos + node.nodeSize, block).run();
+      insertBlockHere(picker.pos, block);
+      continueBelowBlock();
       return;
     }
     await sendBlocksTo([picker.pos], page.id);

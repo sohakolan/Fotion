@@ -677,7 +677,9 @@ test('/link inserts a link-to-page block and /moveto sends a block to another pa
   await page.keyboard.type(`Destination ${tag}`); await page.keyboard.press('Enter');
   await expect(picker).toBeHidden();
   await expect(page.locator('.prose .link-to-page')).toHaveText(`🎯Destination ${tag}`);
-  await page.locator('.prose > p', { hasText: 'À déplacer' }).click(); await page.keyboard.press('ControlOrMeta+ArrowRight'); await page.keyboard.press('End');
+  await page.locator('.prose > p', { hasText: 'À déplacer' }).click();
+  await expect(page.locator('.prose .ProseMirror-selectednode')).toHaveCount(0);
+  await page.keyboard.press(lineEnd);
   await page.keyboard.type(' /moveto'); await page.keyboard.press('Enter');
   await page.keyboard.type(`Destination ${tag}`);
   await page.screenshot({ path: test.info().outputPath('moveto.png') });
