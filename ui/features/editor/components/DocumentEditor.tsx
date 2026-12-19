@@ -17,7 +17,7 @@ import { WikiLinks } from '../extensions/wiki-links';
 import { FindInPage, findKey, type FindState } from '../extensions/find-in-page';
 import MediaDialog, { upload, mediaKindOf, type MediaKind, type MediaResult } from './MediaDialog';
 import { Menu, MenuItem, MenuDivider, MenuSearch, EmojiPicker, Switch, modKey } from '../../../kit';
-import { blockAt, moveBlockTransaction, isListItem, caretPosition, BlockSelection, blockRange, removeColumn, looksLikeMarkdown, readSources, writeWithSources, wikiTarget, type SourceMap, type Block } from '../../../../engine';
+import { blockAt, moveBlockTransaction, isListItem, caretPosition, BlockSelection, blockRange, removeColumn, removeBlock, columnAt, looksLikeMarkdown, readSources, writeWithSources, wikiTarget, type SourceMap, type Block } from '../../../../engine';
 import { ChevronUp, Bold, Italic, Underline, Strikethrough, Code, Link, ChevronDown, ChevronRight, Trash2, Copy, Type, Search, Check, Plus, ImagePlus, X, Repeat2, PaintRoller, AtSign, Smile, CalendarDays, AlarmClock, CornerUpRight, ArrowUpRight, Video, Music, FileType, Paperclip, Bookmark, Globe, ChevronsRight, MousePointerClick, Sigma, Radical, Heading1, Heading2, Heading3, List, ListOrdered, SquareCheckBig, ListCollapse, FileText, MessageSquareText, Quote, Table, Minus, Image as ImageIcon, CodeXml, TableOfContents, Columns2, Columns3, Columns4 , Database as DatabaseIcon, SquareKanban, LayoutGrid, Calendar, ChartColumn } from 'lucide-solid';
 
 
@@ -798,10 +798,10 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
         <MenuDivider/>
         <div class="transform-options"><For each={filteredBlocks().filter(b => !['Séparateur', 'Tableau', 'Table des matières', 'Image'].includes(b.label) && !b.id.startsWith('columns'))}>{item => <MenuItem icon={item.icon()} disabled={!canTransform(item.label)} title={!canTransform(item.label) ? cannotTransform(item.label) : undefined} onClick={() => transformBlock(item.label, item.action)}>{item.label}</MenuItem>}</For></div>
       </>}>
-        <MenuItem icon={<Trash2 size={16}/>} onClick={() => { const node = editor.state.doc.nodeAt(position().pos); if (node) editor.chain().focus().deleteRange({ from: position().pos, to: position().pos + node.nodeSize }).run(); closeBlockMenu(); }}>Supprimer</MenuItem>
-        {/* The handle holds the whole row of columns: one item per column, named by its first words. */}
-        <Show when={editor.state.doc.nodeAt(position().pos)?.type.name === 'columns' ? editor.state.doc.nodeAt(position().pos) : undefined}>{row => {
-          const starts: number[] = []; row().forEach((_, offset) => starts.push(position().pos + 1 + offset));
+        <MenuItem icon={<Trash2 size={16}/>} onClick={() => { const tr = removeBlock(editor.state, position().pos); if (tr) { editor.view.dispatch(tr); editor.commands.focus(); } closeBlockMenu(); }}>Supprimer</MenuItem>
+        {/* A block of a column (or a whole row): one item per column of its row, named by its first words. */}
+        <Show when={editor.state.doc.nodeAt(position().pos)?.type.name === 'columns' ? { pos: position().pos, node: editor.state.doc.nodeAt(position().pos)! } : columnAt(editor.state, position().pos + 1)?.row}>{row => {
+          const starts: number[] = []; row().node.forEach((_, offset) => starts.push(row().pos + 1 + offset));
           return <For each={starts}>{(start, index) => <MenuItem icon={<Columns2 size={16}/>} title={editor.state.doc.nodeAt(start)?.textContent.slice(0, 60)} onClick={() => { const tr = removeColumn(editor.state, start + 1); if (tr) editor.view.dispatch(tr); closeBlockMenu(); editor.commands.focus(); }}>{`Supprimer la colonne ${index() + 1}`}</MenuItem>}</For>;
         }}</Show>
         <MenuItem icon={<Copy size={16}/>} shortcut={`${modKey}+D`} onClick={() => { duplicateBlock(position().pos); closeBlockMenu(); }}>Dupliquer</MenuItem>

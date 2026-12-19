@@ -53,3 +53,17 @@ export function dropIntoColumns(state: EditorState, source: { pos: number; node?
   else tr.replaceWith(target.pos, target.pos + targetNode.nodeSize, row).delete(source.pos, source.pos + sourceNode.nodeSize);
   return tr;
 }
+
+/**
+ * Notion's « Supprimer » of a block: a list left without items goes with it, and a column left without blocks goes
+ * as « Supprimer la colonne » does (a single column left gives its blocks the whole width).
+ */
+export function removeBlock(state: EditorState, pos: number) {
+  const node = state.doc.nodeAt(pos);
+  if (!node) return null;
+  const $pos = state.doc.resolve(pos);
+  let from = pos, to = pos + node.nodeSize, depth = $pos.depth;
+  while (depth > 0 && $pos.node(depth).childCount === 1 && /List$/.test($pos.node(depth).type.name)) { from = $pos.before(depth); to = $pos.after(depth); depth--; }
+  if (depth > 0 && $pos.node(depth).type.name === 'column' && $pos.node(depth).childCount === 1) return removeColumn(state, pos);
+  return state.tr.delete(from, to);
+}

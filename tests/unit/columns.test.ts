@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { getSchema } from '@tiptap/core';
 import { EditorState } from '@tiptap/pm/state';
 import { documentExtensions } from '../../engine';
-import { removeColumn, columnAt, dropIntoColumns } from '../../engine/operations/columns';
+import { removeColumn, removeBlock, columnAt, dropIntoColumns } from '../../engine/operations/columns';
 const schema = getSchema(documentExtensions());
 const p = (text: string) => schema.nodes.paragraph.create(null, schema.text(text));
 const column = (...texts: string[]) => schema.nodes.column.create(null, texts.map(p));
@@ -86,4 +86,19 @@ test('a block held while the document changes is not dropped into columns at a s
   assert.equal(moveBlockTransaction(s, source, target, true), null);
   assert.equal(dropInside(s, source, box), null);
   assert.deepEqual(texts(s), ['Nouveau', 'Un', 'Deux', 'Trois', 'Encadré']);
+});
+
+test('deleting a block takes an emptied list or column with it, and nothing more (removeBlock)', () => {
+  const block = (s: EditorState, text: string) => s.doc.resolve(inside(s, text)).before();
+  // The last block of a column: the column goes, the other one takes the whole width.
+  let s = state(column('A'), column('B1', 'B2'));
+  assert.deepEqual(texts(s.apply(removeBlock(s, block(s, 'A'))!)), ['Avant', 'B1', 'B2', 'Après']);
+  // One block among others: only that block.
+  assert.equal(s.apply(removeBlock(s, block(s, 'B1'))!).doc.child(1).textContent, 'AB2');
+  // The only item of a list: the list goes too (an empty « - » was left).
+  const list = (...items: string[]) => schema.nodes.bulletList.create(null, items.map(text => schema.nodes.listItem.create(null, p(text))));
+  s = EditorState.create({ schema, doc: schema.nodes.doc.create(null, [p('Avant'), list('Seule'), list('Un', 'Deux'), p('Après')]) });
+  const item = (text: string) => s.doc.resolve(inside(s, text)).before(s.doc.resolve(inside(s, text)).depth - 1);
+  assert.deepEqual(texts(s.apply(removeBlock(s, item('Seule'))!)), ['Avant', 'UnDeux', 'Après']);
+  assert.deepEqual(texts(s.apply(removeBlock(s, item('Un'))!)), ['Avant', 'Seule', 'Deux', 'Après']);
 });

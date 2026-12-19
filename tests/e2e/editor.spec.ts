@@ -2517,17 +2517,29 @@ test('blocks of different types turn into one type at once, one undo brings them
   }
 });
 
-test('a row of columns is not turned into anything from its handle: the menu says how to convert a block inside it', async ({ page }) => {
-  const created = await createDocument(page, '::::columns\n:::column\nGauche\n\nSecond\n:::\n:::column\nDroite\n:::\n::::\n\nFin', 'Colonnes grisées');
-  await page.locator('.prose').getByText('Second').hover();
-  await page.getByRole('button', { name: 'Déplacer ou modifier le bloc', exact: true }).click();
+test('each block of a column has its own handle: reached through the gap, it converts, deletes and drags that block', async ({ page }) => {
+  const created = await createDocument(page, '::::columns\n:::column\nGauche\n\nSecond\n:::\n:::column\nDroite\n\n- puce\n:::\n::::\n\nFin', 'Poignées en colonnes');
+  const content = async () => (await (await page.request.get('/api/pages')).json() as { id: string; content: string }[]).find(p => p.id === created.id)!.content;
+  const grip = page.getByRole('button', { name: 'Déplacer ou modifier le bloc', exact: true });
+  const reach = async (text: string) => {
+    const box = (await page.locator('.prose').getByText(text, { exact: true }).boundingBox())!;
+    await page.mouse.move(box.x + 10, box.y + 8); await page.waitForTimeout(80);
+    const handle = (await grip.boundingBox())!;
+    expect(handle.x).toBeLessThan(box.x); expect(handle.x).toBeGreaterThan(box.x - 60);
+    // On the way to it, across the gap between columns, it stays by that block.
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2, { steps: 8 });
+    expect(Math.round((await grip.boundingBox())!.x)).toBe(Math.round(handle.x));
+    return handle;
+  };
   const menu = page.getByRole('menu', { name: 'Options du bloc' });
+  await reach('Droite'); await grip.click();
   await menu.getByRole('menuitem', { name: 'Transformer en' }).click();
-  for (const name of ['Page', 'Titre 1', 'Liste dépliante']) {
-    await expect(menu.getByRole('menuitem', { name, exact: true })).toBeDisabled();
-    await expect(menu.getByRole('menuitem', { name, exact: true })).toHaveAttribute('title', /rangée de colonnes/);
-  }
-  await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
-  const content = (await (await page.request.get('/api/pages')).json() as { id: string; content: string }[]).find(p => p.id === created.id)!.content;
-  expect(content).toContain(':::column\nGauche\n\nSecond\n:::');
+  await expect(menu.getByRole('menuitem', { name: 'Page', exact: true })).toHaveAttribute('title', /hors d’une liste ou d’une colonne/);
+  await menu.getByRole('menuitem', { name: 'Titre 2', exact: true }).click();
+  await reach('puce'); await grip.click(); await menu.getByRole('menuitem', { name: 'Supprimer', exact: true }).click();
+  const handle = await reach('Second'); await page.mouse.move(handle.x + 5, handle.y + 8); await page.mouse.down();
+  const fin = (await page.locator('.prose > p').last().boundingBox())!;
+  await page.mouse.move(fin.x + 30, fin.y + fin.height - 2, { steps: 10 }); await page.mouse.up();
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  await expect.poll(content).toBe('::::columns\n:::column\nGauche\n:::\n:::column\n## Droite\n:::\n::::\n\nFin\n\nSecond');
 });

@@ -21,30 +21,45 @@ export default function BlockControls(props: { editor: Editor; onMenu: (block: B
   let frame = 0;
   let startDoc = props.editor.state.doc;
   const root = () => props.editor.view.dom;
-  function findBlock(element: HTMLElement): PositionedBlock | undefined {
+  function findBlock(element: HTMLElement, row = false): PositionedBlock | undefined {
     const container = root();
+    // Inside a column each block has its own handle (Notion), set left of the block in the gap between columns.
+    // Dropping still aims at the whole row (`row`): over a column, a block goes to its end.
+    const column = row ? null : element.closest<HTMLElement>('.fm-column');
+    const parent = column && container.contains(column) ? column : container;
     let blockElement = element.closest<HTMLElement>('li');
-    if (!blockElement || !container.contains(blockElement)) {
+    if (!blockElement || !parent.contains(blockElement)) {
       blockElement = element;
-      while (blockElement.parentElement && blockElement.parentElement !== container) blockElement = blockElement.parentElement;
-      if (blockElement.parentElement !== container) return;
+      while (blockElement.parentElement && blockElement.parentElement !== parent) blockElement = blockElement.parentElement;
+      if (blockElement.parentElement !== parent) return;
     }
     const position = props.editor.view.posAtDOM(blockElement, 0);
-    const block = blockAt(props.editor.state.doc, position);
+    const block = column ? blockInColumn(position) : blockAt(props.editor.state.doc, position);
     if (!block) return;
     const rect = blockElement.getBoundingClientRect();
-    return { ...block, element: blockElement, left: container.getBoundingClientRect().left - 48, top: rect.top };
+    return { ...block, element: blockElement, left: (column ? rect : container.getBoundingClientRect()).left - 48, top: rect.top };
+  }
+  /** The block of a column at a position: a list item when there is one (as `blockAt`), else the column's child. */
+  function blockInColumn(position: number): Block | null {
+    const { doc } = props.editor.state, resolved = doc.resolve(position);
+    const outer = blockAt(doc, position);
+    if (outer && outer.node.type.name !== 'columns') return outer;
+    for (let depth = resolved.depth; depth > 0; depth--) {
+      if (resolved.node(depth).type.name === 'column' && depth < resolved.depth) return { pos: resolved.before(depth + 1), node: resolved.node(depth + 1) };
+      if (resolved.node(depth).type.name === 'column') { const node = doc.nodeAt(position); return node ? { pos: position, node } : null; }
+    }
+    return outer;
   }
   function pickTarget(x: number, y: number) {
     const bounds = root().getBoundingClientRect();
     const scroll = root().closest('.main-scroll')!.getBoundingClientRect();
     if (x < bounds.left - 65 || x > bounds.right + 40 || y < scroll.top || y > scroll.bottom) { target = undefined; setLine(undefined); return; }
     const hit = document.elementFromPoint(Math.max(bounds.left + 5, Math.min(x, bounds.right - 5)), y) as HTMLElement | null;
-    let block = hit && root().contains(hit) ? findBlock(hit) : undefined;
+    let block = hit && root().contains(hit) ? findBlock(hit, true) : undefined;
     if (!block) {
       const elements = [...root().children] as HTMLElement[];
       const closest = elements.reduce<HTMLElement | undefined>((best, el) => !best || Math.abs(el.getBoundingClientRect().top - y) < Math.abs(best.getBoundingClientRect().top - y) ? el : best, undefined);
-      if (closest) block = findBlock(closest);
+      if (closest) block = findBlock(closest, true);
     }
     if (!block || !source) return;
     const rect = block.element.getBoundingClientRect();
@@ -112,7 +127,12 @@ export default function BlockControls(props: { editor: Editor; onMenu: (block: B
       if (event.target.closest('.block-controls, .block-menu, .block-submenu')) return;
       const bounds = root().getBoundingClientRect();
       if (event.clientX < bounds.left - 55 || event.clientX > bounds.right + 10) { setHovered(undefined); return; }
-      const hit = document.elementFromPoint(Math.max(bounds.left + 5, event.clientX), event.clientY);
+      let hit = document.elementFromPoint(Math.max(bounds.left + 5, event.clientX), event.clientY);
+      // In the gap between columns (where a column's handles sit), the blocks are those of the column on the right.
+      if (hit instanceof HTMLElement && hit.matches('.fm-columns')) {
+        const next = [...hit.querySelectorAll<HTMLElement>(':scope > .fm-column')].find(column => column.getBoundingClientRect().left > event.clientX);
+        if (next) hit = document.elementFromPoint(next.getBoundingClientRect().left + 5, event.clientY);
+      }
       if (hit instanceof HTMLElement && root().contains(hit)) setHovered(findBlock(hit));
       else setHovered(undefined);
     };
