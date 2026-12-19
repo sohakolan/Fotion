@@ -7,7 +7,7 @@ import { VersionHistory } from '../features/pages';
 import { DocumentEditor, PageProperties, upload, htmlToMarkdown, textToMarkdown, docxToMarkdown } from '../features/editor';
 import type { Page, PageEdit } from '../../engine';
 import { byOrder, planPageMove, descendantIds, exportTree, writeZip, countWords, countCharacters, type PagePlacement } from '../../engine';
-import { Menu, MenuItem, MenuDivider, MenuFootnote, MenuLabel, Switch, EmojiPicker, modKey } from '../kit';
+import { Menu, MenuItem, MenuDivider, MenuFootnote, MenuLabel, Switch, EmojiPicker, isMac, modKey } from '../kit';
 import { SidebarSection, defaultSectionPrefs, type SectionPrefs } from '../features/sidebar';
 import { Home } from '../features/home';
 import { SearchDialog } from '../features/search';
@@ -29,7 +29,7 @@ async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> 
 const shortcutGroups: { title: string; items: [string, string][] }[] = [
   { title: 'Navigation', items: [['Retrouver une page', `${modKey} P`], ['Afficher ou masquer la barre latérale', `${modKey} \\`], ['Enregistrer maintenant', `${modKey} S`]] },
   { title: 'Texte', items: [['Gras', `${modKey} B`], ['Italique', `${modKey} I`], ['Souligné', `${modKey} U`], ['Barré', `${modKey} Maj S`], ['Code en ligne', `${modKey} E`], ['Lien', `${modKey} K`], ['Dernière couleur utilisée', `${modKey} Maj H`], ['Mentionner une page', '@ ou [['], ['Coller sans mise en forme', `${modKey} Maj V`]] },
-  { title: 'Blocs', items: [['Menu des blocs', '/'], ['Options du bloc', `${modKey} /`], ['Dupliquer le bloc', `${modKey} D`], ['Sélectionner le bloc', 'Échap'], ['Étendre la sélection de blocs', 'Maj ↑ ↓'], ['Indenter, désindenter', 'Tab, Maj Tab'], ['Liste à puces', `${modKey} Maj 8`], ['Liste numérotée', `${modKey} Maj 7`]] },
+  { title: 'Blocs', items: [['Menu des blocs', '/'], ['Options du bloc', `${modKey} /`], ['Dupliquer le bloc', `${modKey} D`], ['Sélectionner le bloc', 'Échap'], ['Étendre la sélection de blocs', 'Maj ↑ ↓'], ['Indenter, désindenter', 'Tab, Maj Tab'], ['Liste à puces', `${modKey} Maj ${isMac ? 8 : 5}`], ['Liste numérotée', `${modKey} Maj ${isMac ? 7 : 6}`]] },
   { title: 'Raccourcis Markdown', items: [['Titre 1, 2, 3', '#, ##, ###'], ['Liste à puces', '- espace'], ['Liste numérotée', '1. espace'], ['Tâche', '[] espace'], ['Liste dépliante', '> espace'], ['Citation', '" espace'], ['Bloc de code', '```']] },
   { title: 'Historique', items: [['Annuler', `${modKey} Z`], ['Rétablir', `${modKey} Maj Z`]] },
 ];

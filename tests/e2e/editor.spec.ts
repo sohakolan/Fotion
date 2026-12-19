@@ -1,5 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 
+// Ctrl+Right skips to the next word (sometimes the next block) on Linux and Windows.
+const lineEnd = process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End';
+
 async function createDocument(page: Page, content: string, title = 'Recette navigateur') {
   const response = await page.request.post('/api/pages', { data: { title, icon: '📝', parent: null, favorite: false, cover: '', content, trashed: false } });
   expect(response.ok()).toBeTruthy();
@@ -381,7 +384,7 @@ test('block menu follows Notion: actions, highlight, duplicate shortcut and inse
 test('Backspace deletes text natively, including after a slash command', async ({ page }) => {
   await createDocument(page, 'Premier');
   await page.locator('.prose > p').first().click();
-  await page.keyboard.press('ControlOrMeta+ArrowRight'); await page.keyboard.press('End');
+  await page.keyboard.press(lineEnd);
   await page.keyboard.type(' ab'); await page.keyboard.press('Backspace');
   await expect(page.locator('.prose > p').first()).toHaveText('Premier a');
   await page.keyboard.type(' /'); await expect(page.locator('.slash-menu')).toBeVisible();
@@ -537,7 +540,7 @@ test('backlinks follow the page view setting: popover, expanded or hidden', asyn
 test('FotionMark columns are created from the slash menu and saved as directives', async ({ page }) => {
   const created = await createDocument(page, 'Avant');
   await page.locator('.prose > p').first().click();
-  await page.keyboard.press('ControlOrMeta+ArrowRight'); await page.keyboard.press('End');
+  await page.keyboard.press(lineEnd);
   await page.keyboard.press('Enter'); await page.keyboard.type('/2 col');
   await expect(page.locator('.slash-menu').getByRole('option').first()).toContainText('2 colonnes');
   await page.keyboard.press('Enter');
@@ -557,7 +560,7 @@ test('FotionMark columns are created from the slash menu and saved as directives
 test('Notion interactions: slash actions and colours, Escape block selection, Cmd+/ and emoji', async ({ page }) => {
   await createDocument(page, 'Premier\n\nSecond');
   const lines = page.locator('.prose > p');
-  await lines.first().click(); await page.keyboard.press('ControlOrMeta+ArrowRight'); await page.keyboard.press('End');
+  await lines.first().click(); await page.keyboard.press(lineEnd);
   await page.keyboard.type(' /rouge');
   await expect(page.locator('.slash-menu').getByRole('option').first()).toContainText('Texte rouge');
   await page.keyboard.press('Enter');
@@ -576,7 +579,7 @@ test('Notion interactions: slash actions and colours, Escape block selection, Cm
   await page.keyboard.press('ControlOrMeta+/');
   await expect(page.getByRole('menu', { name: 'Options du bloc' })).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.locator('.prose > p').first().click(); await page.keyboard.press('ControlOrMeta+ArrowRight'); await page.keyboard.press('End');
+  await page.locator('.prose > p').first().click(); await page.keyboard.press(lineEnd);
   await page.keyboard.type('/emoji'); await page.keyboard.press('Enter');
   const picker = page.getByRole('dialog', { name: 'Insérer un emoji' });
   await picker.getByLabel('Filtrer les emojis').fill('fusee');
@@ -636,7 +639,7 @@ test('Tab nests a paragraph under the block above and survives reloading', async
 test('date mentions, reminders and new sub-pages from the @-menu', async ({ page }) => {
   const created = await createDocument(page, 'Réunion');
   const iso = (offset: number) => { const d = new Date(); d.setDate(d.getDate() + offset); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-  await page.locator('.prose > p').first().click(); await page.keyboard.press('ControlOrMeta+ArrowRight'); await page.keyboard.press('End');
+  await page.locator('.prose > p').first().click(); await page.keyboard.press(lineEnd);
   await page.keyboard.type(' @demain');
   const menu = page.locator('.mention-menu');
   await expect(menu.locator('.menu-label').first()).toHaveText('Date');
@@ -649,7 +652,8 @@ test('date mentions, reminders and new sub-pages from the @-menu', async ({ page
   await page.getByRole('menuitemcheckbox', { name: 'Rappel' }).click();
   await expect(page.getByLabel('Heure du rappel')).toHaveValue('09:00');
   await page.keyboard.press('Escape');
-  await page.locator('.prose > p').first().click(); await page.keyboard.press('ControlOrMeta+ArrowRight'); await page.keyboard.press('End');
+  await page.locator('.prose > p').first().click({ position: { x: 8, y: 8 } });
+  await page.keyboard.press(lineEnd);
   const title = `Compte rendu ${Date.now().toString(36)}`;
   await page.keyboard.type(` @${title}`);
   await expect(menu.getByRole('option', { name: `Nouvelle sous-page « ${title} »` })).toBeVisible();
@@ -667,7 +671,7 @@ test('/link inserts a link-to-page block and /moveto sends a block to another pa
   const tag = Date.now().toString(36);
   const target = await (await page.request.post('/api/pages', { data: { title: `Destination ${tag}`, icon: '🎯', parent: null, favorite: false, cover: '', content: 'Déjà là', trashed: false } })).json();
   const created = await createDocument(page, 'À garder\n\nÀ déplacer');
-  await page.locator('.prose > p').first().click(); await page.keyboard.press('ControlOrMeta+ArrowRight'); await page.keyboard.press('End');
+  await page.locator('.prose > p').first().click(); await page.keyboard.press(lineEnd);
   await page.keyboard.press('Enter'); await page.keyboard.type('/link'); await page.keyboard.press('Enter');
   const picker = page.getByRole('menu', { name: 'Lien vers une page' });
   await page.keyboard.type(`Destination ${tag}`); await page.keyboard.press('Enter');
@@ -690,7 +694,7 @@ test('/link inserts a link-to-page block and /moveto sends a block to another pa
 test('/moveto sends a block to a new sub-page named by the search', async ({ page }) => {
   const tag = Date.now().toString(36);
   const created = await createDocument(page, 'Reste ici\n\nPart ailleurs');
-  await page.locator('.prose > p', { hasText: 'Part ailleurs' }).click(); await page.keyboard.press('ControlOrMeta+ArrowRight'); await page.keyboard.press('End');
+  await page.locator('.prose > p', { hasText: 'Part ailleurs' }).click(); await page.keyboard.press(lineEnd);
   await page.keyboard.type(' /moveto'); await page.keyboard.press('Enter');
   const picker = page.getByRole('menu', { name: 'Déplacer vers' });
   await page.keyboard.type(`Nouveau lieu ${tag}`);
@@ -723,7 +727,7 @@ test('media blocks: import files and images into the vault, external content wai
   const created = await createDocument(page, 'Médias');
   const prose = page.getByRole('textbox', { name: 'Contenu de la page' });
   // ProseMirror places the caret a moment after the click: without the wait, End may act on the previous position.
-  const newLine = async () => { await page.locator('.prose > p').first().click(); await page.waitForTimeout(100); await page.keyboard.press('ControlOrMeta+ArrowRight'); await page.keyboard.press('End'); await page.keyboard.press('Enter'); };
+  const newLine = async () => { await page.locator('.prose > p').first().click(); await page.waitForTimeout(100); await page.keyboard.press(lineEnd); await page.keyboard.press('Enter'); };
   await newLine(); await page.keyboard.type('/fichier'); await page.keyboard.press('Enter');
   await page.getByRole('dialog', { name: 'Ajouter un fichier' }).getByLabel('Choisir un fichier').setInputFiles({ name: 'rapport.txt', mimeType: 'text/plain', buffer: Buffer.from('Bonjour') });
   await expect(page.locator('.prose .media-file')).toContainText('rapport.txt');
@@ -757,7 +761,7 @@ test('media blocks: import files and images into the vault, external content wai
 
 test('pasting a screenshot and dropping a file import them into the page', async ({ page }) => {
   const created = await createDocument(page, 'Collage');
-  await page.locator('.prose > p').first().click(); await page.keyboard.press('ControlOrMeta+ArrowRight'); await page.keyboard.press('End');
+  await page.locator('.prose > p').first().click(); await page.keyboard.press(lineEnd);
   await page.evaluate(async () => {
     const bytes = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='), c => c.charCodeAt(0));
     const data = new DataTransfer(); data.items.add(new File([bytes], 'capture.png', { type: 'image/png' }));
@@ -781,7 +785,7 @@ test('breadcrumb shows the page path and a button inserts its template', async (
   const parent = await (await page.request.post('/api/pages', { data: { title: `Parent ${tag}`, icon: '📁', parent: null, favorite: false, cover: '', content: '', trashed: false } })).json();
   const child = await (await page.request.post('/api/pages', { data: { title: `Enfant ${tag}`, icon: '📄', parent: parent.id, favorite: false, cover: '', content: 'Début', trashed: false } })).json();
   await page.goto(`/#${encodeURIComponent(child.id)}`);
-  await page.locator('.prose > p').first().click(); await page.keyboard.press('ControlOrMeta+ArrowRight'); await page.keyboard.press('End');
+  await page.locator('.prose > p').first().click(); await page.keyboard.press(lineEnd);
   await page.keyboard.press('Enter'); await page.keyboard.type('/bread'); await page.keyboard.press('Enter');
   await expect(page.locator('.prose .fm-breadcrumb .breadcrumb-step')).toHaveText([`📁Parent ${tag}`, `📄Enfant ${tag}`]);
   await page.keyboard.type('/bouton'); await page.keyboard.press('Enter');
@@ -808,7 +812,7 @@ test('block and inline equations render with KaTeX and save as $$ and $', async 
   // ProseMirror re-applies its own selection 20 ms after focus; keys sent before that land at the start.
   await expect(page.getByRole('textbox', { name: 'Contenu de la page' })).toBeFocused();
   await page.waitForTimeout(50);
-  await page.keyboard.press('ControlOrMeta+ArrowRight'); await page.keyboard.press('End');
+  await page.keyboard.press(lineEnd);
   await page.keyboard.press('Enter'); await page.keyboard.type('/math'); await page.keyboard.press('Enter');
   const field = page.getByLabel('Équation TeX');
   await expect(field).toBeFocused();
@@ -816,7 +820,7 @@ test('block and inline equations render with KaTeX and save as $$ and $', async 
   await expect(page.locator('.math-preview .katex')).toBeVisible();
   await field.press('ControlOrMeta+Enter');
   await expect(page.locator('.prose .math-block .math-output .katex')).toBeVisible();
-  await page.locator('.prose > p').first().click(); await page.keyboard.press('ControlOrMeta+ArrowRight'); await page.keyboard.press('End');
+  await page.locator('.prose > p').first().click(); await page.keyboard.press(lineEnd);
   await page.keyboard.type(' avec $$x^2$$');
   await expect(page.locator('.prose .math-inline .katex')).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('math.png') });
@@ -1195,15 +1199,18 @@ test('the help lists shortcuts by theme, and block shortcuts it names work', asy
   const created = await createDocument(page, 'Un\n\nDeux');
   await page.getByRole('button', { name: 'Afficher l’aide' }).click();
   const help = page.locator('.shortcut-groups');
+  const mac = process.platform === 'darwin';
+  await expect(help.locator('section', { hasText: 'Blocs' }).locator('.shortcut-row', { hasText: 'Liste à puces' }).locator('kbd')).toHaveText(mac ? '⌘ Maj 8' : 'Ctrl Maj 5');
+  await expect(help.locator('section', { hasText: 'Blocs' }).locator('.shortcut-row', { hasText: 'Liste numérotée' }).locator('kbd')).toHaveText(mac ? '⌘ Maj 7' : 'Ctrl Maj 6');
   await expect(help.locator('h3')).toHaveText(['Navigation', 'Texte', 'Blocs', 'Raccourcis Markdown', 'Historique']);
   await expect(help.locator('.shortcut-row', { hasText: 'Coller sans mise en forme' }).locator('kbd')).toHaveText(/(⌘|Ctrl) Maj V/);
   await page.getByRole('button', { name: 'Fermer la fenêtre', exact: true }).click();
   await page.locator('.prose > p', { hasText: 'Un' }).click();
   await page.waitForTimeout(100);
-  await page.keyboard.press('ControlOrMeta+Shift+8');
+  await page.keyboard.press(mac ? 'Meta+Shift+8' : 'Control+Shift+5');
   await page.locator('.prose > p', { hasText: 'Deux' }).click();
   await page.waitForTimeout(100);
-  await page.keyboard.press('ControlOrMeta+Shift+7');
+  await page.keyboard.press(mac ? 'Meta+Shift+7' : 'Control+Shift+6');
   await expect(page.locator('.save-status')).toHaveText('Enregistré');
   const content = (await (await page.request.get('/api/pages')).json() as { id: string; content: string }[]).find(p => p.id === created.id)!.content;
   expect(content.trim()).toBe('- Un\n\n1. Deux');
