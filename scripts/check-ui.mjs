@@ -10,6 +10,7 @@ const virtualConsole = new VirtualConsole();
 virtualConsole.on('jsdomError', e => errors.push(e.message));
 const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', { url: 'http://localhost:5173', runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole });
 const w = dom.window;
+w.matchMedia = () => Object.assign(new w.EventTarget(), { matches: false });
 const page = { id: 'test.md', title: 'Page de vérification', icon: '📝', parent: null, favorite: false, cover: '', content: '# Titre\n\nPremier\n\nSecond\n\nTroisième\n\n```typescript\nconst answer = 42;\n```\n\n', version: 'one', updated: new Date().toISOString(), trashed: false };
 const destination = { ...page, id: 'destination.md', title: 'Réunion budget', content: '[Absent](missing.md)' };
 let saves = [];
@@ -161,6 +162,8 @@ root.querySelector('h2 a').dispatchEvent(new w.MouseEvent('click', { bubbles: tr
 await settle();
 assert.equal(w.document.querySelector('.page-title').value, 'Réunion budget', 'An internal link opens its destination');
 assert.ok(saves.some(saved => saved.content.includes('./destination.md')), 'Navigation saves the source before opening the destination');
+// The search and backlinks index is refreshed asynchronously after editing.
+for (let i = 0; i < 50 && !w.document.querySelector('.backlinks-toggle'); i++) await settle();
 const backlinks = w.document.querySelector('.backlinks-toggle');
 assert.ok(backlinks?.textContent.includes('1 lien entrant'));
 backlinks.click();
