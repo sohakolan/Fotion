@@ -21,7 +21,7 @@ const showPageUrl = (id: string) => window.history.replaceState(null, '', `#${en
 async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   const response = await fetch(path, { method, headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error || 'Une erreur est survenue.');
+  if (!response.ok) throw Object.assign(new Error(data.error || 'Une erreur est survenue.'), { status: response.status });
   return data;
 }
 
@@ -99,6 +99,7 @@ export default function App() {
   });
   const [busy, setBusy] = createSignal(false);
   const dirty = new Set<string>();
+  const [conflict, setConflict] = createSignal('');
   let timer: ReturnType<typeof setTimeout>;
   let noticeTimer: ReturnType<typeof setTimeout>;
   let running: Promise<boolean> | undefined;
@@ -215,18 +216,47 @@ export default function App() {
         const id = dirty.values().next().value!;
         const snapshot = pages().find(p => p.id === id);
         if (!snapshot) { dirty.delete(id); continue; }
-        dirty.delete(id); setStatus('saving');
+        setStatus('saving');
         try {
           const saved = await api<Page>(`/api/pages/${encodeURIComponent(id)}`, 'PUT', snapshot);
+          // Keep the draft recoverable until this exact edit has reached disk.
+          if (pages().find(p => p.id === id) === snapshot) dirty.delete(id);
+          setConflict('');
           setPages(list => list.map(p => p.id === id ? { ...p, version: saved.version, updated: saved.updated } : p));
           remember();
         } catch (e) {
-          dirty.add(id); remember(); setStatus('error'); setError((e as Error).message); return false;
+          const changed = e instanceof Error && 'status' in e && e.status === 409;
+          setConflict(changed ? id : '');
+          remember(); setStatus('error');
+          setError(changed ? `« ${snapshot.title || 'Sans titre'} » a changé sur le disque. Enregistrez le brouillon dans une nouvelle page ou exportez-le.` : (e as Error).message); return false;
         }
       }
       setStatus('saved'); setError(''); return true;
     })();
     try { return await running; } finally { running = undefined; }
+  }
+  async function keepBoth() {
+    const id = conflict(), draft = pages().find(p => p.id === id);
+    if (!draft || busy() || running || !dirty.has(id)) return;
+    setBusy(true);
+    try {
+      const original = (await api<Page[]>('/api/pages')).find(page => page.id === id);
+      const copy = await api<Page>('/api/pages', 'POST', {
+        ...draft, title: `${draft.title.slice(0, 288)} (brouillon)`, parent: null, trashed: false, template: false,
+      });
+      setPages(list => [...list.filter(p => p.id !== copy.id), copy]);
+      if (running || pages().find(p => p.id === id) !== draft) {
+        toast('Copie créée. Les modifications plus récentes restent sur la page.');
+        return;
+      }
+      dirty.delete(id);
+      setPages(list => list.flatMap(p => p.id !== id ? [p] : original ? [original] : []));
+      if (activeId() === id || peekId() === id) setEditorEpoch(n => n + 1);
+      setConflict(''); remember();
+      await navigate(copy.id);
+      toast('Brouillon enregistré dans une nouvelle page.');
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
   }
   async function navigate(id: string, record = true, fromTrash = false) {
     const target = pages().find(page => page.id === id);
@@ -366,12 +396,16 @@ export default function App() {
       let recovered: Page[] = [];
       try { recovered = JSON.parse(localStorage.getItem(recoveryKey) || '[]'); } catch { /* A malformed recovery must not prevent opening disk files. */ }
       if (!Array.isArray(recovered)) recovered = [];
-      const restored = fetched.map(p => {
-        const draft = recovered.find(d => d.id === p.id && typeof d.content === 'string');
-        if (!draft) return p;
-        dirty.add(p.id);
-        return { ...p, ...draft };
-      });
+      const restored = [...fetched];
+      for (const draft of recovered) {
+        if (typeof draft?.id !== 'string' || !draft.id.endsWith('.md') || typeof draft.title !== 'string' ||
+            typeof draft.content !== 'string' || typeof draft.version !== 'string' || dirty.has(draft.id)) continue;
+        const index = restored.findIndex(page => page.id === draft.id);
+        // Keep drafts of removed files available for export or saving as a copy.
+        if (index < 0) restored.push({ ...blank, ...draft });
+        else restored[index] = { ...restored[index], ...draft };
+        dirty.add(draft.id);
+      }
       setActiveId('');
       setPages(restored);
       const linked = pageFromUrl();
@@ -407,8 +441,8 @@ export default function App() {
    * The page's own file, as stored: its whole front matter (cover, properties, database, order…) with its text (FN-287).
    * Unsaved edits are saved first; if that fails (the « Exporter ma copie » of a save error), the copy is built here.
    */
-  async function exportPage() {
-    const p = active(); if (!p) return;
+  async function exportPage(p = active()) {
+    if (!p) return;
     const saved = await flush();
     const text = saved ? await fetch(`/api/pages/${encodeURIComponent(p.id)}/source`).then(response => response.ok ? response.text() : undefined).catch(() => undefined) : undefined;
     exportText(p, text ?? `---\ntitle: ${JSON.stringify(p.title)}\nicon: ${JSON.stringify(p.icon)}\n---\n\n${p.content}`);
@@ -800,7 +834,7 @@ export default function App() {
           <button class="icon-button" aria-label="Options de la page" disabled={!active()} onClick={() => setMenu(menu() === 'more' ? null : 'more')}><MoreHorizontal size={22}/></button>
         </div>
       </header>
-      <Show when={error()}><div class="error-banner" role="alert"><span>{error()}</span><button onClick={exportPage}>Exporter ma copie</button><button onClick={() => void flush()}>Réessayer</button></div></Show>
+      <Show when={error()}><div class="error-banner" role="alert"><span>{error()}</span><Show when={conflict()}><button disabled={busy()} onClick={keepBoth}>Conserver les deux versions</button></Show><button onClick={() => exportPage(pages().find(page => page.id === conflict()))}>Exporter ma copie</button><button onClick={() => void flush()}>Réessayer</button></div></Show>
       <div class="main-scroll" ref={mainScroll} onScroll={event => { if (menu() === 'icon' || menu() === 'cover') setMenu(null); keepReading(activeId(), event.currentTarget.scrollTop); }}>
         <Show when={!home()} fallback={<Home pages={visible()} recent={recent()} onOpen={id => void navigate(id)} onCreate={() => void create()} onSearch={openSearch} onImport={() => importInput.click()}/>}>
         <Show when={!loading()} fallback={<div class="loading">Ouverture de votre espace…</div>}>
@@ -863,7 +897,7 @@ export default function App() {
       <MenuItem icon={<Trash2 size={16}/>} onClick={() => void trash()}>Supprimer</MenuItem>
       <MenuDivider/>
       <MenuItem icon={<Download size={16}/>} onClick={() => { setMenu(null); importInput.click(); }}>Importer</MenuItem>
-      <MenuItem icon={<Upload size={16}/>} onClick={exportPage}>Exporter</MenuItem>
+      <MenuItem icon={<Upload size={16}/>} onClick={() => exportPage()}>Exporter</MenuItem>
       <MenuItem icon={<Upload size={16}/>} onClick={() => void exportArchive()}>Exporter avec les sous-pages (.zip)</MenuItem>
       <MenuItem icon={<Upload size={16}/>} onClick={exportStandard}>Exporter en Markdown standard</MenuItem>
       <MenuDivider/>
