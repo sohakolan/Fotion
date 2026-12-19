@@ -1,4 +1,4 @@
-# Fotion
+# Fotion 1.0
 
 Architecture obligatoire : [organisation des fichiers et règles d’import](docs/ARCHITECTURE.md).
 
@@ -7,7 +7,7 @@ Un espace de notes local, en TypeScript, avec une interface inspirée de Notion 
 
 ## Démarrer
 
-Node.js 22.12+ (ou une version LTS plus récente).
+Utiliser Node.js 24 LTS, comme la CI. Avec Node 22.14, la dépendance de test Undici ne peut pas charger la décompression Zstandard.
 
 ```sh
 npm ci
@@ -30,8 +30,8 @@ Chaque page est un vrai `.md`, avec des propriétés YAML (`title`, `icon`, `par
 - Sauvegarde automatique après 550 ms d’inactivité et avant de changer de page.
 - Écriture par remplacement atomique, copies des versions précédentes dans `vault/.history/` et détection des modifications externes. Les fichiers d’historique sont nommés par empreinte du nom et du contenu d’origine.
 - Une copie des modifications en attente est gardée dans le navigateur pour récupération après interruption.
-- Si un fichier a changé dans Obsidian, Fotion refuse de l’écraser : exporter le brouillon, puis ouvrir les deux versions pour les réconcilier. Pour abandonner un brouillon récupéré, exporter d’abord puis supprimer la clé `fotion-recovery-v1` du stockage local du navigateur et recharger.
-- La corbeille est réversible : aucune suppression physique du fichier.
+- Si le fichier change sur le disque pendant la saisie, **Conserver les deux versions** crée une page « (brouillon) » à la racine du coffre et laisse la version externe intacte. La copie reprend le contenu et les propriétés de la page. Ses sous-pages restent attachées à l’original. Si le fichier a disparu, cette action permet aussi de récupérer le brouillon. **Exporter ma copie** permet de télécharger le texte en Markdown.
+- Une page mise à la corbeille peut être restaurée. La suppression définitive retire le fichier du coffre et conserve sa dernière version dans `vault/.history/`.
 - Import `.md` et export depuis le menu de page. Ajouter un fichier directement à `vault/`, puis utiliser « Actualiser depuis le disque » pour le voir.
 - Les propriétés YAML supplémentaires sont conservées lors de la sauvegarde. La mise en forme des propriétés YAML peut être normalisée.
 
@@ -43,7 +43,7 @@ FOTION_VAULT=/chemin/vers/mes-notes npm run dev
 
 Le serveur écoute uniquement sur la boucle locale. Ne pas exposer ce serveur de développement sur Internet.
 
-## Deuxième jet — 0.2
+## Fonctions de la V1
 
 - Barre latérale redimensionnable, arborescence réordonnable par glisser-déposer : au-dessus, en dessous ou dans une page. Le menu « Déplacer vers » permet aussi cette action au clavier. Les cycles sont refusés.
 - Menus contextuels des pages, renommage, duplication, favoris, corbeille et sous-pages ; recherche avec navigation ↑/↓ et Entrée.
@@ -55,7 +55,7 @@ Le serveur écoute uniquement sur la boucle locale. Ne pas exposer ce serveur de
 
 La disposition est rapprochée des références publiques de Notion. Une correspondance pixel à pixel avec chaque version de Notion n’est pas certifiée. Les tests DOM simulent les interactions ; ils ne remplacent pas une validation visuelle et tactile sur navigateur réel.
 
-Ce n’est pas encore la parité fonctionnelle complète de Notion : pas de bases de données relationnelles, vues de base de données, colonnes, pièces jointes locales ou plugins Obsidian. Pas de surveillance automatique du disque ni de fusion des conflits. La hiérarchie est gérée par des propriétés, pas par les wikiliens Obsidian.
+Les pages acceptent les colonnes, les pièces jointes locales et les bases de données avec vues tableau, kanban, galerie, calendrier et graphique. Chaque bloc d’une colonne dispose de sa propre poignée. Fotion surveille les fichiers du coffre. La fusion manuelle des contenus reste à la charge de l’utilisateur. Les plugins Obsidian ne sont pas exécutés.
 
 Le Markdown Tiptap est encore annoncé en bêta. Les constructions non prises en charge (HTML complexe, extensions Obsidian, blocs personnalisés) peuvent être normalisées ou perdues dans la version éditée ; le fichier précédent reste dans `.history/`. L’historique n’est pas purgé automatiquement. L’accès à un dossier personnalisé nécessite de relancer le serveur avec `FOTION_VAULT`.
 
@@ -71,7 +71,7 @@ Chaque bloc propose un langage recherchable, la copie avec retour d’état, le 
 
 Le code reste dans des clôtures Markdown standard, allongées si l’extrait contient lui-même des clôtures. Quand une légende ou le retour à la ligne est défini, la ligne d’ouverture reçoit `fotion=` suivi d’un objet JSON encodé comme composant d’URL (`wrap`, `caption`). Les lecteurs externes peuvent ignorer ces propriétés de présentation ; supprimer ce suffixe les retire de Fotion sans supprimer le code.
 
-Les grammaires sont actuellement chargées avec l’éditeur : le build de cette étape représente environ 251 Ko gzip de JavaScript. Le chargement à la demande et les mesures en navigateur réel restent nécessaires pour l’objectif de légèreté.
+Les grammaires de coloration se chargent à la demande. Le texte reste modifiable si le chargement échoue.
 
 ## Recherche et liens entre pages
 
