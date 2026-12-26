@@ -478,7 +478,7 @@ test('each block knows the line it opens on, nested ones and those after code fe
 });
 
 test('an option is renamed, merged into another or removed, in the schema and in the values', async () => {
-  const { editOption, replaceOption } = await import('../../engine/fotionmark/index.ts');
+  const { editOption, moveOption, replaceOption } = await import('../../engine/fotionmark/index.ts');
   const options = [{ name: 'Urgent', color: 'red' }, { name: 'urgence', color: 'blue' }];
   assert.deepEqual(editOption(options, 'urgence', { name: 'Calme' }), [options[0], { name: 'Calme', color: 'blue' }]);
   assert.deepEqual(editOption(options, 'urgence', { name: 'Urgent' }), [options[0]]);
@@ -489,4 +489,9 @@ test('an option is renamed, merged into another or removed, in the schema and in
   assert.equal(replaceOption('urgence', 'urgence', 'Urgent'), 'Urgent');
   assert.equal(replaceOption('autre', 'urgence'), 'autre');
   assert.equal(replaceOption(undefined, 'undefined', 'x'), undefined);
+  // An order changes within a status group, whatever stands between.
+  const states = [{ name: 'A', color: 'gray' }, { name: 'B', color: 'blue', group: 'doing' as const }, { name: 'C', color: 'red', group: 'todo' as const }];
+  assert.deepEqual(moveOption(states, 'C', -1)?.map(o => o.name), ['C', 'B', 'A']);
+  assert.equal(moveOption(states, 'B', 1), undefined);
+  assert.equal(moveOption(states, 'absent', 1), undefined);
 });

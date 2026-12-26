@@ -249,9 +249,9 @@ Format FotionMark : [écriture YAML de chaque type](FOTIONMARK_TODO.md#types-de-
 - [ ] **FN-182** [PARTIEL] Titre et texte riche.
 - [ ] **FN-183** [PARTIEL] Nombre et formats numériques, devise, pourcentage.
 - [ ] **FN-184** [PARTIEL] Affichage numérique en nombre, barre ou anneau selon la référence.
-- [ ] **FN-185** [PARTIEL] Sélection simple avec options ordonnées et colorées.
+- [x] **FN-185** Sélection simple avec options ordonnées et colorées : « ⋯ » à côté d’une option change son nom, sa couleur et son ordre, que suivent les tris et les colonnes Kanban ([tests](../tests/unit/fotionmark.test.ts), [scénarios navigateur](../tests/e2e/database.spec.ts)).
 - [x] **FN-186** Sélection multiple avec création et fusion d’options : « ⋯ » à côté d’une option la renomme, la fusionne avec une autre, change sa couleur ou la supprime, dans toutes les pages de la base et sans déclencher d’automatisation ; les filtres et formules qui la citent sont signalés, pas réécrits ([tests](../tests/unit/fotionmark.test.ts), [scénario navigateur](../tests/e2e/database.spec.ts)).
-- [ ] **FN-187** [PARTIEL] Statut avec groupes et ordre des états.
+- [x] **FN-187** Statut avec groupes et ordre des états : « ⋯ » à côté d’une option change son nom, sa couleur, son groupe et son ordre, que suivent les tris et les colonnes Kanban ([tests](../tests/unit/fotionmark.test.ts), [scénarios navigateur](../tests/e2e/database.spec.ts)).
 - [ ] **FN-188** [PARTIEL] Date simple, intervalle, heure, fuseau et rappel : intervalle `début/fin` avec ou sans heure, sur plusieurs jours du calendrier ([tests](../tests/unit/formula.test.ts), [scénario navigateur](../tests/e2e/database.spec.ts)) ; restent fuseau et rappel.
 - [ ] **FN-189** [PARTIEL] Case à cocher.
 - [ ] **FN-190** [PARTIEL] URL, e-mail et téléphone avec action adaptée.

@@ -1973,3 +1973,19 @@ test('an option is renamed, recoloured, merged and removed in every row, without
   await expect(view.getByLabel('Genre de Une')).toHaveText('Panne');
   expect(Object.keys(await rows()).sort()).toEqual(['Deux', 'Trois', 'Une']);
 });
+
+test('the states of a status are ordered and change group from the option menu, and the sort follows', async ({ page }) => {
+  const base = await post(page, { title: 'Étapes', database: { properties: [{ id: 'etat', name: 'État', type: 'status', options: [{ name: 'Idée', color: 'gray', group: 'todo' }, { name: 'Prêt', color: 'blue', group: 'todo' }, { name: 'Fini', color: 'green', group: 'done' }] }] } });
+  for (const etat of ['Idée', 'Prêt', 'Fini']) await post(page, { title: `Page ${etat}`, parent: base.id, values: { etat } });
+  await createDocument(page, `::database-view{src=${base.id} sort="etat:asc"}`, 'Parcours');
+  const view = page.locator('.fm-database-view'), menu = page.locator('.option-picker'), states = view.locator('td .database-tag');
+  await expect(states).toHaveText(['Idée', 'Prêt', 'Fini']);
+  await view.getByLabel('État de Page Fini').click();
+  await menu.getByRole('button', { name: 'Modifier l’option Prêt' }).click();
+  await menu.getByRole('button', { name: '↑ Monter' }).click();
+  await expect(states).toHaveText(['Prêt', 'Idée', 'Fini']);
+  await expect(menu.getByRole('button', { name: '↑ Monter' })).toHaveCount(0);
+  await menu.getByRole('button', { name: 'En cours', exact: true }).click();
+  await expect(menu.getByRole('button', { name: 'En cours', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(async () => (await stored(page)).find(p => p.id === base.id)!.database!.properties[0].options).toEqual([{ name: 'Prêt', color: 'blue', group: 'doing' }, { name: 'Idée', color: 'gray', group: 'todo' }, { name: 'Fini', color: 'green', group: 'done' }]);
+});

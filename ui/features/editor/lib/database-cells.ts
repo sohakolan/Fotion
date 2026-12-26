@@ -189,6 +189,11 @@ function optionEditor(box: HTMLElement, target: Target, name: string, back: () =
       const button = item(text, () => { changeOption(target, name, change(id)); again(); }); button.setAttribute('aria-label', label); button.setAttribute('aria-pressed', String(id === current)); box.append(button);
     }
   };
+  const moves = ([['↑ Monter', -1], ['↓ Descendre', 1]] as const).flatMap(([label, step]) => {
+    const options = FotionMark.moveOption(property.options, name, step); if (!options) return [];
+    return item(label, () => { const { database } = fresh(target); if (database) target.host.update(database.id, { database: FotionMark.updateProperty(database.database, property.id, { options }) }); again(); });
+  });
+  if (moves.length) box.append(el('div', 'popover-heading', 'Ordre'), ...moves);
   if (property.type === 'status') choices('Groupe', statusGroups, option.group ?? 'todo', group => ({ group: group as FotionMark.PropertyOption['group'] }));
   choices('Couleur', textColors.map(color => [color.id, color.label] as const), option.color, color => ({ color }));
   // A status always has a state: without any, the default ones would come back.

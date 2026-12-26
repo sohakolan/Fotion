@@ -269,6 +269,16 @@ export function editOption(options: readonly PropertyOption[], name: string, cha
   return gone ? options.filter(option => option.name !== name) : options.map(option => option.name === name ? { ...option, ...change } : option);
 }
 
+/** The options with `name` one place up (-1) or down (1) among those of its status group; undefined when it is already at that end. */
+export function moveOption(options: readonly PropertyOption[], name: string, step: 1 | -1): PropertyOption[] | undefined {
+  const group = (option?: PropertyOption) => option?.group ?? 'todo', at = options.findIndex(option => option.name === name);
+  let to = at + step;
+  while (options[to] && group(options[to]) !== group(options[at])) to += step;
+  if (at < 0 || !options[to]) return undefined;
+  const next = [...options]; [next[at], next[to]] = [next[to], next[at]];
+  return next;
+}
+
 /** A stored value where the option `from` is now `to`, or is taken out; undefined when nothing is left. */
 export function replaceOption(value: unknown, from: string, to?: string): unknown {
   if (Array.isArray(value)) {
