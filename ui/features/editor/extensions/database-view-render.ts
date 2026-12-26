@@ -1,6 +1,6 @@
 import type { NodeView } from '@tiptap/pm/view';
 import type { NodeViewRendererProps } from '@tiptap/core';
-import { FotionMark, previewText, coverImage, type Page } from '../../../../engine';
+import { FotionMark, previewText, coverImage, viewTabs, addView, removeView, moveView, type Page } from '../../../../engine';
 import type { Transaction } from '@tiptap/pm/state';
 import { el, freeze, schemaOf, calcLabels, calcText, rollupText, formulaText, typeIcons, pill, valueEditor, propertyMenu, addPropertyMenu, openPopover, closePopover, store, formatDay, formatDateTime, localToday, monthNames, stepMonth, monthDays, dayInWeek, weekdays, type DatabaseHost } from '../lib/database-cells';
 
@@ -96,11 +96,53 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
         const pos = getPos(); if (typeof pos !== 'number') return;
         // The copy's view keeps this view's settings, but not its default template (a page of the original).
         const { template: _, ...kept } = attributes();
-        editor.view.dispatch(editor.state.tr.insert(pos + current.nodeSize, current.type.create({ ...current.attrs, attributes: { ...kept, src: copy.id } })));
+        const row = viewTabs(editor.state, pos);
+        editor.view.dispatch(editor.state.tr.insert(row ? row.pos + row.node.nodeSize : pos + current.nodeSize, current.type.create({ ...current.attrs, attributes: { ...kept, src: copy.id } })));
+      }
+
+      /** Applies a change of the row of tabs, then opens the tab at `index` (the row starts at `row`). */
+      function applyTabs(tr: Transaction | null, row: number, index: number) {
+        closePopover(); if (!tr || !editor.isEditable) return;
+        view.dispatch(tr);
+        requestAnimationFrame(() => (view.nodeDOM(row) as HTMLElement | null)?.querySelectorAll?.<HTMLElement>('[role="tab"]')[index]?.click());
+      }
+      function insertView(next: Record<string, string>, label: string | null = null) {
+        const pos = getPos(); if (typeof pos !== 'number') return;
+        const tabs = viewTabs(view.state, pos);
+        applyTabs(addView(view.state, pos, next, label), tabs?.pos ?? pos, (tabs?.index ?? 0) + 1);
+      }
+      /** « + » beside the view's name: another view of the same database, in a new tab. */
+      function addViewMenu(anchor: HTMLElement) {
+        openPopover(anchor, 'view-menu', box => {
+          box.append(el('div', 'popover-heading', 'Nouvelle vue'));
+          for (const [id, label, icon] of layouts) {
+            const button = el('button', 'kit-menu-item'); button.type = 'button'; button.append(el('span', 'database-type-icon', icon), label);
+            button.addEventListener('click', () => { const { src } = attributes(); insertView({ ...(src ? { src } : {}), ...(id === 'table' ? {} : { layout: id }) }); });
+            box.append(button);
+          }
+        });
+      }
+      /** The view's own actions: its name, a copy, its place among the tabs, and its removal. */
+      function viewActions(box: HTMLElement) {
+        const pos = getPos(); if (typeof pos !== 'number' || !editor.isEditable) return;
+        const tabs = viewTabs(view.state, pos), last = (tabs?.node.childCount ?? 1) - 1;
+        const name = el('input', 'database-menu-input'); name.value = current.attrs.label ?? ''; name.placeholder = 'Nom de la vue'; name.maxLength = 100; name.setAttribute('aria-label', 'Nom de la vue');
+        const rename = () => { const at = getPos(), label = name.value.trim() || null; if (typeof at === 'number' && label !== current.attrs.label) view.dispatch(view.state.tr.setNodeMarkup(at, undefined, { ...current.attrs, label })); };
+        name.addEventListener('keydown', event => { if (event.key === 'Enter') { rename(); closePopover(); } });
+        name.addEventListener('blur', rename);
+        box.append(name);
+        const action = (text: string, run: () => void) => { const button = el('button', 'kit-menu-item', text); button.type = 'button'; button.addEventListener('click', run); box.append(button); };
+        action('Dupliquer la vue', () => insertView({ ...attributes() }, current.attrs.label ? `${current.attrs.label} (copie)` : null));
+        if (tabs && tabs.index > 0) action('Déplacer la vue à gauche', () => applyTabs(moveView(view.state, pos, -1), tabs.pos, tabs.index - 1));
+        if (tabs && tabs.index < last) action('Déplacer la vue à droite', () => applyTabs(moveView(view.state, pos, 1), tabs.pos, tabs.index + 1));
+        // The database and its pages stay: only this way of showing them goes.
+        if (tabs) action('Supprimer la vue', () => applyTabs(removeView(view.state, pos), tabs.pos, Math.max(0, tabs.index - 1)));
+        box.append(el('div', 'popover-divider'));
       }
 
       function viewMenu(anchor: HTMLElement, database: Page) {
         openPopover(anchor, 'view-menu', box => {
+          viewActions(box);
           if (editor.isEditable && typeof database.database?.description !== 'string') {
             const describe = el('button', 'kit-menu-item', 'Ajouter une description'); describe.type = 'button';
             describe.addEventListener('click', () => { closePopover(); describing = true; render(); });
@@ -1128,10 +1170,16 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
         }
         const layout = layouts.find(([id]) => id === settings().layout) ?? layouts[0];
         const tabs = el('div', 'database-tabs'), tab = el('button', 'database-tab'); tab.type = 'button';
-        tab.append(el('span', 'database-type-icon', layout[2]), current.attrs.label || layout[1]);
+        // Among tabs the name is already in the row above.
+        const at = getPos(), grouped = typeof at === 'number' && !!viewTabs(editor.state, at);
+        tab.append(el('span', 'database-type-icon', layout[2]), grouped ? 'Options' : current.attrs.label || layout[1]);
         tab.setAttribute('aria-label', 'Options de la vue');
         tab.addEventListener('click', () => viewMenu(tab, database));
         tabs.append(tab);
+        if (editor.isEditable) {
+          const add = el('button', 'database-tab', '+'); add.type = 'button'; add.setAttribute('aria-label', 'Ajouter une vue');
+          add.addEventListener('click', () => addViewMenu(add)); tabs.append(add);
+        }
         const content = el('div', 'database-content');
         const body = () => {
           const shown = FotionMark.queryRows(rows, schemaOf(database), { filter: filters(), join: join(), sort: sorts(), search, order: FotionMark.rowOrder(database.database) });

@@ -2424,5 +2424,12 @@ textarea.database-wrap { display: block; resize: none; height: auto; min-height:
 /* Each text block reads in the direction of its own text (Arabic, Hebrew right to left), aligned to its start,
    without writing anything into the file (FN-036). */
 .prose :is(p, h1, h2, h3, li, blockquote, summary, td, th) { unicode-bidi: plaintext; text-align: start; }
+/* Several views of a database in one block, one tab each */
+.fm-database-views { margin: 8px 0; }
+.fm-database-views [hidden] { display: none !important; }
+.database-view-tabs { display: flex; gap: 2px; overflow-x: auto; padding: 2px; border-radius: var(--radius); background: var(--hover); }
+.database-view-tab { flex: none; max-width: 220px; height: 28px; padding: 0 12px; overflow: hidden; border-radius: var(--radius); color: var(--muted); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.database-view-tab[aria-selected="true"] { background: var(--panel); color: var(--text); box-shadow: 0 1px 2px #0002; }
+.database-view-tab:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
 /* A database view while its module loads (first one on the page): its place, so the page does not jump. */
 .fm-database-loading { min-height: 120px; }

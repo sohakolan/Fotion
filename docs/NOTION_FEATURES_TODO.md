@@ -112,7 +112,7 @@ Format FotionMark : [vocabulaire v1](FOTIONMARK_TODO.md#06-vocabulaire-v1-exista
 - [ ] **FN-081** Blocs synchronisés avec origine, occurrences et désynchronisation.
 - [ ] **FN-082** [PARTIEL] Boutons de page avec actions configurables.
 - [ ] **FN-083** Modèles de blocs réutilisables selon les mécanismes de la référence.
-- [ ] **FN-084** [PARTIEL] Blocs de bases de données intégrées et vues liées : bases en ligne (`/vue tableau`, kanban, liste, galerie, calendrier, graphique) et vues liées (`/vue liée`) ; reste le bloc à plusieurs vues (onglets, FN-202).
+- [ ] **FN-084** [PARTIEL] Blocs de bases de données intégrées et vues liées : bases en ligne (`/vue tableau`, kanban, liste, galerie, calendrier, graphique) et vues liées (`/vue liée`) ; plusieurs vues en onglets dans un même bloc (FN-202).
 - [ ] **FN-085** [PARTIEL] Marque-pages web avec titre, description et aperçu.
 - [ ] **FN-086** [PARTIEL] Blocs embarqués : vidéo, audio, PDF et contenus externes compatibles.
 - [x] **FN-087** Bloc de fichier téléchargeable.
@@ -273,7 +273,7 @@ Références : [S13](NOTION_REFERENCE.md#s13), [S20](NOTION_REFERENCE.md#s20), [
 
 Format FotionMark : [directive `::database-view`](FOTIONMARK_TODO.md#vues), FM-069 à FM-075 (disposition, filtres, tris, groupes, calculs).
 
-- [ ] **FN-202** Créer, nommer, dupliquer, réordonner et supprimer une vue.
+- [x] **FN-202** Créer, nommer, dupliquer, réordonner et supprimer une vue : onglets `:::database-views`, menu « Options » de chaque vue ([tests](../tests/unit/database-views.test.ts), [scénario navigateur](../tests/e2e/database.spec.ts)).
 - [ ] **FN-203** [PARTIEL] Vue tableau : colonnes redimensionnables, cellules éditables, pied de calcul.
 - [ ] **FN-204** [PARTIEL] Vue tableau : visibilité des propriétés et retour à la ligne.
 - [ ] **FN-205** [PARTIEL] Vue liste : propriétés affichées, icônes et densité : propriétés affichées choisies dans « Options de la vue » ; « Afficher l’icône de la page » (aussi Kanban, galerie, calendrier, flux) écrit `icons=false` quand décoché ([scénario navigateur](../tests/e2e/database.spec.ts)). Reste la densité.
@@ -293,7 +293,7 @@ Format FotionMark : [directive `::database-view`](FOTIONMARK_TODO.md#vues), FM-0
 - [ ] **FN-219** [PARTIEL] Groupement et sous-groupement avec ordre manuel ou calculé.
 - [ ] **FN-220** [PARTIEL] Masquer les groupes vides et déplier/replier les groupes.
 - [x] **FN-221** Rechercher uniquement dans la vue courante : « Rechercher » filtre la vue où il est ouvert, pas une autre vue de la même base sur la page, et n’est pas enregistré ([scénario navigateur](../tests/e2e/database.spec.ts)).
-- [ ] **FN-222** Conserver les paramètres propres à chaque vue.
+- [x] **FN-222** Conserver les paramètres propres à chaque vue : chaque vue garde ses attributs dans sa propre directive ([scénario navigateur](../tests/e2e/database.spec.ts)).
 - [x] **FN-223** Préremplir les valeurs d’une nouvelle entrée selon les filtres/groupes applicables : une ligne créée sous un filtre « = » ou « contient » (en mode « et ») prend sa valeur ; « + Nouvelle page » d’une colonne de tableau Kanban prend la valeur du groupe ([scénarios navigateur](../tests/e2e/database.spec.ts)).
 - [ ] **FN-224** [PARTIEL] Afficher comptages, sommes, moyennes et agrégations compatibles.
 - [ ] **FN-225** [PARTIEL] Gérer pagination/virtualisation et chargement des grandes bases.

@@ -855,6 +855,43 @@ test('a creation date column shows when each page was made and filters on it', a
   await expect(cell).toHaveAttribute('aria-readonly', 'true');
 });
 
+test('a database block holds several views as tabs, each with its own settings', async ({ page }) => {
+  const base = await post(page, { title: 'Tâches', database: { properties: [{ id: 'etat', name: 'État', type: 'status' }] } });
+  await post(page, { title: 'Écrire', parent: base.id, values: { etat: 'En cours' } });
+  const host = await createDocument(page, `::database-view{src=${base.id}}`, 'Onglets');
+  const blocks = page.locator('.fm-database-views'), tabs = blocks.getByRole('tab'), open = page.locator('.fm-database-view:visible'), menu = page.locator('.view-menu');
+  const content = async () => (await stored(page)).find(p => p.id === host.id)!.content;
+  await page.getByRole('button', { name: 'Ajouter une vue' }).click();
+  await menu.getByRole('button', { name: 'Kanban' }).click();
+  await expect(tabs).toHaveText(['Tableau', 'Kanban']);
+  await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+  await expect(open).toHaveCount(1);
+  await expect(open.locator('.database-card')).toHaveCount(1);
+
+  await open.getByRole('button', { name: 'Options de la vue' }).click();
+  await menu.getByLabel('Nom de la vue').fill('Suivi');
+  await menu.getByLabel('Nom de la vue').press('Enter');
+  await expect(tabs).toHaveText(['Tableau', 'Suivi']);
+  await tabs.nth(1).press('ArrowLeft');
+  await expect(tabs.nth(0)).toBeFocused();
+  await expect(open.locator('table')).toBeVisible();
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  expect((await content()).trim()).toBe(`:::database-views\n::database-view{src=${base.id}}\n::database-view[Suivi]{src=${base.id} layout=board}\n:::`);
+
+  await page.reload();
+  await expect(tabs).toHaveText(['Tableau', 'Suivi']);
+  await open.getByRole('button', { name: 'Options de la vue' }).click();
+  await menu.getByRole('button', { name: 'Déplacer la vue à droite' }).click();
+  await expect(tabs).toHaveText(['Suivi', 'Tableau']);
+  await open.getByRole('button', { name: 'Options de la vue' }).click();
+  await menu.getByRole('button', { name: 'Supprimer la vue' }).click();
+  await expect(blocks).toHaveCount(0);
+  await expect(open.locator('.database-card')).toHaveCount(1);
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  expect((await content()).trim()).toBe(`::database-view[Suivi]{src=${base.id} layout=board}`);
+  expect((await stored(page)).filter(p => p.parent === base.id)).toHaveLength(1);
+});
+
 test('a formula is written in its property menu, reports mistakes, and follows a renamed property', async ({ page }) => {
   const shop = await post(page, { title: 'Boutique', database: { properties: [{ id: 'prix', name: 'Prix', type: 'number' }, { id: 'total', name: 'Total', type: 'formula' }] } });
   await post(page, { title: 'Lampe', parent: shop.id, values: { prix: 10 } });

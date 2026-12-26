@@ -79,6 +79,11 @@ Retrait
 
 ::database-view{src=base.md}
 
+:::database-views
+::database-view[Suivi]{src=base.md layout=board}
+::database-view{src=base.md}
+:::
+
 ::video{src="https://www.youtube.com/watch?v=dQw4w9WgXcQ"}
 
 ::audio{src=attachments/abc-son.mp3}

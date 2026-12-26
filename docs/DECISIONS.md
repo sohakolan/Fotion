@@ -46,6 +46,8 @@ Ces choix touchent ce qui est écrit dans les fichiers `.md` du coffre. Une synt
 
 **Recommandation : A.** Lisible, chaque vue garde tous ses attributs actuels, un ancien fichier (vues seules) reste valide.
 
+**Retenu le 26 décembre 2026 : A.**
+
 ## D5 — Formules (FM-079, FN-195)
 
 **Besoin.** Le type Formule de Notion.

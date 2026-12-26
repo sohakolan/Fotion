@@ -11,3 +11,11 @@ export const databaseView = defineBlock({
   description: 'Vue d’une base de données : ses lignes sont des pages.',
   attributes: { src: { type: 'page' }, layout: { type: 'enum', values: ['table', 'board', 'list', 'gallery', 'calendar', 'chart', 'feed', 'form'], default: 'table' }, groupBy: { type: 'string', maxLength: 64 }, dateProperty: { type: 'string', maxLength: 64 }, filter: { type: 'string', maxLength: 2000 }, sort: { type: 'string', maxLength: 500 }, properties: { type: 'string', maxLength: 2000 }, calc: { type: 'string', maxLength: 2000 }, hideEmpty: { type: 'boolean' }, cardSize: { type: 'enum', values: ['small', 'medium', 'large'], default: 'medium' }, columnWidths: { type: 'string', maxLength: 2000 }, limit: { type: 'enum', values: ['10', '25', '50', '100'], default: '50' }, wrap: { type: 'boolean' }, icons: { type: 'boolean' }, hiddenGroups: { type: 'string', maxLength: 2000 }, cover: { type: 'string', maxLength: 64 }, template: { type: 'page' }, scale: { type: 'enum', values: ['month', 'week'], default: 'month' }, chartType: { type: 'enum', values: ['bar', 'line', 'donut'], default: 'bar' }, chartValue: { type: 'string', maxLength: 80 }, required: { type: 'string', maxLength: 2000 } },
 });
+
+/** Several views in one block, one tab each: `:::database-views` holding `::database-view` lines. The open tab is not saved. */
+export const databaseViews = defineBlock({
+  name: 'database-views', form: 'container', version: 1,
+  description: 'Regroupe des vues de bases de données en onglets.',
+  attributes: {},
+  content: { kind: 'blocks', blocks: ['database-view'], min: 1 },
+});
