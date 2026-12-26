@@ -3054,3 +3054,82 @@ test('typing is saved by itself, before leaving the page, and survives a reload 
   await page.unroute('**/api/pages/**'); await page.reload();
   await expect(prose).toHaveText('Un deux trois'); await expect.poll(text).toBe('Un deux trois');
 });
+
+const contentOf = async (page: Page) => { const id = decodeURIComponent(new URL(page.url()).hash.slice(1)); return (await allPages(page)).find(p => p.id === id)!.content.trim(); };
+/** A caret placed by the browser is read by the editor a moment later. */
+const press = async (page: Page, ...keys: string[]) => { for (const key of keys) { await page.keyboard.press(key); await page.waitForTimeout(60); } };
+
+test('every Markdown shortcut makes its block or its style, and is saved as that Markdown (FN-058)', async ({ page }) => {
+  test.setTimeout(90_000); // Seventeen pages, one after the other.
+  for (const [typed, saved] of [
+    ['# Un', '# Un'], ['## Deux', '## Deux'], ['### Trois', '### Trois'], ['- puce', '- puce'], ['* puce', '- puce'], ['+ puce', '- puce'], ['1. un', '1. un'], ['[] tâche', '- [ ] tâche'], ['[ ] tâche', '- [ ] tâche'], ['[x] faite', '- [x] faite'],
+    ['" cité', '> cité'], ['``` code', '```\ncode\n```'], ['un **gras** ici', 'un **gras** ici'], ['un *italique* ici', 'un *italique* ici'], ['un `code` ici', 'un `code` ici'], ['un ~barré~ ici', 'un ~~barré~~ ici'],
+  ]) {
+    await createDocument(page, '', 'Raccourcis Markdown');
+    await page.locator('.prose').click(); await page.keyboard.type(typed);
+    await expect.poll(() => contentOf(page), typed).toBe(saved);
+  }
+  await createDocument(page, '', 'Raccourcis Markdown');
+  await page.locator('.prose').click(); await page.keyboard.type('---');
+  await expect(page.locator('.prose hr')).toHaveCount(1); await page.keyboard.type('dessous');
+  await expect.poll(() => contentOf(page)).toBe('---\n\ndessous');
+});
+
+test('Enter splits a block at the caret, Backspace at its start merges it back, keeping styles (FN-025, FN-026)', async ({ page }) => {
+  await createDocument(page, 'Début **gras** fin\n\n## Titre\n\nSuite');
+  const prose = page.locator('.prose');
+  await prose.locator('p').first().click({ position: { x: 5, y: 12 } }); await press(page, 'Home', ...Array(8).fill('ArrowRight'), 'Enter');
+  await expect(prose.locator('p')).toHaveText(['Début gr', 'as fin', 'Suite']); await expect(prose.locator('strong')).toHaveText(['gr', 'as']);
+  await press(page, 'Backspace');
+  await expect.poll(() => contentOf(page)).toBe('Début **gras** fin\n\n## Titre\n\nSuite');
+  // At the start of a heading, Backspace first gives plain text, then joins the block above.
+  await prose.locator('h2').click({ position: { x: 5, y: 12 } }); await press(page, 'Home', 'Backspace');
+  await expect.poll(() => contentOf(page)).toBe('Début **gras** fin\n\nTitre\n\nSuite');
+  await press(page, 'Backspace'); await expect.poll(() => contentOf(page)).toBe('Début **gras** finTitre\n\nSuite');
+  // Delete at the end brings the next block up.
+  await press(page, 'End', 'Delete'); await expect.poll(() => contentOf(page)).toBe('Début **gras** finTitreSuite');
+  await press(page, 'ControlOrMeta+z'); await expect.poll(() => contentOf(page)).toBe('Début **gras** finTitre\n\nSuite');
+});
+
+test('text, one block and several blocks are three selections, extended by click or keyboard (FN-028, FN-029)', async ({ page }) => {
+  await createDocument(page, 'Premier bloc\n\nDeuxième bloc\n\nTroisième bloc');
+  const lines = page.locator('.prose > p'), blocks = page.locator('.prose .block-selected'), selected = () => page.evaluate(() => getSelection()!.toString());
+  await lines.first().click({ position: { x: 2, y: 12 } }); await press(page, 'Home', 'Shift+ArrowRight', 'Shift+ArrowRight', 'Shift+ArrowRight');
+  expect(await selected()).toBe('Pre'); await expect(blocks).toHaveCount(0);
+  await lines.first().click({ position: { x: 88, y: 12 }, modifiers: ['Shift'] });
+  await expect.poll(selected).toMatch(/^Premier blo?c?$/); await expect(blocks).toHaveCount(0);
+  await press(page, 'Escape'); await expect(blocks).toHaveText(['Premier bloc']);
+  await press(page, 'ArrowDown'); await expect(blocks).toHaveText(['Deuxième bloc']);
+  await press(page, 'Shift+ArrowDown'); await expect(blocks).toHaveText(['Deuxième bloc', 'Troisième bloc']);
+  await press(page, 'Shift+ArrowUp', 'Shift+ArrowUp'); await expect(blocks).toHaveText(['Premier bloc', 'Deuxième bloc']);
+  await press(page, 'Enter'); await expect(blocks).toHaveCount(0); await page.keyboard.type('!');
+  await expect(lines).toHaveText(['Premier bloc!', 'Deuxième bloc', 'Troisième bloc']);
+});
+
+test('lists nest with their own bullets and numbers; a task keeps its state; quotes hold several paragraphs (FN-062 to FN-068)', async ({ page }) => {
+  const source = '# A\n\n## B\n\n### C\n\n- un\n  - deux\n    - trois\n\n1. premier\n   1. dedans\n   2. encore\n2. second\n\n- [x] faite\n- [ ] à faire\n\n> Citation\n>\n> sur deux paragraphes\n\n---\n\nFin';
+  await createDocument(page, source);
+  const prose = page.locator('.prose'), size = (selector: string) => prose.locator(selector).first().evaluate(node => parseFloat(getComputedStyle(node).fontSize));
+  expect(await size('h1')).toBeGreaterThan(await size('h2')); expect(await size('h2')).toBeGreaterThan(await size('h3')); expect(await size('h3')).toBeGreaterThan(await size('p'));
+  await expect(prose.locator('blockquote p')).toHaveText(['Citation', 'sur deux paragraphes']); await expect(prose.locator('hr')).toBeVisible();
+  const kind = (text: string) => prose.locator('li', { hasText: text }).last().evaluate(node => getComputedStyle(node).listStyleType);
+  expect(new Set([await kind('un'), await kind('deux'), await kind('trois')]).size).toBe(3); expect(await kind('second')).not.toBe(await kind('dedans'));
+  await prose.getByRole('checkbox').nth(1).click();
+  await expect.poll(() => contentOf(page)).toBe(source.replace('- [ ] à faire', '- [x] à faire'));
+  await page.reload(); await expect(prose.getByRole('checkbox').nth(1)).toBeChecked();
+});
+
+test('the alternative text of an image is written in its Markdown (FN-117)', async ({ page }) => {
+  const flag = `data:image/svg+xml;base64,${Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270"><rect width="480" height="270" fill="#0b6e4f"/></svg>').toString('base64')}`;
+  await createDocument(page, `Avant\n\nUn peu\n\n![Ancien](${flag})`);
+  const image = page.locator('.prose img').first(), open = page.getByRole('button', { name: 'Texte alternatif de l’image' }), field = page.getByRole('textbox', { name: 'Texte alternatif' });
+  const saves: string[] = []; page.on('request', request => { if (request.method() === 'PUT') saves.push(request.url()); });
+  await image.hover(); await open.click(); await expect(field).toHaveValue('Ancien');
+  await page.waitForTimeout(800); expect(saves).toEqual([]);
+  await page.screenshot({ path: test.info().outputPath('image-alt.png') });
+  await field.fill('Drapeau vert'); await page.keyboard.press('Enter');
+  await expect(image).toHaveAttribute('alt', 'Drapeau vert'); await expect(field).toBeHidden();
+  await expect.poll(() => contentOf(page)).toContain('![Drapeau vert](data:');
+  await image.hover(); await open.click(); await field.fill('Abandonné'); await page.keyboard.press('Escape');
+  await expect(field).toBeHidden(); await expect(image).toHaveAttribute('alt', 'Drapeau vert');
+});

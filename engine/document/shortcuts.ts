@@ -229,6 +229,11 @@ export const NotionShortcuts = Extension.create({
         editor.view.dispatch(editor.state.tr.setSelection(TextSelection.near(editor.state.doc.resolve(selection.headBlock + head.nodeSize - 1), -1)));
         return true;
       },
+      // At the start of a heading, Backspace gives plain text first (Notion); a second one joins the block above.
+      Backspace: () => {
+        const { $from, empty } = editor.state.selection;
+        return empty && $from.parentOffset === 0 && $from.parent.type.name === 'heading' && editor.commands.setParagraph();
+      },
       'Mod-d': () => { const tr = duplicateBlocks(editor.state); if (tr) editor.view.dispatch(tr); return !!tr; },
       ArrowUp: () => step(-1),
       ArrowDown: () => step(1),

@@ -221,7 +221,9 @@ export default function App() {
   }
   /** `quiet`: neither a step of ⌘Z nor the start of an automation. */
   function update(patch: Partial<PageEdit>, id = activeId(), quiet = false) {
-    const keys = Object.keys(patch), page = pages().find(p => p.id === id);
+    const keys = Object.keys(patch) as (keyof PageEdit)[], page = pages().find(p => p.id === id);
+    // Nothing new (the editor adds an empty last line on screen, never in the file): no save, no version.
+    if (page && keys.every(key => patch[key] === page[key])) return;
     if (!quiet && !replaying && page && keys.length && keys.every(key => undoableKeys.includes(key))) {
       const last = settingsPast.at(-1), now = Date.now();
       if (last && last.id === id && last.keys === keys.join() && now - last.at < 800) last.at = now;

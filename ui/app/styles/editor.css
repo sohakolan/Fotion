@@ -327,6 +327,11 @@
   margin: 20px 0 4px;
 }
 
+/* Nested numbers follow Notion: 1, a, i, then again; a list that names its own style keeps it. */
+.prose ol ol:not([type]), .prose ol ol ol ol ol:not([type]) { list-style-type: lower-alpha; }
+.prose ol ol ol:not([type]), .prose ol ol ol ol ol ol:not([type]) { list-style-type: lower-roman; }
+.prose ol ol ol ol:not([type]) { list-style-type: decimal; }
+
 .prose ul,
 .prose ol {
   margin: 0;
@@ -2212,6 +2217,7 @@ h3) {
 }
 
 .prose .image-block:hover .image-controls,
+.prose .image-controls:focus-within,
 .prose .image-block.image-resizing .image-controls {
   opacity: 1;
   visibility: visible;
@@ -2227,6 +2233,9 @@ h3) {
   color: var(--icon);
   cursor: pointer;
 }
+
+.prose .image-controls .image-alt-button { font-size: 11px; font-weight: 600; }
+.prose .image-controls .image-alt { width: 220px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--hover); color: var(--text); font-size: 13px; }
 
 .prose .image-controls button:hover {
   background: var(--hover);

@@ -95,7 +95,28 @@ export const ImageView = imageExtension().extend({
       original.className = 'image-original'; original.target = '_blank'; original.rel = 'noopener';
       original.setAttribute('aria-label', 'Afficher l’original');
       original.href = (node.attrs.src as string) || '#';
-      controls.append(alignButton, ...presetButtons, captionButton, original);
+      // Alternative text, read aloud in place of the image: the `![…]` of the Markdown.
+      const altInput = document.createElement('input'); altInput.className = 'image-alt'; altInput.hidden = true;
+      altInput.placeholder = 'Décrire l’image…'; altInput.setAttribute('aria-label', 'Texte alternatif');
+      const altButton = document.createElement('button'); altButton.type = 'button'; altButton.className = 'image-alt-button'; altButton.textContent = 'ALT';
+      altButton.disabled = !editor.isEditable; altButton.setAttribute('aria-label', 'Texte alternatif de l’image'); altButton.title = 'Texte alternatif';
+      altButton.addEventListener('click', event => {
+        event.preventDefault(); event.stopPropagation();
+        altInput.value = (current.attrs.alt as string) || ''; altInput.hidden = false; altInput.focus(); altInput.select();
+      });
+      const closeAlt = (save: boolean) => {
+        if (altInput.hidden) return;
+        altInput.hidden = true;
+        const alt = altInput.value.replace(/\s+/g, ' ').trim();
+        if (save && alt !== ((current.attrs.alt as string) || '')) setNodeAttrs({ alt });
+      };
+      altInput.addEventListener('blur', () => closeAlt(true));
+      altInput.addEventListener('keydown', event => {
+        event.stopPropagation();
+        if (event.isComposing || !['Enter', 'Escape'].includes(event.key)) return;
+        event.preventDefault(); closeAlt(event.key === 'Enter'); editor.view.focus();
+      });
+      controls.append(alignButton, ...presetButtons, captionButton, altButton, altInput, original);
       dom.append(controls);
       const caption = document.createElement('figcaption'); caption.className = 'image-caption'; dom.append(caption);
       image.src = (node.attrs.src as string) || '';

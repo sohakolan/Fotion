@@ -41,11 +41,11 @@ Références : [S01](NOTION_REFERENCE.md#s01), [S02](NOTION_REFERENCE.md#s02), [
 
 Références : [S01](NOTION_REFERENCE.md#s01), [S05](NOTION_REFERENCE.md#s05).
 
-- [ ] **FN-025** [PARTIEL] Saisir, modifier et effacer du texte sans perte de sélection ni saut de défilement.
-- [ ] **FN-026** [PARTIEL] Insérer un paragraphe, scinder un bloc avec Entrée et fusionner avec Retour arrière.
+- [x] **FN-025** Saisir, modifier et effacer du texte sans perte de sélection ni saut de défilement ([scénario navigateur](../tests/e2e/editor.spec.ts)).
+- [x] **FN-026** Insérer un paragraphe, scinder un bloc avec Entrée et fusionner avec Retour arrière : au début d’un titre, Retour arrière donne d’abord du texte, puis rejoint le bloc du dessus ; Suppr en fin de bloc remonte le suivant ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [ ] **FN-027** [PARTIEL] Reproduire Entrée et Maj+Entrée dans chaque type de bloc et à ses frontières.
-- [ ] **FN-028** [PARTIEL] Distinguer sélection de texte, sélection d’un bloc et sélection de plusieurs blocs.
-- [ ] **FN-029** [PARTIEL] Étendre une sélection avec Maj+clic, Maj+flèches et navigation au clavier.
+- [x] **FN-028** Distinguer sélection de texte, sélection d’un bloc et sélection de plusieurs blocs ([scénario navigateur](../tests/e2e/editor.spec.ts)).
+- [x] **FN-029** Étendre une sélection avec Maj+clic, Maj+flèches et navigation au clavier ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [x] **FN-030** Sélectionner un ensemble de blocs en traçant un rectangle dans la marge.
 - [x] **FN-031** Couper, copier, coller et dupliquer une sélection multibloc.
 - [x] **FN-032** Conserver un presse-papiers structuré entre pages et fenêtres de Fotion.
@@ -79,7 +79,7 @@ Références : [S01](NOTION_REFERENCE.md#s01), [S03](NOTION_REFERENCE.md#s03), [
 - [x] **FN-055** Ouvrir un sélecteur de blocs avec le bouton + dans la marge ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [ ] **FN-056** [PARTIEL] Transformer un bloc sans perdre son texte ; couvrir tous les couples de conversion compatibles. Raccourcis Cmd+Option+0…8 vérifiés sur les 81 couples (texte, titres 1-3, tâches, puces, numérotée, dépliante, code) : texte et gras gardés hors code, une seule annulation rend le bloc d’origine, mêmes refus que le menu (liste ou code ↔ dépliante). Corrigé : un raccourci vers le type de liste ou de code actuel la supprimait ; Texte et Titres ne convertissaient pas une liste dépliante ; une liste convertie en texte demandait deux annulations ; après une annulation, un clic sur le titre d’une liste dépliante faisait perdre le focus à l’éditeur (Cmd+Z sans effet) ([scénario navigateur](../tests/e2e/editor.spec.ts)). Menu « Transformer en » vérifié sur les 110 couples avec citation et encadré : les 98 permis gardent texte et gras (hors code) et s’annulent en une fois ; les 12 grisés sont exactement ceux d’une liste dépliante avec un bloc qui ne peut pas garder son contenu (listes, code, citation, encadré). Reste : la conversion de plusieurs blocs (FN-057) et les blocs avancés (équation, colonnes).
 - [x] **FN-057** Convertir plusieurs blocs à la fois et expliquer les conversions impossibles : une sélection de blocs de types différents (titre, puce, citation) change de type d’un coup, gras gardé, et une seule annulation les rend tous ; chaque conversion grisée dit pourquoi dans les termes des blocs concernés (« Une liste dépliante devient du texte ou un titre… », « Seuls un texte ou un titre deviennent une liste dépliante », « Seul un bloc hors d’une liste ou d’une colonne devient une page », « Cette conversion se fait un bloc à la fois ») ; la poignée d’une rangée de colonnes représente toute la rangée : ses conversions sont grisées avec la marche à suivre (avant, « Titre 1 » changeait le bloc du curseur et « Page » emportait toute la rangée, quel que soit le bloc pointé) ([scénarios navigateur](../tests/e2e/editor.spec.ts)). Connu : la poignée ne descend pas dans les colonnes ni dans le corps d’une liste dépliante (Notion en donne une à chaque bloc).
-- [ ] **FN-058** [PARTIEL] Reconnaître les raccourcis Markdown de tous les blocs pris en charge.
+- [x] **FN-058** Reconnaître les raccourcis Markdown de tous les blocs pris en charge : `#`, `##`, `###`, `-`, `*`, `+`, `1.`, `[]`, `[x]`, `>`, `"`, ` ``` `, `---`, et `**`, `*`, `` ` ``, `~` dans le texte ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [x] **FN-059** Exposer les actions de suppression, duplication, couleur et déplacement dans / quand la référence les propose.
 - [ ] **FN-060** [PARTIEL] Gérer les raccourcis macOS/Windows/Linux avec des libellés adaptés.
 - [x] **FN-061** Afficher un compteur de mots et de caractères pour une sélection et une page.
@@ -90,13 +90,13 @@ Références : [S01](NOTION_REFERENCE.md#s01), [S04](NOTION_REFERENCE.md#s04), [
 
 Format FotionMark : [vocabulaire v1](FOTIONMARK_TODO.md#06-vocabulaire-v1-existant--p0p1), [formats hérités](FOTIONMARK_TODO.md#05-formats-hérités--p1), [blocs synchronisés et boutons](FOTIONMARK_TODO.md#09-blocs-synchronisés-boutons-et-automations--p1p2).
 
-- [ ] **FN-062** [PARTIEL] Paragraphe de texte riche.
-- [ ] **FN-063** [PARTIEL] Titres H1, H2 et H3.
-- [ ] **FN-064** [PARTIEL] Listes à puces et listes numérotées.
-- [ ] **FN-065** [PARTIEL] Tâches cochables avec état conservé lors d’un déplacement.
-- [ ] **FN-066** [PARTIEL] Numérotation continue, reprise et niveaux de listes imbriquées.
-- [ ] **FN-067** [PARTIEL] Citations, y compris plusieurs paragraphes.
-- [ ] **FN-068** [PARTIEL] Séparateur horizontal.
+- [x] **FN-062** Paragraphe de texte riche ([scénario navigateur](../tests/e2e/editor.spec.ts)).
+- [x] **FN-063** Titres H1, H2 et H3 ([scénario navigateur](../tests/e2e/editor.spec.ts)).
+- [x] **FN-064** Listes à puces et listes numérotées ([scénario navigateur](../tests/e2e/editor.spec.ts)).
+- [x] **FN-065** Tâches cochables avec état conservé lors d’un déplacement ([scénario navigateur](../tests/e2e/editor.spec.ts)).
+- [x] **FN-066** Numérotation continue, reprise et niveaux de listes imbriquées : 1, a, i selon le niveau ([scénario navigateur](../tests/e2e/editor.spec.ts)).
+- [x] **FN-067** Citations, y compris plusieurs paragraphes ([scénario navigateur](../tests/e2e/editor.spec.ts)).
+- [x] **FN-068** Séparateur horizontal ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [ ] **FN-069** [PARTIEL] Encadrés : icône et couleurs personnalisables ; terminer conversions et variantes d’icônes.
 - [ ] **FN-070** [PARTIEL] Listes dépliantes : terminer sélection, édition du résumé et interactions imbriquées.
 - [x] **FN-071** Titres dépliants H1/H2/H3.
@@ -155,7 +155,7 @@ Références : [S06](NOTION_REFERENCE.md#s06).
 - [x] **FN-114** Importer une image locale et copier le fichier dans le coffre.
 - [x] **FN-115** Coller une capture d’écran et déposer plusieurs images.
 - [ ] **FN-116** [PARTIEL] Redimensionner et aligner une image.
-- [ ] **FN-117** [PARTIEL] Ajouter une légende et un texte alternatif.
+- [x] **FN-117** Ajouter une légende et un texte alternatif : la légende sous l’image, le texte alternatif par « ALT » (le `![…]` du Markdown) ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [ ] **FN-118** [PARTIEL] Remplacer, télécharger et ouvrir une image en grand.
 - [ ] **FN-119** Recadrer/repositionner lorsque la référence l’autorise.
 - [ ] **FN-120** Afficher une galerie de sélection d’images et les sources de couverture disponibles.
