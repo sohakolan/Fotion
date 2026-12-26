@@ -2819,6 +2819,7 @@ test('pages nest at several levels, fold, reorder, change parent and go back to 
   await expect.poll(async () => (await at(last.id)).order! < (await at(other.id)).order!).toBe(true);
   const names = (await tree.locator('.page-row').allTextContents()).map(text => text.trim());
   expect(names.indexOf('Voisine B')).toBeLessThan(names.indexOf('Voisine A'));
+  await expect(page.getByRole('status')).toContainText('Page déplacée'); await expect(page.locator('.save-status')).toHaveText('Enregistré');
   // Another parent, by dropping it in the middle of a row.
   await row('Voisine A').dragTo(row('Niveau 2'));
   await expect.poll(async () => (await at(other.id)).parent).toBe(two.id);
@@ -2859,4 +2860,110 @@ test('Enter in the title of a page opened beside goes to its text', async ({ pag
   await peek.getByLabel('Titre de la page', { exact: true }).click();
   await page.keyboard.press('End'); await page.keyboard.type(' une'); await page.keyboard.press('Enter'); await page.keyboard.type('Son texte');
   await expect.poll(async () => { const saved = (await allPages(page)).find(p => p.id === line.id)!; return [saved.title, saved.content.trim()]; }).toEqual(['Ligne une', 'Son texte']);
+});
+
+test('a web link opens in a new tab, shows its address on hover, is copied, changed and removed (FN-046, FN-047)', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await context.route('https://exemple.fr/**', route => route.fulfill({ contentType: 'text/html', body: 'Site' }));
+  await createDocument(page, 'Voir [le site](https://exemple.fr/a) puis la suite.\n\nMot');
+  const prose = page.locator('.prose'), link = prose.getByRole('link', { name: 'le site' }), saved = page.locator('.save-status');
+  const [opened] = await Promise.all([context.waitForEvent('page'), link.click()]);
+  expect(opened.url()).toBe('https://exemple.fr/a'); await opened.close();
+  await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue('Recette navigateur');
+  await page.mouse.move(5, 500); await link.hover();
+  const card = page.getByRole('group', { name: 'Lien', exact: true });
+  await expect(card).toContainText('exemple.fr/a');
+  await page.screenshot({ path: test.info().outputPath('link-hover.png') });
+  await card.getByRole('button', { name: 'Copier' }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('https://exemple.fr/a');
+  await page.mouse.move(5, 500); await link.hover();
+  await card.getByRole('button', { name: 'Modifier' }).click();
+  const field = page.locator('#link-url');
+  await expect(field).toHaveValue('https://exemple.fr/a');
+  await field.fill('pas une adresse'); await page.keyboard.press('Enter');
+  await expect(page.locator('.field-error')).toBeVisible();
+  await field.fill('exemple.fr/b'); await page.keyboard.press('Enter');
+  await expect(link).toHaveAttribute('href', 'https://exemple.fr/b'); await expect(link).toHaveText('le site');
+  // On a selected word, from the keyboard; the form offers no removal where there is no link.
+  await prose.getByText('Mot', { exact: true }).dblclick({ position: { x: 12, y: 12 } }); await page.waitForTimeout(150); await page.keyboard.press('ControlOrMeta+k');
+  await expect(page.getByRole('button', { name: 'Supprimer le lien' })).toHaveCount(0);
+  await field.fill('nom@exemple.fr'); await page.keyboard.press('Enter');
+  await expect(prose.getByRole('link', { name: 'Mot' })).toHaveAttribute('href', 'mailto:nom@exemple.fr');
+  // Without a selection, the address is written.
+  await page.keyboard.press('End'); await page.waitForTimeout(150); await page.keyboard.press('Enter'); await page.keyboard.press('ControlOrMeta+k');
+  await field.fill('https://exemple.fr/c'); await page.keyboard.press('Enter');
+  await expect(prose.getByRole('link', { name: 'https://exemple.fr/c' })).toBeVisible();
+  await page.keyboard.type(' fin ');
+  await expect(prose.locator('p').last()).toHaveText('https://exemple.fr/c fin');
+  await expect(prose.getByRole('link', { name: 'https://exemple.fr/c' })).toHaveText('https://exemple.fr/c');
+  // A page chosen by its name, still without a selection.
+  await page.keyboard.press('ControlOrMeta+k'); await field.fill('Premiers pas');
+  await page.locator('.link-page-options').getByRole('button', { name: 'Premiers pas' }).click();
+  await page.keyboard.type(' après');
+  await expect(prose.getByRole('link', { name: 'Premiers pas', exact: true })).toHaveAttribute('href', /^\.\//);
+  await page.mouse.move(5, 500); await link.hover(); await card.getByRole('button', { name: 'Modifier' }).click();
+  await page.getByRole('button', { name: 'Supprimer le lien' }).click();
+  await expect(link).toHaveCount(0); await expect(prose).toContainText('Voir le site puis la suite.');
+  await expect(saved).toHaveText('Enregistré');
+  const text = (await allPages(page)).find(p => p.content.includes('Voir le site'))!.content;
+  expect(text).toContain('[Mot](mailto:nom@exemple.fr)');
+});
+
+test('the bar over a selection applies and removes each style; clearing removes them all (FN-044, FN-050, FN-051)', async ({ page }) => {
+  await createDocument(page, 'Avant milieu après');
+  const prose = page.locator('.prose'), bar = page.getByRole('toolbar', { name: 'Mise en forme' }), content = async () => { const id = decodeURIComponent(new URL(page.url()).hash.slice(1)); return (await allPages(page)).find(p => p.id === id)!.content.trim(); };
+  await expect(bar).toHaveCount(0);
+  await prose.locator('p').dblclick({ position: { x: 66, y: 12 } });
+  await expect(bar).toBeVisible();
+  const box = (await bar.boundingBox())!, line = (await prose.locator('p').boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(line.y + 4);
+  for (const [name, key, tag] of [['Gras', 'b', 'strong'], ['Italique', 'i', 'em'], ['Souligné', 'u', 'u'], ['Barré', 'Shift+s', 's'], ['Code en ligne', 'e', 'code']]) {
+    const button = bar.getByRole('button', { name, exact: true }), styled = prose.locator(tag);
+    await button.click(); await expect(styled).toHaveText('milieu'); await expect(button).toHaveAttribute('aria-pressed', 'true');
+    await button.click(); await expect(styled).toHaveCount(0); await expect(button).toHaveAttribute('aria-pressed', 'false');
+    await page.keyboard.press(`ControlOrMeta+${key}`); await expect(styled).toHaveText('milieu');
+    await page.keyboard.press(`ControlOrMeta+${key}`); await expect(styled).toHaveCount(0);
+  }
+  for (const name of ['Gras', 'Italique', 'Souligné', 'Barré']) await bar.getByRole('button', { name, exact: true }).click();
+  await expect.poll(content).not.toBe('Avant milieu après');
+  await bar.getByRole('button', { name: 'Effacer la mise en forme' }).click();
+  await expect.poll(content).toBe('Avant milieu après');
+  await page.keyboard.press('ArrowRight'); await expect(bar).toHaveCount(0);
+});
+
+test('the last colour comes back with its shortcut, also after a reload (FN-049)', async ({ page }) => {
+  await createDocument(page, 'Premier\n\nSecond\n\nTroisième');
+  const prose = page.locator('.prose');
+  // In the blank after a line, a double click selects no word: no bar.
+  await prose.getByText('Premier').dblclick({ position: { x: 400, y: 12 } });
+  await expect(page.getByRole('toolbar', { name: 'Mise en forme' })).toHaveCount(0);
+  await prose.getByText('Premier').dblclick({ position: { x: 12, y: 12 } });
+  await page.getByRole('button', { name: 'Couleur du texte et du fond' }).click();
+  await page.getByRole('menuitemradio', { name: 'Rouge — fond', exact: true }).click();
+  await prose.getByText('Second').dblclick({ position: { x: 12, y: 12 } }); await page.waitForTimeout(150); await page.keyboard.press('ControlOrMeta+Shift+h');
+  await expect(prose.locator('[data-fotion-background="red"]')).toHaveText(['Premier', 'Second']);
+  await expect(page.locator('.save-status')).toHaveText('Enregistré'); await page.reload();
+  await prose.getByText('Troisième').dblclick({ position: { x: 12, y: 12 } }); await page.waitForTimeout(150); await page.keyboard.press('ControlOrMeta+Shift+h');
+  await expect(prose.locator('[data-fotion-background="red"]')).toHaveText(['Premier', 'Second', 'Troisième']);
+});
+
+test('the slash menu finds by alias, is walked with the arrows and lists the last commands first; + opens it under a block (FN-052 to FN-055)', async ({ page }) => {
+  await createDocument(page, 'Un\n\nDeux');
+  const prose = page.locator('.prose'), menu = page.locator('.slash-menu'), chosen = menu.locator('.chosen');
+  await prose.getByText('Deux').click(); await page.keyboard.press('End'); await page.waitForTimeout(150); await page.keyboard.press('Enter'); await page.keyboard.type('/');
+  const first = await chosen.textContent();
+  await page.keyboard.press('ArrowDown'); expect(await chosen.textContent()).not.toBe(first);
+  await page.keyboard.press('ArrowUp'); await expect(chosen).toHaveText(first!);
+  await page.keyboard.press('ArrowUp'); await expect(chosen).toBeInViewport(); expect(await chosen.textContent()).not.toBe(first);
+  await page.keyboard.press('Escape'); await expect(menu).toHaveCount(0); await expect(prose.locator('p').last()).toHaveText('/');
+  await page.keyboard.press('Backspace');
+  for (const alias of ['todo', 'divider', 'quote', 'citation']) { await page.keyboard.type('/' + alias); await expect(menu.getByRole('option').first()).toBeVisible(); for (let i = 0; i <= alias.length; i++) await page.keyboard.press('Backspace'); }
+  await page.keyboard.type('/quote'); await page.keyboard.press('Enter'); await page.keyboard.type('Cité');
+  await expect(prose.locator('blockquote')).toHaveText('Cité');
+  await prose.getByText('Un', { exact: true }).hover();
+  await page.getByRole('button', { name: /Ajouter un bloc/ }).click();
+  await expect(menu).toBeVisible();
+  await expect(menu.locator('.slash-group').first()).toHaveText('Récemment utilisés'); await expect(menu.getByRole('option').first()).toContainText('Citation');
+  await page.keyboard.type('h1'); await page.keyboard.press('Enter'); await page.keyboard.type('Entre deux');
+  await expect(prose.locator(':scope > *').nth(1)).toHaveText('Entre deux'); await expect(prose.locator('h1')).toHaveText('Entre deux');
 });

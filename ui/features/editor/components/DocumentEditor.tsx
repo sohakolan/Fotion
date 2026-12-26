@@ -81,7 +81,7 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
   let lastColor: { kind: 'color' | 'background'; value: ColorId } | undefined;
   const [transform, setTransform] = createSignal(false);
   const [blockQuery, setBlockQuery] = createSignal('');
-  const [linkDraft, setLinkDraft] = createSignal<{ value: string; from: number; to: number; x: number; y: number }>();
+  const [linkDraft, setLinkDraft] = createSignal<{ value: string; existing: boolean; from: number; to: number; x: number; y: number }>();
   const [mediaDraft, setMediaDraft] = createSignal<{ kind: MediaKind; pos: number; replace?: number }>();
   const [emojiAt, setEmojiAt] = createSignal<{ x: number; y: number }>();
   const [dateEdit, setDateEdit] = createSignal<{ pos: number; x: number; y: number }>();
@@ -405,7 +405,8 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
       if (slash()?.query !== command.query) setChoice(0);
       setSlash({ from: start, to: from, query: command.query, above, x: Math.max(8, Math.min(coords.left, window.innerWidth - 332)), y: above ? window.innerHeight - coords.top + 8 : coords.bottom + 8 });
     } else setSlash(undefined);
-    if (!empty && (editor.state.selection instanceof TextSelection || editor.state.selection instanceof AllSelection)) {
+    // A double click in the blank after a line selects only the line break: nothing to format.
+    if (!empty && (editor.state.selection instanceof TextSelection || editor.state.selection instanceof AllSelection) && editor.state.doc.textBetween(from, to, '', ' ')) {
       const start = editor.view.coordsAtPos(from), end = editor.view.coordsAtPos(to);
       setSelection({ x: Math.max(12, Math.min((start.left + end.left) / 2 - 140, window.innerWidth - 460)), y: Math.max(8, start.top - 45) });
     } else setSelection(undefined);
@@ -542,15 +543,28 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
   // Notion's page preview: a mention or a link to a page, hovered a moment, shows the page's icon, title and first lines.
   const [hoverCard, setHoverCard] = createSignal<{ page: Page; x: number; y: number; above?: boolean }>();
   let hoverTimer: ReturnType<typeof setTimeout> | undefined;
+  // A web link, hovered a moment, shows where it leads, with « Copier » and « Modifier ».
+  const [linkCard, setLinkCard] = createSignal<{ href: string; at: Element; x: number; y: number }>();
+  const webLink = (href: string | null) => /^(https?:\/\/|mailto:|tel:)/i.test(href ?? '') ? href! : '';
+  const textLink = (link: Element | null) => !!link && [null, editor.view.dom].includes(link.closest<HTMLElement>('[contenteditable="false"]'));
+  const openWeb = (href: string) => { window.open(href, '_blank', 'noopener,noreferrer'); };
+  const copyWeb = (href: string) => { void navigator.clipboard.writeText(href).catch(() => props.onError('Le presse-papiers n’est pas accessible.')); };
+  const editLinkAt = (at: Element) => { setLinkCard(undefined); editor.chain().focus().setTextSelection(editor.view.posAtDOM(at, 0) + 1).extendMarkRange('link').run(); link(); };
   const hoverPage = (event: MouseEvent) => {
     const link = (event.target as Element | null)?.closest?.('a[href]');
+    const href = link && textLink(link) ? webLink(link.getAttribute('href')) : '';
+    if (link && href) {
+      clearTimeout(hoverTimer);
+      hoverTimer = setTimeout(() => { if (!link.isConnected || linkDraft()) return; const rect = link.getBoundingClientRect(); setLinkCard({ href, at: link, x: Math.max(8, Math.min(rect.left, window.innerWidth - 368)), y: rect.bottom + 48 > window.innerHeight ? rect.top - 42 : rect.bottom + 6 }); }, 450);
+      return;
+    }
     const page = link && props.pages.find(p => p.id === pageIdFromHref(link.getAttribute('href') || '') && !p.trashed);
     if (!link || !page) return;
     clearTimeout(hoverTimer);
     hoverTimer = setTimeout(() => { const rect = link.getBoundingClientRect(); setHoverCard({ page, x: Math.max(8, Math.min(rect.left, window.innerWidth - 328)), y: rect.bottom + 180 > window.innerHeight ? rect.top - 6 : rect.bottom + 6, above: rect.bottom + 180 > window.innerHeight }); }, 450);
   };
   // Leaving the link closes the card after a moment, so the pointer can cross the gap to it.
-  const leavePage = () => { clearTimeout(hoverTimer); hoverTimer = setTimeout(() => setHoverCard(undefined), 250); };
+  const leavePage = () => { clearTimeout(hoverTimer); hoverTimer = setTimeout(() => { setHoverCard(undefined); setLinkCard(undefined); }, 250); };
   /** A copy inside one paragraph or code block: plain words, no Markdown, pasted the usual way. */
   const withinOneText = (fragment: { childCount: number; firstChild: { type: { name: string } } | null }) => fragment.childCount === 1 && ['paragraph', 'codeBlock'].includes(fragment.firstChild?.type.name ?? '');
   onMount(() => {
@@ -644,7 +658,12 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
           }
           const link = (event.target as HTMLElement).closest('a[href]');
           const id = pageIdFromHref(link?.getAttribute('href') || '');
-          if (!id) return false;
+          if (!id) {
+            // A web link opens in a new tab (Notion); selecting its text does not. The links of a block (file, database) act by themselves.
+            const href = textLink(link) && (view.state.selection.empty || !editor.isEditable) ? webLink(link!.getAttribute('href')) : '';
+            if (!href) return false;
+            event.preventDefault(); setLinkCard(undefined); clearTimeout(hoverTimer); openWeb(href); return true;
+          }
           event.preventDefault(); props.onOpenPage(id); return true;
         } },
         handleKeyDown: (_, event) => {
@@ -729,23 +748,33 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
     const range = TextSelection.between(editor.state.selection.$from, editor.state.selection.$to);
     const coords = editor.view.coordsAtPos(range.from);
     setLinkError('');
-    setLinkDraft({ value: editor.getAttributes('link').href || '', from: range.from, to: range.to, x: Math.max(8, Math.min(coords.left, window.innerWidth - 340)), y: Math.max(8, Math.min(coords.bottom + 10, window.innerHeight - 360)) });
+    setLinkDraft({ value: editor.getAttributes('link').href || '', existing: editor.isActive('link'), from: range.from, to: range.to, x: Math.max(8, Math.min(coords.left, window.innerWidth - 340)), y: Math.max(8, Math.min(coords.bottom + 10, window.innerHeight - 360)) });
     requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.link-popover input')?.focus());
+  }
+  /** Linked text written at the caret; what is typed next is outside the link (`unsetLink` would remove the link itself). */
+  function insertLinked(at: number, text: string, href: string) {
+    editor.chain().focus().setTextSelection(at).insertContent({ type: 'text', text, marks: [{ type: 'link', attrs: { href } }] })
+      .command(({ tr, state }) => { tr.removeStoredMark(state.schema.marks.link); return true; }).run();
+    setLinkDraft(undefined); editor.view.focus();
   }
   function linkPage(page: Page) {
     const draft = linkDraft(); if (!draft) return;
-    const chain = editor.chain().focus().setTextSelection({ from: draft.from, to: draft.to });
-    if (draft.from === draft.to) chain.insertContent({ type: 'text', text: page.title || 'Sans titre', marks: [{ type: 'link', attrs: { href: pageHref(page.id) } }] }).unsetLink().run();
-    else chain.setLink({ href: pageHref(page.id) }).run();
+    if (draft.from === draft.to && !draft.existing) { insertLinked(draft.from, page.title || 'Sans titre', pageHref(page.id)); return; }
+    editor.chain().focus().setTextSelection({ from: draft.from, to: draft.to }).extendMarkRange('link').setLink({ href: pageHref(page.id) }).run();
     setLinkDraft(undefined);
   }
   function saveLink() {
     const draft = linkDraft(); if (!draft) return;
-    const value = draft.value.trim();
+    let value = draft.value.trim();
+    // « exemple.fr » and « nom@exemple.fr » are what people type.
+    if (/^[^\s/@:]+@[^\s/@:]+\.[^\s/@:.]{2,}$/.test(value)) value = `mailto:${value}`;
+    else if (/^[^\s/@:]+\.[^\s/@:.]{2,}(?:[/?#:]\S*)?$/.test(value)) value = `https://${value}`;
     if (value && !/^(https?:\/\/|mailto:)/i.test(value) && !pageIdFromHref(value)) { setLinkError('Utilisez une adresse https://, mailto: ou choisissez une page.'); return; }
+    // Nothing selected and no link there: the address itself is written, linked.
+    if (value && draft.from === draft.to && !draft.existing) { insertLinked(draft.from, value.replace(/^mailto:/, ''), value); return; }
     const chain = editor.chain().focus().setTextSelection({ from: draft.from, to: draft.to }).extendMarkRange('link');
     if (value) chain.setLink({ href: value }).run(); else chain.unsetLink().run();
-    setLinkDraft(undefined);
+    setLinkDraft(undefined); editor.view.focus();
   }
   return <>
     <Show when={finding()}><div class="find-bar" role="search" aria-label="Rechercher dans la page">
@@ -765,6 +794,11 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
       <strong>{card().page.title || 'Sans titre'}</strong>
       <Show when={previewText(card().page.content ?? '', 4)}>{text => <p>{text()}</p>}</Show>
     </button>}</Show>
+    <Show when={linkCard()}>{card => <div class="link-hover-card popover" role="group" aria-label="Lien" style={{ left: `${card().x}px`, top: `${card().y}px` }} onMouseEnter={() => clearTimeout(hoverTimer)} onMouseLeave={leavePage}>
+      <button type="button" class="link-hover-address" title={card().href} onClick={() => { const { href } = card(); setLinkCard(undefined); openWeb(href); }}>{card().href.replace(/^(https?:\/\/|mailto:|tel:)/i, '')}</button>
+      <button type="button" onClick={() => { const { href } = card(); setLinkCard(undefined); copyWeb(href); }}>Copier</button>
+      <Show when={props.editable}><button type="button" onClick={() => editLinkAt(card().at)}>Modifier</button></Show>
+    </div>}</Show>
     <Show when={ready() && props.editable}><SelectionRectangle editor={editor}/></Show>
     <Show when={ready() && props.editable}><BlockControls editor={editor} onMenu={openBlockMenu} onAdd={insertBelow} onDropOnPage={(positions, id, copy) => void sendBlocksTo(positions, id, copy)}/></Show>
     <Show when={selection()}>{position => <div class="bubble-menu" role="toolbar" aria-label="Mise en forme" style={{ left: `${position().x}px`, top: `${position().y}px` }} onMouseDown={e => e.preventDefault()}>
@@ -849,7 +883,10 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
       <Show when={linkError()}><p class="field-error">{linkError()}</p></Show>
       <Show when={linkPages().length}><div class="link-page-options"><div class="menu-label">Pages de l’espace</div><For each={linkPages()}>{page => <button type="button" onClick={() => linkPage(page)}><span>{page.icon || '📄'}</span><span>{page.title || 'Sans titre'}</span></button>}</For></div></Show>
       <Show when={pageIdFromHref(draft().value)}><button type="button" onClick={() => { const id = pageIdFromHref(draft().value); if (id) props.onOpenPage(id); setLinkDraft(undefined); }}>Ouvrir la page liée</button></Show>
-      <button type="button" onClick={() => { setLinkDraft({ ...draft(), value: '' }); saveLink(); }}>Supprimer le lien</button>
+      <Show when={draft().existing}>
+        <Show when={webLink(draft().value)}>{href => <><button type="button" onClick={() => { setLinkDraft(undefined); openWeb(href()); }}>Ouvrir le lien</button><button type="button" onClick={() => { setLinkDraft(undefined); copyWeb(href()); }}>Copier le lien</button></>}</Show>
+        <button type="button" onClick={() => { setLinkDraft({ ...draft(), value: '' }); saveLink(); }}>Supprimer le lien</button>
+      </Show>
     </form></>}</Show>
     <Show when={dateEdit() && dateNode()}><div class="dismiss-layer" onClick={() => { setDateEdit(undefined); editor.commands.focus(); }}/><Menu label="Modifier la date" class="date-popover" style={{ position: 'fixed', left: `${dateEdit()!.x}px`, top: `${dateEdit()!.y}px` }}>
       <label class="date-field"><CalendarDays size={16}/><input type="date" aria-label="Date" value={(dateNode()!.attrs.date as string).slice(0, 10)} onInput={e => e.currentTarget.value && updateDate({ day: e.currentTarget.value })}/></label>

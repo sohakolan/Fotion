@@ -2618,6 +2618,10 @@ textarea.database-wrap { display: block; resize: none; height: auto; min-height:
 /* Hover preview of a mentioned or linked page. */
 .page-hover-card { position: fixed; z-index: 70; display: block; width: 320px; padding: 12px 14px; border-radius: 8px; background: var(--panel); box-shadow: var(--shadow); color: var(--text); text-align: left; font-size: 14px; }
 .page-hover-card:hover { background: var(--panel); }
+.link-hover-card { position: fixed; z-index: 70; display: flex; align-items: center; max-width: 360px; padding: 4px; font-size: 13px; }
+.link-hover-card button { flex-shrink: 0; width: auto; padding: 4px 8px; border-radius: 4px; }
+.link-hover-card button:hover { background: var(--hover); }
+.link-hover-card .link-hover-address { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
 .page-hover-icon { display: block; margin-bottom: 6px; font-size: 26px; line-height: 1; }
 .page-hover-card strong { display: block; font-size: 15px; }
 .page-hover-card p { margin: 6px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; white-space: pre-line; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; }

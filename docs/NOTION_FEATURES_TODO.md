@@ -65,18 +65,18 @@ Références : [S01](NOTION_REFERENCE.md#s01), [S05](NOTION_REFERENCE.md#s05).
 
 Références : [S01](NOTION_REFERENCE.md#s01), [S03](NOTION_REFERENCE.md#s03), [S05](NOTION_REFERENCE.md#s05).
 
-- [ ] **FN-044** [PARTIEL] Appliquer et retirer gras, italique, souligné, barré et code en ligne.
+- [x] **FN-044** Appliquer et retirer gras, italique, souligné, barré et code en ligne : par la barre et au clavier ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [x] **FN-045** Gérer les combinaisons de marques et les états mixtes dans une sélection : une sélection en partie en gras montre Gras non enfoncé ; un clic met tout en gras, un second retire de tout ; les marques se combinent (gras + italique) ; les boutons exposent leur état (`aria-pressed`) ([scénario navigateur](../tests/e2e/editor.spec.ts)).
-- [ ] **FN-046** [PARTIEL] Créer, modifier et supprimer un lien avec un formulaire contextuel.
-- [ ] **FN-047** [PARTIEL] Ouvrir/copier un lien, afficher sa destination et détecter les liens internes.
+- [x] **FN-046** Créer, modifier et supprimer un lien avec un formulaire contextuel : `exemple.fr` et `nom@exemple.fr` sont complétés ; sans sélection, l’adresse ou le titre de la page est écrit ([scénario navigateur](../tests/e2e/editor.spec.ts)).
+- [x] **FN-047** Ouvrir/copier un lien, afficher sa destination et détecter les liens internes : un clic ouvre un lien web dans un nouvel onglet ; au survol, son adresse avec « Copier » et « Modifier » ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [ ] **FN-048** [PARTIEL] Appliquer les couleurs de texte et de fond proposées par la référence.
-- [ ] **FN-049** [PARTIEL] Mémoriser la dernière couleur et fournir son raccourci.
-- [ ] **FN-050** [PARTIEL] Supprimer toute la mise en forme d’une sélection.
-- [ ] **FN-051** [PARTIEL] Afficher la barre de formatage au-dessus d’une sélection de texte.
-- [ ] **FN-052** [PARTIEL] Ouvrir le menu / et filtrer les commandes par nom et alias.
-- [ ] **FN-053** [PARTIEL] Parcourir le menu / avec les flèches, valider avec Entrée et fermer avec Échap.
-- [ ] **FN-054** [PARTIEL] Gérer les commandes récemment utilisées et les catégories selon la version de référence.
-- [ ] **FN-055** [PARTIEL] Ouvrir un sélecteur de blocs avec le bouton + dans la marge.
+- [x] **FN-049** Mémoriser la dernière couleur et fournir son raccourci : ⌘/Ctrl+Maj+H, gardée après rechargement ([scénario navigateur](../tests/e2e/editor.spec.ts)).
+- [x] **FN-050** Supprimer toute la mise en forme d’une sélection ([scénario navigateur](../tests/e2e/editor.spec.ts)).
+- [x] **FN-051** Afficher la barre de formatage au-dessus d’une sélection de texte : pas de barre quand aucun mot n’est sélectionné ([scénario navigateur](../tests/e2e/editor.spec.ts)).
+- [x] **FN-052** Ouvrir le menu / et filtrer les commandes par nom et alias ([scénario navigateur](../tests/e2e/editor.spec.ts)).
+- [x] **FN-053** Parcourir le menu / avec les flèches, valider avec Entrée et fermer avec Échap ([scénario navigateur](../tests/e2e/editor.spec.ts)).
+- [x] **FN-054** Gérer les commandes récemment utilisées et les catégories selon la version de référence : « Récemment utilisés » en tête ([scénario navigateur](../tests/e2e/editor.spec.ts)).
+- [x] **FN-055** Ouvrir un sélecteur de blocs avec le bouton + dans la marge ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [ ] **FN-056** [PARTIEL] Transformer un bloc sans perdre son texte ; couvrir tous les couples de conversion compatibles. Raccourcis Cmd+Option+0…8 vérifiés sur les 81 couples (texte, titres 1-3, tâches, puces, numérotée, dépliante, code) : texte et gras gardés hors code, une seule annulation rend le bloc d’origine, mêmes refus que le menu (liste ou code ↔ dépliante). Corrigé : un raccourci vers le type de liste ou de code actuel la supprimait ; Texte et Titres ne convertissaient pas une liste dépliante ; une liste convertie en texte demandait deux annulations ; après une annulation, un clic sur le titre d’une liste dépliante faisait perdre le focus à l’éditeur (Cmd+Z sans effet) ([scénario navigateur](../tests/e2e/editor.spec.ts)). Menu « Transformer en » vérifié sur les 110 couples avec citation et encadré : les 98 permis gardent texte et gras (hors code) et s’annulent en une fois ; les 12 grisés sont exactement ceux d’une liste dépliante avec un bloc qui ne peut pas garder son contenu (listes, code, citation, encadré). Reste : la conversion de plusieurs blocs (FN-057) et les blocs avancés (équation, colonnes).
 - [x] **FN-057** Convertir plusieurs blocs à la fois et expliquer les conversions impossibles : une sélection de blocs de types différents (titre, puce, citation) change de type d’un coup, gras gardé, et une seule annulation les rend tous ; chaque conversion grisée dit pourquoi dans les termes des blocs concernés (« Une liste dépliante devient du texte ou un titre… », « Seuls un texte ou un titre deviennent une liste dépliante », « Seul un bloc hors d’une liste ou d’une colonne devient une page », « Cette conversion se fait un bloc à la fois ») ; la poignée d’une rangée de colonnes représente toute la rangée : ses conversions sont grisées avec la marche à suivre (avant, « Titre 1 » changeait le bloc du curseur et « Page » emportait toute la rangée, quel que soit le bloc pointé) ([scénarios navigateur](../tests/e2e/editor.spec.ts)). Connu : la poignée ne descend pas dans les colonnes ni dans le corps d’une liste dépliante (Notion en donne une à chaque bloc).
 - [ ] **FN-058** [PARTIEL] Reconnaître les raccourcis Markdown de tous les blocs pris en charge.
