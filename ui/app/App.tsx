@@ -3,7 +3,7 @@ import { AppWindow, PanelRight, Search, House, ChevronDown, ChevronRight, Chevro
 import type { Editor } from '@tiptap/core';
 import { PageTitle } from '../features/pages';
 import { PageIndex, normalizeSearch, coverImage, pageHref, findInDoc, unusedAttachments, resolveImportLink, readZip, withoutNotionId, FotionMark } from '../../engine';
-import { ConflictResolver, VersionHistory } from '../features/pages';
+import { ConflictResolver, VersionHistory, pageToHtml, printHtml } from '../features/pages';
 import { DocumentEditor, loadAutomations, PageProperties, upload, htmlToMarkdown, textToMarkdown, docxToMarkdown } from '../features/editor';
 import type { Page, PageEdit } from '../../engine';
 import { byOrder, planPageMove, descendantIds, exportTree, mapPageRefs, writeZip, countWords, countCharacters, type PagePlacement } from '../../engine';
@@ -512,6 +512,19 @@ export default function App() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     setMenu(null); toast('Page exportée en Markdown standard');
   }
+  /** The page as it is shown, as one HTML file or through the print window, which saves it as a PDF (FN-290). */
+  async function exportShown(pdf: boolean) {
+    const page = active(); if (!page) return;
+    setMenu(null);
+    try {
+      const html = await pageToHtml([...mainScroll.querySelectorAll<HTMLElement>(':scope > .page-cover, :scope > .document')], page.title || 'Sans titre');
+      if (pdf) return await printHtml(html);
+      const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+      const link = document.createElement('a'); link.href = url; link.download = `${page.title.replace(/[/\\:*?"<>|]/g, '-') || 'Sans titre'}.html`; link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast('Page exportée en HTML');
+    } catch (e) { setError((e as Error).message); }
+  }
   /** The page, its sub-pages and the files they show, as a ZIP laid out like a Notion export (FN-288). */
   async function exportArchive(whole = false) {
     const page = active(); if (!page && !whole) return;
@@ -965,6 +978,8 @@ export default function App() {
       <MenuItem icon={<Upload size={16}/>} onClick={() => exportPage()}>Exporter</MenuItem>
       <MenuItem icon={<Upload size={16}/>} onClick={() => void exportArchive()}>Exporter avec les sous-pages (.zip)</MenuItem>
       <MenuItem icon={<Upload size={16}/>} onClick={exportStandard}>Exporter en Markdown standard</MenuItem>
+      <MenuItem icon={<Upload size={16}/>} onClick={() => void exportShown(true)}>Exporter en PDF…</MenuItem>
+      <MenuItem icon={<Upload size={16}/>} onClick={() => void exportShown(false)}>Exporter en HTML</MenuItem>
       <MenuDivider/>
       <MenuFootnote>{(() => {
         // The page's counts, then the selection's when text is selected (Notion's word count).

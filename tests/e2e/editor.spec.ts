@@ -2692,3 +2692,47 @@ test('the history shows what changed between a version and the page as it is now
   await expect(dialog.getByRole('button', { name: 'Aperçu' })).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await page.screenshot({ path: test.info().outputPath('changes.png') });
 });
+
+test('a page exports as one HTML file that needs nothing else, and prints the same document', async ({ page, browser }) => {
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  const image = await (await page.request.post('/api/attachments', { headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': 'point.png' }, data: png })).json() as { path: string };
+  const create = async (data: object) => (await (await page.request.post('/api/pages', { data: { icon: '', parent: null, favorite: false, cover: '', content: '', trashed: false, ...data } })).json()) as { id: string };
+  const base = await create({ title: 'Achats', database: { properties: [{ id: 'prix', name: 'Prix', type: 'number' }, { id: 'fait', name: 'Fait', type: 'checkbox' }] } });
+  await create({ title: 'Papier', parent: base.id, values: { prix: 12, fait: true } });
+  for (let n = 1; n <= 11; n++) await create({ title: `Stylo ${n}`, parent: base.id });
+  await createDocument(page, `## Section\n\nDu **gras** et [un lien](./autre.md) et [un site](https://exemple.fr).\n\n- [x] Faite\n- [ ] À faire\n\n> Citation\n\n![](${image.path})\n\n\`\`\`js\nconst a = '<script>alert(1)</script>';\n\`\`\`\n\n$$\nx^2\n$$\n\n<details><summary>Repliée</summary>\n\nTexte caché\n\n</details>\n\n::database-view{src=${base.id} sort=title:asc limit=10}`, 'Page & « export »');
+  await expect(page.locator('.fm-database-view').getByLabel('Prix de Papier')).toHaveValue('12');
+  await expect(page.locator('.prose .katex').first()).toBeVisible();
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+  await page.getByRole('button', { name: 'Options de la page' }).click();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Exporter en HTML' }).click()]);
+  expect(download.suggestedFilename()).toBe('Page & « export ».html');
+  const html = await (await import('node:fs/promises')).readFile((await download.path())!, 'utf8');
+  // Opened alone, without a network: everything it shows is in it.
+  const context = await browser.newContext(), alone = await context.newPage(), asked: string[] = [];
+  await context.route('**/*', route => { asked.push(route.request().url()); return route.abort(); });
+  await alone.setContent(html);
+  await expect(alone).toHaveTitle('Page & « export »');
+  await expect(alone.getByRole('heading', { level: 1 })).toHaveText('Page & « export »');
+  await expect(alone.locator('body')).toContainText('Papier'); await expect(alone.locator('body')).toContainText('12');
+  await expect(alone.getByRole('link', { name: 'un site' })).toHaveAttribute('href', 'https://exemple.fr');
+  await expect(alone.getByText('un lien')).not.toHaveAttribute('href');
+  expect(await alone.locator('img').evaluateAll(images => images.every(img => (img as HTMLImageElement).src.startsWith('data:')))).toBe(true);
+  expect(await alone.locator('script, [contenteditable], textarea').count()).toBe(0);
+  await expect(alone.getByText('Texte caché')).toBeVisible();
+  await expect(alone.locator('body')).toContainText('2 autres pages non affichées');
+  for (const control of ['Filtrer', 'Nouvelle page', 'Charger plus', 'Calculer', 'Ajouter une']) await expect(alone.locator('body')).not.toContainText(control);
+  await expect(alone.locator('html')).toHaveAttribute('data-theme', 'light');
+  expect(asked).toEqual([]);
+  await alone.screenshot({ path: test.info().outputPath('export.png'), fullPage: true });
+  await alone.pdf({ path: test.info().outputPath('export.pdf'), preferCSSPageSize: true, format: 'A4' });
+  await context.close();
+  // « PDF » opens the print window on that same document, then clears it away.
+  await page.evaluate(() => {
+    new MutationObserver(list => { for (const node of list.flatMap(change => [...change.addedNodes])) if (node instanceof HTMLIFrameElement) node.addEventListener('load', () => { const view = node.contentWindow!; view.print = () => { document.body.dataset.printed = view.document.title; view.dispatchEvent(new Event('afterprint')); }; }); }).observe(document.body, { childList: true });
+  });
+  await page.getByRole('button', { name: 'Options de la page' }).click();
+  await page.getByRole('menuitem', { name: 'Exporter en PDF…' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-printed', 'Page & « export »');
+  await expect(page.locator('body > iframe')).toHaveCount(0);
+});
