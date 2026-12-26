@@ -1743,3 +1743,48 @@ test('a button property is set from the column, runs on its row and reports what
   await page.reload();
   await expect(view.getByRole('button', { name: 'Bouton de Tente' })).toBeVisible();
 });
+
+test('a form has its own words, a question asked only when it applies, a message and can be closed', async ({ page }) => {
+  const base = await post(page, { title: 'Repas', database: { properties: [
+    { id: 'vient', name: 'Vient', type: 'checkbox' }, { id: 'places', name: 'Places', type: 'number' }, { id: 'mail', name: 'Courriel', type: 'email' }] } });
+  await createDocument(page, `::database-view{src=${base.id} layout=form}`, 'Invitation');
+  const view = page.locator('.fm-database-view'), form = page.locator('.database-form'), menu = page.locator('.form-question-menu'), labels = form.locator('.database-form-question:visible .database-form-label');
+  const setup = async (rank: number) => { await form.locator('.database-form-question').nth(rank - 1).hover(); await form.getByRole('button', { name: `Régler la question ${rank}` }).click(); };
+  await setup(3);
+  await menu.getByLabel('Intitulé').fill('Combien serez-vous ?'); await menu.getByLabel('Intitulé').press('Tab');
+  await menu.getByLabel('Précision').fill('Enfants compris'); await menu.getByLabel('Précision').press('Tab');
+  await menu.getByLabel('Réponse obligatoire').check();
+  await menu.getByRole('button', { name: '+ Ajouter une condition' }).click();
+  await expect(menu.getByRole('button', { name: 'Valeur de la condition', exact: true })).toContainText('Coché');
+  await page.screenshot({ path: test.info().outputPath('formulaire.png') });
+  await page.keyboard.press('Escape');
+  await expect(labels).toHaveText(['Nom', 'Vient', 'Courriel']);
+  await form.getByRole('button', { name: 'Question masquée : Combien serez-vous ?' }).click();
+  await expect(menu.getByLabel('Précision')).toHaveValue('Enfants compris');
+  await page.keyboard.press('Escape');
+
+  await form.getByLabel('Vient').check();
+  await expect(labels).toHaveText(['Nom', 'Vient', 'Combien serez-vous ? *', 'Courriel']);
+  await expect(form).toContainText('Enfants compris');
+  await form.getByRole('button', { name: 'Envoyer' }).click();
+  await expect(form.locator('.database-form-error:visible')).toHaveText(['Réponse requise pour « Combien serez-vous ? ».']);
+  await expect(form.getByLabel('Combien serez-vous ?')).toBeFocused();
+  // Hidden again, its answer is neither required nor written.
+  await form.getByLabel('Combien serez-vous ?').fill('4');
+  await form.getByLabel('Vient').uncheck();
+  await form.getByLabel('Nom').fill('Lou');
+
+  await view.getByRole('button', { name: 'Options de la vue' }).click();
+  await page.locator('.view-menu').getByLabel('Message après l’envoi').fill('Merci, à bientôt !'); await page.locator('.view-menu').getByLabel('Message après l’envoi').press('Tab');
+  await page.keyboard.press('Escape');
+  await form.getByRole('button', { name: 'Envoyer' }).click();
+  await expect(form.getByRole('status')).toHaveText('Merci, à bientôt !');
+  await expect.poll(async () => (await stored(page)).filter(p => p.parent === base.id).map(p => [p.title, p.values ?? {}])).toEqual([['Lou', {}]]);
+
+  await view.getByRole('button', { name: 'Options de la vue' }).click();
+  await page.locator('.view-menu').getByRole('menuitemcheckbox', { name: 'Fermer le formulaire' }).click();
+  await page.keyboard.press('Escape');
+  await expect(view).toContainText('Ce formulaire est fermé.'); await expect(form).toHaveCount(0);
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  await page.reload(); await expect(view).toContainText('Ce formulaire est fermé.');
+});

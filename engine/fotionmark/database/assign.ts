@@ -1,12 +1,22 @@
 import { cellFromText } from './csv.ts';
 import { writeCell, type Property } from './properties.ts';
-import { filterJoin, isFilterGroup, parseFilter, resolveDay, type FilterRule, type QueryRow } from './query.ts';
+import { filterJoin, isFilterGroup, parseFilter, resolveDay, type FilterNode, type FilterRule, type QueryRow } from './query.ts';
 import { FormulaError, formulaPlain, formulaValue, type FormulaContext } from './formula.ts';
 
 /** The values an action writes, `status = Fait and due = today`; undefined when the text is not only that. */
 export function parseAssignments(text: string | undefined): FilterRule[] | undefined {
   const rules = parseFilter(text);
   return rules && filterJoin(text) === 'and' && rules.every((rule): rule is FilterRule => !isFilterGroup(rule) && rule.op === '=') ? rules as FilterRule[] : undefined;
+}
+/**
+ * The filter of an action, an automation or a question. Unlike a view's filter being typed, `=` without a value
+ * means empty: ignoring it would reach every page. `this` is the page `page` in a relation.
+ */
+export function parseCondition(text: string | undefined, properties: readonly Property[], page = ''): FilterNode[] | undefined {
+  const read = (node: FilterNode): FilterNode => isFilterGroup(node) ? { ...node, rules: node.rules.map(read) as typeof node.rules }
+    : node.op === '=' && !node.value ? { property: node.property, op: 'is empty' }
+    : node.value === 'this' && properties.find(p => p.id === node.property)?.type === 'relation' ? { ...node, value: page } : node;
+  return parseFilter(text)?.map(read);
 }
 /** Properties an action can write: neither computed nor kept by Fotion. */
 export const isAssignable = (property: Property) => !['rollup', 'formula', 'created', 'edited', 'unique-id', 'files', 'button'].includes(property.type);

@@ -177,7 +177,7 @@ export async function runSteps(host: ActionHost, todo: Step[], button?: { editor
   const context = (row: Page | undefined, properties: Property[]) => ({ properties, page: host.pageId(), now: new Date().toLocaleString('sv-SE').replace(' ', 'T').slice(0, 16), titleOf: (id: string) => nameOf(host.pages().find(p => p.id === id)), rollup: (p: Property) => row ? rollupValue(host, row, p) : null });
   const targets = ({ attributes }: Step) => {
     if (!attributes.in) { const page = live(host, undefined); return page ? [page] : []; }
-    return FotionMark.queryRows(host.pages().filter(p => p.parent === attributes.in && !p.trashed && !p.template), schemaOf(live(host, attributes.in)), { filter: FotionMark.parseFilter(attributes.filter), join: FotionMark.filterJoin(attributes.filter), compute: (row, property) => computedCell(host, row, property) });
+    return FotionMark.queryRows(host.pages().filter(p => p.parent === attributes.in && !p.trashed && !p.template), schemaOf(live(host, attributes.in)), { filter: FotionMark.parseCondition(attributes.filter, schemaOf(live(host, attributes.in)), host.pageId()), join: FotionMark.filterJoin(attributes.filter), compute: (row, property) => computedCell(host, row, property) });
   };
   const assign = (step: Step, row: Page | undefined) => FotionMark.assignedValues(FotionMark.parseAssignments(step.attributes.set) ?? [], row ?? { title: step.attributes.title ?? '', values: {} }, context(row, schemaOf(schemaPage(host, step.name, step.attributes))));
   const problem = (step: Step): string | undefined => {

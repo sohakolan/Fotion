@@ -255,6 +255,11 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
               button.addEventListener('click', () => { setAttributes({ required: (on ? required.filter(id => id !== property.id) : [...required, property.id]).join(',') || undefined }); viewMenu(anchor, database); });
               box.append(button);
             }
+            const thanks = el('input', 'database-menu-input'); thanks.setAttribute('aria-label', 'Message après l’envoi'); thanks.placeholder = 'Réponse enregistrée.'; thanks.value = (settings().thanks as string | undefined) ?? '';
+            thanks.addEventListener('change', () => setAttributes({ thanks: thanks.value.trim() || undefined }));
+            const closed = settings().closed === true, close = el('button', 'kit-menu-item', 'Fermer le formulaire'); close.type = 'button'; close.setAttribute('role', 'menuitemcheckbox'); close.setAttribute('aria-checked', String(closed));
+            close.append(el('span', 'database-menu-check', closed ? '✓' : '')); close.addEventListener('click', () => { setAttributes({ closed: closed ? undefined : 'true' }); viewMenu(anchor, database); });
+            box.append(el('div', 'popover-heading', 'Message après l’envoi'), thanks, close);
           }
           if (settings().layout === 'chart') {
             box.append(el('div', 'popover-heading', 'Type de graphique'));
@@ -997,57 +1002,78 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
       /** The properties a form asks about: visible ones a person can answer (not computed, related or files). */
       const questions = (database: Page) => visible(database).filter(p => !['created', 'edited', 'unique-id', 'rollup', 'formula', 'relation', 'files', 'button'].includes(p.type));
       function form(database: Page, properties: Property[]) {
+        if (settings().closed === true) return el('p', 'database-form-closed', 'Ce formulaire est fermé.');
         const wrap = el('form', 'database-form'); wrap.noValidate = true;
-        const field = (label: string, input: HTMLElement, id = '') => {
-          const row = el('label', 'database-form-field'), name = el('span', 'database-form-label', label);
-          if (requiredIds().includes(id)) { name.append(el('span', 'database-form-required', ' *')); input.setAttribute('aria-required', 'true'); }
-          row.append(name, input); wrap.append(row);
+        const asked = [titleProperty, ...properties.filter(p => questions(database).some(q => q.id === p.id))], required = requiredIds();
+        const texts = (key: 'labels' | 'help' | 'showIf') => settings()[key] as string | undefined;
+        const labels = FotionMark.formTexts(texts('labels')), help = FotionMark.formTexts(texts('help')), nameOf = (property: Property) => labels[property.id] || property.name;
+        const rows = new Map<string, { row: HTMLElement; error: HTMLElement; input: HTMLElement }>(), answers = new Map<string, () => string | boolean | string[]>();
+        const field = (property: Property, input: HTMLElement, read: () => string | boolean | string[]) => {
+          const row = el('div', 'database-form-question'), line = el('label', 'database-form-field'), name = el('span', 'database-form-label', nameOf(property)), key = `form-${crypto.randomUUID()}`;
+          if (required.includes(property.id)) { name.append(el('span', 'database-form-required', ' *')); input.setAttribute('aria-required', 'true'); }
+          const more = el('span', 'database-form-help', help[property.id] ?? ''), error = el('p', 'database-form-error'); more.id = `${key}-help`; error.id = `${key}-error`; error.hidden = true;
+          input.setAttribute('aria-describedby', `${more.id} ${error.id}`);
+          line.append(name, ...(more.textContent ? [more] : []), input); row.append(line, error);
+          if (editor.isEditable) {
+            // Named by its rank: the question's own name belongs to its field.
+            const setup = el('button', 'database-form-setup', '⋯'); setup.type = 'button'; setup.setAttribute('aria-label', `Régler la question ${rows.size + 1}`);
+            setup.addEventListener('click', () => configure(setup, property)); row.append(setup);
+          }
+          rows.set(property.id, { row, error, input }); answers.set(property.id, read); wrap.append(row);
         };
         // Every answer is kept in the draft as it is given, and given back when the form is drawn again.
-        const keep = <T extends HTMLInputElement | HTMLSelectElement>(input: T, key: string, read: (input: T) => string | boolean | string[]) => { const save = () => { formDraft[key] = read(input); }; input.addEventListener('input', save); input.addEventListener('change', save); return input; };
-        const title = keep(el('input', 'database-menu-input'), 'title', input => input.value); title.name = 'title'; title.value = String(formDraft.title ?? ''); field('Nom', title, 'title');
-        const answers: [Property, () => string | boolean | string[]][] = [];
-        const required = requiredIds();
-        for (const property of properties.filter(p => questions(database).some(q => q.id === p.id))) {
+        const keep = <T extends HTMLInputElement | HTMLSelectElement>(input: T, key: string, read: (input: T) => string | boolean | string[]) => { const save = () => { formDraft[key] = read(input); refresh(); }; input.addEventListener('input', save); input.addEventListener('change', save); return input; };
+        /** What is answered, by type; an unreadable answer counts as none until it is sent. */
+        const given = () => ({ title: String(answers.get('title')!()).trim(), values: Object.fromEntries(asked.slice(1).map(p => [p.id, FotionMark.writeCell(p, answers.get(p.id)!()) ?? null])) });
+        const shown = () => FotionMark.askedQuestions(asked, texts('showIf'), given());
+        const configure = (anchor: HTMLElement, property: Property) => void import('../lib/form-question').then(module => module.questionMenu(anchor, host, asked, property, () => attributes(), patch => setAttributes(patch)));
+        // Whoever edits the form still reaches the questions a condition hides.
+        const waiting = el('div', 'database-form-waiting');
+        const refresh = () => {
+          const ids = shown(); for (const [id, { row }] of rows) row.hidden = !ids.has(id);
+          if (editor.isEditable) waiting.replaceChildren(...asked.filter(p => !ids.has(p.id)).map(property => { const open = el('button', 'kit-menu-item', `Question masquée : ${nameOf(property)}`); open.type = 'button'; open.addEventListener('click', () => configure(open, property)); return open; }));
+        };
+        for (const property of asked) {
           const draft = formDraft[property.id];
-          if (property.type === 'checkbox') { const box = keep(el('input'), property.id, input => input.checked); box.type = 'checkbox'; box.checked = draft === true; field(property.name, box, property.id); answers.push([property, () => box.checked]); continue; }
+          if (property.type === 'checkbox') { const box = keep(el('input'), property.id, input => input.checked); box.type = 'checkbox'; box.checked = draft === true; field(property, box, () => box.checked); continue; }
           if (property.type === 'multi-select') {
-            const group = el('div', 'database-form-choices'), boxes: HTMLInputElement[] = [];
-            for (const o of property.options) { const choice = el('label'), box = keep(el('input'), property.id, () => boxes.filter(b => b.checked).map(b => b.value)); box.type = 'checkbox'; box.value = o.name; box.checked = Array.isArray(draft) && draft.includes(o.name); choice.append(box, o.name); group.append(choice); boxes.push(box); }
-            field(property.name, group, property.id); answers.push([property, () => boxes.filter(b => b.checked).map(b => b.value)]); continue;
+            const group = el('div', 'database-form-choices'), boxes: HTMLInputElement[] = [], read = () => boxes.filter(b => b.checked).map(b => b.value);
+            for (const o of property.options) { const choice = el('label'), box = keep(el('input'), property.id, read); box.type = 'checkbox'; box.value = o.name; box.checked = Array.isArray(draft) && draft.includes(o.name); choice.append(box, o.name); group.append(choice); boxes.push(box); }
+            field(property, group, read); continue;
           }
           if (property.type === 'select' || property.type === 'status') {
             const choice = keep(el('select', 'database-menu-input'), property.id, input => input.value); choice.append(new Option('—', ''), ...property.options.map(o => new Option(o.name, o.name))); choice.value = typeof draft === 'string' ? draft : '';
-            field(property.name, choice, property.id); answers.push([property, () => choice.value]); continue;
+            field(property, choice, () => choice.value); continue;
           }
           const input = keep(el('input', 'database-menu-input'), property.id, field => field.value);
           input.value = typeof draft === 'string' ? draft : '';
           input.type = ({ number: 'text', date: 'date', url: 'url', email: 'email', phone: 'tel' } as Record<string, string>)[property.type] ?? 'text';
           if (property.type === 'number') input.inputMode = 'decimal';
-          field(property.name, input, property.id); answers.push([property, () => input.value]);
+          field(property, input, () => input.value);
         }
         const status = el('p', 'database-form-status', formNotice); status.setAttribute('role', 'status');
         const send = el('button', 'database-tool active', 'Envoyer'); send.type = 'submit';
-        wrap.append(send, status);
+        wrap.append(send, status, waiting); refresh();
         wrap.addEventListener('submit', event => {
           event.preventDefault();
-          const values: Record<string, unknown> = {};
-          if (required.includes('title') && !title.value.trim()) { formNotice = status.textContent = 'Réponse requise pour « Nom ».'; return; }
-          for (const [property, read] of answers) {
-            const answer = read();
-            if (answer === '' || answer === false || (Array.isArray(answer) && !answer.length)) {
-              if (required.includes(property.id)) { formNotice = status.textContent = `Réponse requise pour « ${property.name} ».`; return; }
-              continue;
-            }
-            const stored = FotionMark.writeCell(property, answer);
-            if (stored === undefined) { formNotice = status.textContent = `Réponse invalide pour « ${property.name} ».`; return; }
-            values[property.id] = stored;
+          const values: Record<string, unknown> = {}, ids = shown(), problems: HTMLElement[] = [];
+          for (const property of asked) {
+            const { error, input } = rows.get(property.id)!, answer = answers.get(property.id)!();
+            const empty = answer === false || (typeof answer === 'string' ? !answer.trim() : Array.isArray(answer) && !answer.length);
+            // A question not asked is neither checked nor written, whatever was typed before it was hidden.
+            const stored = empty || !ids.has(property.id) ? null : FotionMark.writeCell(property, answer);
+            const problem = !ids.has(property.id) ? '' : empty && required.includes(property.id) ? `Réponse requise pour « ${nameOf(property)} ».` : stored === undefined ? `Réponse invalide pour « ${nameOf(property)} ».` : '';
+            error.textContent = problem; error.hidden = !problem; input.setAttribute('aria-invalid', String(!!problem));
+            if (problem) { if (!problems.length) formNotice = status.textContent = problem; problems.push(input); }
+            else if (stored !== null && property.id !== 'title') values[property.id] = stored;
           }
+          if (problems.length) { (problems[0].matches('input, select') ? problems[0] : problems[0].querySelector<HTMLElement>('input'))?.focus(); return; }
           const filled = withIds(database, values);
-          void host.createRow(database.id, Object.keys(filled).length ? filled : undefined, { title: title.value.trim() }).then(created => {
+          send.disabled = true;
+          void host.createRow(database.id, Object.keys(filled).length ? filled : undefined, { title: ids.has('title') ? given().title : '' }).then(created => {
             if (!created) return;
-            formNotice = 'Réponse enregistrée.'; formDraft = {}; place(database, created.id); wrap.reset(); status.textContent = formNotice;
-          });
+            formNotice = (settings().thanks as string | undefined) || 'Réponse enregistrée.'; formDraft = {}; place(database, created.id); wrap.reset(); refresh(); status.textContent = formNotice;
+          }).finally(() => { send.disabled = false; });
         });
         return wrap;
       }

@@ -19,7 +19,7 @@ export async function runAutomations(host: DatabaseHost, databaseId: string, cha
     // Read again each time: the one before may have changed or removed the page.
     const row = host.pages().find(page => page.id === host.pageId() && page.parent === databaseId && !page.trashed);
     if (!row) break;
-    const rules = FotionMark.parseFilter(item.filter), actions = FotionMark.readActions(item.do);
+    const rules = FotionMark.parseCondition(item.filter, schemaOf(database()), row.id), actions = FotionMark.readActions(item.do);
     let result: string;
     if (!rules) result = '⚠ La condition n’est pas lisible.';
     else if (!actions) result = '⚠ Les actions ne sont pas lisibles.';

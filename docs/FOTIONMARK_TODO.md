@@ -141,7 +141,7 @@ Le plus gros chantier de parité. **Aucune interface avant que FM-053 à FM-058 
 - [x] **FM-086** Désynchroniser une copie : elle devient du contenu ordinaire ; sans origine, les copies gardent leur texte, restent liées entre elles et affichent « Original introuvable ».
 - [x] **FM-087** Bouton : actions ordonnées en directives filles (`::add-page{to=…}`, `::edit-page{in=…}`, `::open{url=…}`, `::confirm{message=…}`) ; les blocs ordinaires sont insérés, sans directive (FN-262 à FN-264) ([tests](../tests/unit/assign.test.ts), [scénarios navigateur](../tests/e2e/database.spec.ts)).
 - [x] **FM-088** Automations de base : déclencheur, conditions et actions stockés dans le schéma de la base ; historique d’exécution dans `.history`, hors des pages (FN-266 à FN-271). Fait, sauf l’historique, gardé dans le navigateur ([tests](../tests/unit/automation.test.ts), [scénarios navigateur](../tests/e2e/database.spec.ts)).
-- [ ] **FM-089** Formulaire : vue `layout=form` + questions déclarées dans la vue, réponses = nouvelles lignes (FN-274 à FN-279).
+- [x] **FM-089** Formulaire : vue `layout=form` + questions déclarées dans la vue, réponses = nouvelles lignes (FN-274 à FN-279).
 
 ## 10. Intégrations et contenu isolé — P1/P2
 

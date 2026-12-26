@@ -128,7 +128,7 @@ function matches(value: CellValue, rule: FilterRule, source: Property, today: st
   if (property.type === 'checkbox') return (value === true) === (wanted === 'true');
   if (Array.isArray(value) || property.type === 'multi-select') {
     const has = (value as string[] | null ?? []).some(item => fold(item) === fold(wanted));
-    return rule.op === 'not contains' ? !has : rule.op === 'contains' ? has : false;
+    return rule.op === 'not contains' ? !has : rule.op === 'contains' || rule.op === '=' ? has : false;
   }
   if (rule.op === 'contains' || rule.op === 'not contains') return (value !== null && fold(String(value)).includes(fold(wanted))) === (rule.op === 'contains');
   const numeric = property.type === 'number' || property.type === 'unique-id';

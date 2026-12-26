@@ -366,12 +366,12 @@ Format FotionMark : FM-087 à FM-089.
 - [x] **FN-271** Afficher erreurs, droits manquants et actions partiellement exécutées, pour les boutons et les automations ([tests](../tests/unit/automation.test.ts), [scénarios navigateur](../tests/e2e/database.spec.ts)).
 - [ ] **FN-272** Appeler un webhook avec paramètres et résultat inspectable.
 - [ ] **FN-273** Notifications, e-mail et Slack — différés avec les intégrations/collaboration.
-- [ ] **FN-274** Créer un formulaire lié à une base et choisir les propriétés exposées.
-- [ ] **FN-275** Configurer libellés, descriptions, champs requis et ordre des questions.
-- [ ] **FN-276** Ajouter les règles conditionnelles proposées par la référence.
-- [ ] **FN-277** Prévisualiser le formulaire et afficher les erreurs de validation.
-- [ ] **FN-278** Collecter les réponses sans permettre l’accès aux autres données de la base.
-- [ ] **FN-279** Configurer confirmation, anonymat, fermeture et partage selon les capacités retenues.
+- [x] **FN-274** Créer un formulaire lié à une base et choisir les propriétés exposées : celles que la vue affiche ; les relations et les fichiers ne se demandent pas ([tests](../tests/unit/automation.test.ts), [scénarios navigateur](../tests/e2e/database.spec.ts)).
+- [x] **FN-275** Configurer libellés, descriptions, champs requis et ordre des questions : l’ordre est celui des propriétés de la vue, « Nom » en premier ([tests](../tests/unit/automation.test.ts), [scénarios navigateur](../tests/e2e/database.spec.ts)).
+- [x] **FN-276** Ajouter les règles conditionnelles proposées par la référence : une question s’affiche selon les réponses données avant elle ; pas de sections ([tests](../tests/unit/automation.test.ts), [scénarios navigateur](../tests/e2e/database.spec.ts)).
+- [x] **FN-277** Prévisualiser le formulaire et afficher les erreurs de validation : la vue est le formulaire tel qu’il se remplit, chaque erreur s’affiche sous sa question ([tests](../tests/unit/automation.test.ts), [scénarios navigateur](../tests/e2e/database.spec.ts)).
+- [ ] **FN-278** [DIFFÉRÉ avec la publication] Collecter les réponses sans permettre l’accès aux autres données de la base.
+- [ ] **FN-279** [PARTIEL] Message de confirmation et fermeture faits ; anonymat et partage différés avec la publication. Configurer confirmation, anonymat, fermeture et partage selon les capacités retenues.
 
 ## 15. Import, export, corbeille et historique — P0/P1
 

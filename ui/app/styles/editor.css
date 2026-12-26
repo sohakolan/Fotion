@@ -2574,6 +2574,15 @@ textarea.database-wrap { display: block; resize: none; height: auto; min-height:
 .database-form { display: flex; flex-direction: column; gap: 12px; max-width: 480px; padding: 16px 0; }
 .database-form-field { display: flex; flex-direction: column; gap: 4px; }
 .database-form-label { font-size: 13px; font-weight: 500; color: var(--text); }
+.database-form-question { position: relative; }
+.database-form-question[hidden] { display: none; }
+.database-form-help { font-size: 12.5px; color: var(--muted); }
+.database-form-error { margin: 4px 0 0; font-size: 12.5px; color: var(--danger); }
+.database-form-setup { position: absolute; top: 0; right: 0; width: 24px; height: 20px; border-radius: var(--radius-sm); color: var(--icon); opacity: 0; }
+.database-form-question:hover .database-form-setup, .database-form-setup:focus-visible { opacity: 1; }
+.database-form-waiting { font-size: 12.5px; color: var(--muted); }
+.database-form-waiting:empty { display: none; }
+.database-form-closed { padding: 16px 0; color: var(--muted); }
 .database-form-choices { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 14px; }
 .database-form-choices label { display: inline-flex; align-items: center; gap: 6px; }
 .database-form .database-tool { align-self: flex-start; }
