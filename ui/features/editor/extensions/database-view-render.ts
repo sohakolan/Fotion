@@ -35,6 +35,10 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
       let describing = false;
       /** Rows whose sub-items are folded; not saved, like the search. */
       const folded = new Set<string>();
+      /** The groups drawn (table, list, gallery, timeline), and those closed by hand: not saved either. */
+      type Section = { group: Property; name: string; rows: Page[]; open: boolean };
+      let sections: Section[] | undefined;
+      const closedGroups = new Set<string>();
       /** Where each row stands among its parents, when the database has sub-items. */
       let nesting = new Map<string, { depth: number; children: number }>();
       /** The form's last message survives the re-render its own page creation causes. */
@@ -231,7 +235,7 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
           }
           if (settings().layout === 'calendar' || settings().layout === 'timeline') {
             box.append(el('div', 'popover-heading', 'Afficher'));
-            for (const [scale, text] of [['month', 'Mois'], ['week', 'Semaine']] as const) {
+            for (const [scale, text] of [['month', 'Mois'], ['week', 'Semaine'], ...(settings().layout === 'timeline' ? [['quarter', 'Trimestre'], ['year', 'Année']] as const : [])] as const) {
               const button = el('button', 'kit-menu-item', text); button.type = 'button';
               if (settings().scale === scale) button.append(el('span', 'database-menu-check', '✓'));
               button.addEventListener('click', () => { closePopover(); setAttributes({ scale }); });
@@ -278,15 +282,21 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
               box.append(button);
             }
           }
-          if (settings().layout !== 'board' && settings().layout !== 'chart') return;
+          const optional = ['table', 'list', 'gallery', 'timeline'].includes(settings().layout as string), groupedBy = optional ? sectionsBy(database) : groupBy(database);
+          if (!optional && settings().layout !== 'board' && settings().layout !== 'chart' || optional && !schemaOf(database).some(groupable)) return;
           box.append(el('div', 'popover-heading', 'Grouper par'));
+          if (optional) {
+            const none = el('button', 'kit-menu-item', 'Aucun groupe'); none.type = 'button'; if (!groupedBy) none.append(el('span', 'database-menu-check', '✓'));
+            none.addEventListener('click', () => { closePopover(); setAttributes({ groupBy: undefined }); }); box.append(none);
+          }
           for (const property of schemaOf(database).filter(groupable)) {
             const button = el('button', 'kit-menu-item'); button.type = 'button';
             button.append(el('span', 'database-type-icon', typeIcons[property.type]), property.name);
-            if (groupBy(database)?.id === property.id) button.append(el('span', 'database-menu-check', '✓'));
+            if (groupedBy?.id === property.id) button.append(el('span', 'database-menu-check', '✓'));
             button.addEventListener('click', () => { closePopover(); setAttributes({ groupBy: property.id }); });
             box.append(button);
           }
+          if (!groupedBy) return;
           const hide = el('button', 'kit-menu-item'); hide.type = 'button'; hide.setAttribute('role', 'menuitemcheckbox');
           const hidden = settings().hideEmpty === true; hide.setAttribute('aria-checked', String(hidden));
           hide.append('Masquer les groupes vides', el('span', 'database-menu-check', hidden ? '✓' : ''));
@@ -544,6 +554,36 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
         return [];
       }).filter(([, value]) => value !== undefined));
       const groupBy = (database: Page) => { const properties = schemaOf(database).filter(groupable); return properties.find(p => p.id === settings().groupBy) ?? properties[0]; };
+      /** Where grouping is a choice: only by the property asked for. */
+      const sectionsBy = (database: Page) => schemaOf(database).filter(groupable).find(p => p.id === settings().groupBy);
+      const groupOf = (group: Property, row: Page) => { const value = FotionMark.readCell(group, row.values?.[group.id]); return typeof value === 'string' && group.options.some(o => o.name === value) ? value : ''; };
+      /** Draws the rows, each group under its header; without groups, the rows alone. */
+      const inGroups = <T extends Page | { row: Page }>(items: T[], header: (section: Section) => void, draw: (item: T) => void) => {
+        if (!sections) { items.forEach(draw); return; }
+        for (const section of sections) { header(section); const own = new Set(section.rows.map(row => row.id)); items.filter(item => own.has('row' in item ? item.row.id : item.id)).forEach(draw); }
+      };
+      /** A group's name (click: open or close), its count and « + »; a row dropped on it joins the group. */
+      function groupHeader(database: Page, { group, name, rows, open }: Section, values: Record<string, unknown> = {}) {
+        const label = name || `Sans ${group.name.toLocaleLowerCase()}`, head = el('div', 'database-group'), toggle = el('button', 'database-group-toggle'); head.dataset.group = name;
+        toggle.type = 'button'; toggle.setAttribute('aria-expanded', String(open)); toggle.setAttribute('aria-label', `Groupe ${label}`);
+        toggle.append(el('span', 'database-group-caret', open ? '▾' : '▸'), name ? pill(group, name) : el('span', 'database-tag', label), el('span', 'database-count', String(rows.length)));
+        toggle.addEventListener('click', () => {
+          const key = `${group.id} ${name}`; if (open) closedGroups.add(key); else closedGroups.delete(key);
+          render(); [...dom.querySelectorAll<HTMLElement>('.database-group')].find(other => other.dataset.group === name)?.querySelector<HTMLElement>('button')?.focus();
+        });
+        head.append(toggle);
+        if (!editor.isEditable) return head;
+        const add = el('button', 'database-group-add', '+'); add.type = 'button'; add.setAttribute('aria-label', `Nouvelle page dans ${label}`);
+        add.addEventListener('click', () => void newRow(database, { ...values, ...(name ? { [group.id]: name } : {}) })); head.append(add);
+        head.addEventListener('dragover', event => { if (event.dataTransfer?.types.includes('application/x-fotion-row')) { event.preventDefault(); head.classList.add('drop-target'); } });
+        head.addEventListener('dragleave', () => head.classList.remove('drop-target'));
+        head.addEventListener('drop', event => {
+          head.classList.remove('drop-target'); const moved = host.pages().find(p => p.id === event.dataTransfer?.getData('application/x-fotion-row'));
+          if (!moved || moved.parent !== database.id) return;
+          event.preventDefault(); event.stopPropagation(); if (groupOf(group, moved) !== name) store(host, database, moved, group, FotionMark.writeCell(group, name));
+        });
+        return head;
+      }
       const dateProperty = (database: Page) => { const properties = schemaOf(database).filter(p => p.type === 'date'); return properties.find(p => p.id === settings().dateProperty) ?? properties[0]; };
       /** A new row takes the next number of each unique ID property; the counter moves on in the schema. */
       const withIds = (stale: Page, values: Record<string, unknown>) => {
@@ -568,7 +608,11 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
           target.classList.remove('drop-before');
           const id = event.dataTransfer?.getData('application/x-fotion-row');
           if (!id || id === row.id || sorts().length) return;
-          event.preventDefault(); event.stopPropagation(); place(database, id, row.id);
+          event.preventDefault(); event.stopPropagation();
+          // Dropped in another group, a row takes its value.
+          const group = sections?.[0]?.group, moved = host.pages().find(p => p.id === id);
+          if (group && moved?.parent === database.id && groupOf(group, moved) !== groupOf(group, row)) store(host, database, moved, group, FotionMark.writeCell(group, groupOf(group, row)));
+          place(database, id, row.id);
         });
       };
       const newRow = async (database: Page, values?: Record<string, unknown>) => {
@@ -798,7 +842,7 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
         const add = el('th', 'database-head database-add'), plus = el('button', '', '+'); plus.type = 'button'; plus.setAttribute('aria-label', 'Ajouter une propriété');
         plus.addEventListener('click', () => addPropertyMenu(plus, host, database.id, id => { const ids = shownIds(); if (ids) setAttributes({ properties: [...ids, id].join(',') }); })); add.append(plus); head.append(add);
         const thead = el('thead'), body = el('tbody'); thead.append(head);
-        for (const row of rows) {
+        inGroups(rows, section => { const tr = el('tr', 'database-group-row'), cell = el('td'); cell.colSpan = properties.length + 2; cell.append(groupHeader(database, section)); tr.append(cell); body.append(tr); }, row => {
           const tr = el('tr'); tr.dataset.row = row.id;
           const titleCell = el('td', 'database-cell database-cell-title');
           const open = el('button', 'database-open', 'Ouvrir'); open.type = 'button'; open.addEventListener('click', () => host.open(row.id));
@@ -819,7 +863,7 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
           titleCell.append(titleInput(row), actions); tr.append(titleCell);
           for (const property of properties) { const td = el('td', `database-cell database-cell-${property.type}`); td.append(valueEditor(host, database, row, property, { wrap: settings().wrap === true })); tr.append(td); }
           tr.append(el('td', 'database-cell')); body.append(tr);
-        }
+        });
         const foot = el('tfoot'), sums = el('tr');
         sums.append(calcCell(titleProperty, all), ...properties.map(property => calcCell(property, all)), el('td', 'database-calc'));
         foot.append(sums);
@@ -957,7 +1001,7 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
       function pages(database: Page, properties: Property[], rows: Page[], kind: 'list' | 'gallery') {
         const wrap = el('div', `database-${kind}`);
         if (kind === 'gallery') wrap.dataset.size = settings().cardSize as string;
-        for (const row of rows) {
+        inGroups(rows, section => wrap.append(groupHeader(database, section)), row => {
           const item = el('div', `database-${kind}-item`); item.dataset.row = row.id; withRowMenu(item, database, row);
           if (editor.isEditable) {
             item.draggable = true;
@@ -987,7 +1031,7 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
           }
           if (kind === 'list' && nesting.size) { item.classList.add('database-nested'); item.style.setProperty('--depth', String(nesting.get(row.id)?.depth ?? 0)); item.append(foldButton(row)); }
           item.append(title, values); wrap.append(item);
-        }
+        });
         const button = el('button', 'database-new-row', '+ Nouvelle page'); button.type = 'button';
         button.addEventListener('click', () => void newRow(database));
         wrap.append(button);
@@ -1156,16 +1200,16 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
       /** The first day of the week shown (Monday, or Sunday when set so). */
       const weekFirst = () => shiftDay(week, -dayInWeek(new Date(`${week}T00:00:00Z`).getUTCDay()));
       /** The period shown, the pages without a date and the arrows, above a calendar or a timeline. */
-      function dateHead(rows: Page[], dayOf: (row: Page) => string, weekly: boolean, monday: string) {
+      function dateHead(rows: Page[], dayOf: (row: Page) => string, weekly: boolean, monday: string, months = 1) {
         const head = el('div', 'database-calendar-head');
         const navigation = (label: string, text: string, delta: number) => {
           const b = el('button', 'database-calendar-nav', text); b.type = 'button'; b.setAttribute('aria-label', label);
           b.addEventListener('click', () => {
-            if (weekly) week = delta ? shiftDay(week, delta * 7) : localToday(); else month = delta ? stepMonth(month, delta) : localToday().slice(0, 7);
+            if (weekly) week = delta ? shiftDay(week, delta * 7) : localToday(); else month = delta ? stepMonth(month, delta * months) : localToday().slice(0, 7);
             render();
           }); return b;
         };
-        head.append(el('span', 'database-calendar-month', weekly ? `Semaine du ${formatDay(monday)}` : monthNames(month)));
+        head.append(el('span', 'database-calendar-month', weekly ? `Semaine du ${formatDay(monday)}` : months === 12 ? month.slice(0, 4) : months === 3 ? `${monthNames(monday.slice(0, 7))} – ${monthNames(stepMonth(monday.slice(0, 7), 2))}` : monthNames(month)));
         // Notion's « Pas de date »: pages the calendar cannot place, listed on demand; each one opens.
         const undated = rows.filter(row => !dayOf(row));
         if (undated.length) {
@@ -1184,17 +1228,20 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
           }));
           head.append(button);
         }
-        head.append(navigation(weekly ? 'Semaine précédente' : 'Mois précédent', '‹', -1), navigation('Aujourd’hui', 'Aujourd’hui', 0), navigation(weekly ? 'Semaine suivante' : 'Mois suivant', '›', 1));
+        const [before, after] = weekly ? ['Semaine précédente', 'Semaine suivante'] : months === 12 ? ['Année précédente', 'Année suivante'] : months === 3 ? ['Trimestre précédent', 'Trimestre suivant'] : ['Mois précédent', 'Mois suivant'];
+        head.append(navigation(before, '‹', -1), navigation('Aujourd’hui', 'Aujourd’hui', 0), navigation(after, '›', 1));
         return head;
       }
 
-      /** Each dated page as a bar from its start to its end, over the days of the month or of two weeks. */
+      /** Each dated page as a bar from its start to its end, over two weeks, a month, a quarter or a year. */
       function timeline(database: Page, properties: Property[], rows: Page[]) {
         const date = dateProperty(database), wrap = el('div', 'database-timeline');
         if (!date) { wrap.append(el('div', 'database-missing', 'Ajoutez une propriété Date pour placer les pages sur la chronologie.')); return wrap; }
         const valueOf = (row: Page) => { const value = FotionMark.readCell(date, row.values?.[date.id]); return typeof value === 'string' ? value : ''; };
-        const weekly = settings().scale === 'week', first = weekly ? weekFirst() : `${month}-01`, today = localToday();
-        const count = weekly ? 14 : Number(shiftDay(`${stepMonth(month, 1)}-01`, -1).slice(8)), days = Array.from({ length: count }, (_, i) => shiftDay(first, i));
+        const weekly = settings().scale === 'week', months = settings().scale === 'year' ? 12 : settings().scale === 'quarter' ? 3 : 1, today = localToday();
+        // A quarter starts in January, April, July or October; a year in January.
+        const from = stepMonth(month, -((Number(month.slice(5)) - 1) % months)), first = weekly ? weekFirst() : `${from}-01`;
+        const count = weekly ? 14 : Math.round((Date.parse(`${stepMonth(from, months)}-01`) - Date.parse(first)) / 864e5), days = Array.from({ length: count }, (_, i) => shiftDay(first, i));
         const save = (row: Page, value: string) => { if (value !== valueOf(row)) store(host, database, row, date, FotionMark.writeCell(date, value)); };
         /** Moves the whole bar, or only its end; the end never goes before the start. */
         const change = (value: string, shift: number, endOnly: boolean) => {
@@ -1204,7 +1251,14 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
         };
         const grid = el('div', 'database-timeline-grid'); grid.style.setProperty('--days', String(count));
         const header = el('div', 'database-timeline-row database-timeline-days');
-        for (const day of days) { const cell = el('span', day === today ? 'today' : '', String(Number(day.slice(8)))); cell.title = formatDay(day); header.append(cell); }
+        grid.classList.toggle('dense', months > 1);
+        // One mark per day; per week on a quarter, per month on a year.
+        const marks = days.flatMap((day, index) => !index || months === 1 || (months === 3 ? !dayInWeek(new Date(`${day}T00:00:00Z`).getUTCDay()) : day.endsWith('-01')) ? [index] : []);
+        marks.forEach((index, i) => {
+          const day = days[index], until = marks[i + 1] ?? count, short = (options: Intl.DateTimeFormatOptions) => new Date(`${day}T00:00:00`).toLocaleDateString('fr-FR', options);
+          const cell = el('span', days.indexOf(today) >= index && days.indexOf(today) < until ? 'today' : '', months === 12 ? short({ month: 'short' }) : months === 3 ? until - index < 4 ? '' : short({ day: 'numeric', month: 'short' }) : String(Number(day.slice(8))));
+          cell.style.gridColumn = `${index + 1} / ${until + 1}`; cell.title = formatDay(day); header.append(cell);
+        });
         grid.append(header);
         const placed = rows.map(row => ({ row, value: valueOf(row) })).filter(entry => entry.value)
           .filter(({ value }) => { const { start, end } = FotionMark.dateEnds(value); return start.slice(0, 10) <= days[count - 1] && end.slice(0, 10) >= first; });
@@ -1225,7 +1279,7 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
             });
           }));
         };
-        for (const { row, value } of placed) {
+        inGroups(placed, section => { const line = groupHeader(database, section, { [date.id]: days.includes(today) ? today : first }); line.classList.add('database-timeline-group'); grid.append(line); }, ({ row, value }) => {
           const line = el('div', 'database-timeline-row'), bar = el('div', 'database-timeline-bar'); bar.dataset.row = row.id; withRowMenu(bar, database, row);
           const place = (shown: string) => {
             const { start, end } = FotionMark.dateEnds(shown), from = start.slice(0, 10), to = end.slice(0, 10);
@@ -1269,12 +1323,12 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
             });
           }
           place(value); line.append(bar); grid.append(line);
-        }
+        });
         if (blockedBy) { grid.append(arrows); requestAnimationFrame(connect); }
-        if (!placed.length) grid.append(el('div', 'database-timeline-empty', 'Aucune page sur cette période.'));
+        if (!placed.length && !sections) grid.append(el('div', 'database-timeline-empty', 'Aucune page sur cette période.'));
         const add = el('button', 'database-new-row', '+ Nouvelle page'); add.type = 'button';
         add.addEventListener('click', () => void newRow(database, { [date.id]: days.includes(today) ? today : first }));
-        wrap.append(dateHead(rows, row => valueOf(row).slice(0, 10), weekly, first), grid, add);
+        wrap.append(dateHead(sections?.flatMap(section => section.rows) ?? rows, row => valueOf(row).slice(0, 10), weekly, first, months), grid, add);
         return wrap;
       }
 
@@ -1387,9 +1441,16 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
         const body = () => {
           const found = FotionMark.queryRows(rows, schemaOf(database), { filter: filters(), join: join(), sort: sorts(), search, compute, order: FotionMark.rowOrder(database.database) });
           const parent = layout[0] === 'table' || layout[0] === 'list' ? FotionMark.projectLink(database.database, database.id, 'subItems') : undefined;
-          const nested = parent ? FotionMark.nestRows(found, parent, folded) : [];
+          const by = ['table', 'list', 'gallery', 'timeline'].includes(layout[0]) ? sectionsBy(database) : undefined;
+          sections = by && ['', ...by.options.map(option => option.name)].flatMap(name => {
+            const own = found.filter(row => groupOf(by, row) === name);
+            return own.length || name && settings().hideEmpty !== true ? [{ group: by, name, rows: own, open: !closedGroups.has(`${by.id} ${name}`) }] : [];
+          });
+          // In groups, a sub-item stands under its parent when both are in the same one.
+          const lists = sections ? sections.filter(section => section.open).map(section => section.rows) : [found];
+          const nested = parent ? lists.flatMap(list => FotionMark.nestRows(list, parent, folded)) : [];
           nesting = new Map(nested.map(({ row, depth, children }) => [row.id, { depth, children }]));
-          const shown = parent ? nested.map(({ row }) => row) : found;
+          const shown = parent ? nested.map(({ row }) => row) : lists.flat();
           // Table, list and gallery load `limit` pages, then « Charger plus » adds as many again.
           const paged = layout[0] === 'table' || layout[0] === 'list' || layout[0] === 'gallery' || layout[0] === 'feed';
           const limit = Number(settings().limit) + extra, loaded = paged ? shown.slice(0, limit) : shown;

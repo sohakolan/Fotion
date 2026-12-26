@@ -1788,3 +1788,47 @@ test('a form has its own words, a question asked only when it applies, a message
   await expect(page.locator('.save-status')).toHaveText('Enregistré');
   await page.reload(); await expect(view).toContainText('Ce formulaire est fermé.');
 });
+
+test('a table and a timeline are grouped, a group closes, and a timeline spans a quarter or a year', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-10T10:00:00'));
+  const base = await post(page, { title: 'Tournée', database: { properties: [
+    { id: 'etat', name: 'État', type: 'status', options: [{ name: 'Prévu', color: 'blue' }, { name: 'Joué', color: 'green' }, { name: 'Annulé', color: 'red' }] }, { id: 'dates', name: 'Dates', type: 'date' }] } });
+  const add = (title: string, values: Record<string, unknown>) => post(page, { title, parent: base.id, values });
+  await add('Brest', { etat: 'Joué', dates: '2026-10-05/2026-10-20' }); const lille = await add('Lille', { etat: 'Prévu', dates: '2026-12-01' }); await add('Metz', {}); await add('Nice', { etat: 'Prévu', dates: '2027-02-01' });
+  await createDocument(page, `::database-view{src=${base.id} sort=title:asc}`, 'Concerts');
+  const view = page.locator('.fm-database-view'), menu = page.locator('.view-menu'), names = () => view.getByLabel('Nom de la ligne').evaluateAll(nodes => nodes.map(node => (node as HTMLInputElement).value));
+  const option = async (name: string) => { await view.getByRole('button', { name: 'Options de la vue' }).click(); await menu.getByRole('button', { name, exact: true }).click(); };
+  await view.getByRole('button', { name: 'Options de la vue' }).click();
+  await menu.locator('.popover-heading', { hasText: 'Grouper par' }).locator('~ button', { hasText: 'État' }).first().click();
+  await expect(view.locator('.database-group')).toHaveText([/Sans état1/, /Prévu2/, /Joué1/, /Annulé0/]);
+  await expect.poll(names).toEqual(['Metz', 'Lille', 'Nice', 'Brest']);
+  await view.getByRole('button', { name: 'Groupe Prévu' }).click();
+  await expect.poll(names).toEqual(['Metz', 'Brest']);
+  await expect(view.getByRole('button', { name: 'Groupe Prévu' })).toBeFocused();
+  await view.getByRole('button', { name: 'Groupe Prévu' }).press('Enter');
+  await view.getByRole('button', { name: 'Nouvelle page dans Annulé' }).click();
+  await expect.poll(async () => (await stored(page)).filter(p => p.parent === base.id && p.values?.etat === 'Annulé').length).toBe(1);
+  // A row dropped on a group's header joins it.
+  const data = await page.evaluateHandle(id => { const transfer = new DataTransfer(); transfer.setData('application/x-fotion-row', id); return transfer; }, lille.id);
+  await view.locator('.database-group[data-group="Joué"]').dispatchEvent('drop', { dataTransfer: data });
+  await expect.poll(async () => (await stored(page)).find(p => p.id === lille.id)!.values!.etat).toBe('Joué');
+  await page.screenshot({ path: test.info().outputPath('groupes.png') });
+
+  await view.getByRole('button', { name: 'Options de la vue' }).click(); await menu.getByRole('button', { name: 'Chronologie' }).click(); await page.keyboard.press('Escape');
+  await option('Trimestre');
+  const bars = view.locator('.database-timeline-bar'), period = view.locator('.database-calendar-month');
+  await expect(period).toHaveText('octobre 2026 – décembre 2026');
+  await view.getByRole('button', { name: 'Groupe Annulé' }).click();
+  await expect(view.getByRole('button', { name: 'Sans date 2' })).toBeVisible();
+  await expect(bars).toHaveText([/Brest/, /Lille/]);
+  await expect(bars.first()).toHaveCSS('grid-column-start', '5'); await expect(bars.first()).toHaveCSS('grid-column-end', '21');
+  await page.screenshot({ path: test.info().outputPath('trimestre.png') });
+  await view.getByRole('button', { name: 'Trimestre suivant' }).click();
+  await expect(period).toHaveText('janvier 2027 – mars 2027'); await expect(bars).toHaveText([/Nice/]);
+  await option('Année');
+  await expect(period).toHaveText('2027'); await expect(view.locator('.database-timeline-days span')).toHaveCount(12);
+  await view.getByRole('button', { name: 'Année précédente' }).click();
+  await expect(bars).toHaveText([/Brest/, /Lille/]);
+  await option('Aucun groupe');
+  await expect(view.locator('.database-group')).toHaveCount(0); await expect(bars).toHaveCount(2);
+});
