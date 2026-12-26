@@ -12,6 +12,8 @@ Ces choix touchent ce qui est écrit dans les fichiers `.md` du coffre. Une synt
 
 **Recommandation : A.** Court, lisible dans Obsidian (propriété de date native), réservé comme `title` ou `icon`.
 
+**Retenu le 26 décembre 2026 : A.**
+
 ## D2 — Intervalle de dates (FN-188, FM-062)
 
 **Besoin.** Une propriété Date avec date de fin (« du 20 au 22 »), utile aussi aux calendriers sur plusieurs jours et à la future vue chronologie.
@@ -31,6 +33,8 @@ Ces choix touchent ce qui est écrit dans les fichiers `.md` du coffre. Une synt
 - C. Ne pas proposer le repositionnement.
 
 **Recommandation : A**, sauf si la compatibilité avec *Banners* t’importe (alors B pour la position, et `banner` pour l’image).
+
+**Retenu le 26 décembre 2026 : A.**
 
 ## D4 — Plusieurs vues d’une base dans un bloc à onglets (FN-202)
 

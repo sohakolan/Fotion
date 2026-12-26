@@ -200,7 +200,7 @@ Références : [S02](NOTION_REFERENCE.md#s02), [S03](NOTION_REFERENCE.md#s03), [
 - [ ] **FN-147** [PARTIEL] Ajouter, changer et retirer une icône de page.
 - [ ] **FN-148** [PARTIEL] Choisir emoji, icône monochrome, couleur, image importée ou URL selon la référence.
 - [ ] **FN-149** [PARTIEL] Ajouter, changer et retirer une couverture.
-- [ ] **FN-150** Repositionner la couverture et conserver son cadrage.
+- [x] **FN-150** Repositionner la couverture et conserver son cadrage : « Repositionner » sur une image de couverture, au glisser ou au curseur clavier, enregistré dans `coverPosition` ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [ ] **FN-151** [PARTIEL] Importer une couverture et parcourir une galerie : le menu de couverture propose « Importer une image » (copiée dans `attachments/` du coffre) et un lien d’image http(s) ; la clé `cover` accepte ces valeurs en plus des couvertures intégrées (le serveur refuse tout le reste) ; les cartes de galerie affichent aussi ces couvertures ([scénario navigateur](../tests/e2e/editor.spec.ts), tests du coffre et du moteur). Reste une galerie d’images plus fournie.
 - [x] **FN-152** Enregistrer police, petite taille et pleine largeur par page dans le Markdown.
 - [ ] **FN-153** [PARTIEL] Appliquer police par défaut, serif et monospace.
@@ -260,7 +260,7 @@ Format FotionMark : [écriture YAML de chaque type](FOTIONMARK_TODO.md#types-de-
 - [ ] **FN-193** [PARTIEL] Relation vers une ou plusieurs pages.
 - [ ] **FN-194** [PARTIEL] Agrégation de propriétés liées (rollup).
 - [ ] **FN-195** [PARTIEL] Formule typée : expression dans le schéma, résultat jamais écrit ; reste : filtre, tri et export CSV sur une formule ([tests](../tests/unit/formula.test.ts), [scénario navigateur](../tests/e2e/database.spec.ts)).
-- [ ] **FN-196** [PARTIEL] Date de création et de dernière modification automatiques.
+- [x] **FN-196** Date de création et de dernière modification automatiques : `created` est écrit une fois à la création, vide pour les fichiers plus anciens ([tests](../tests/unit/vault.test.ts), [scénario navigateur](../tests/e2e/database.spec.ts)).
 - [ ] **FN-197** Créateur et dernier éditeur — nécessite identité/utilisateurs.
 - [ ] **FN-198** [PARTIEL] Identifiant unique avec préfixe.
 - [ ] **FN-199** Bouton de base de données.

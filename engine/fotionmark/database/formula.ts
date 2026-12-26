@@ -245,8 +245,8 @@ export function formulaValue(property: Property, row: QueryRow, context: Formula
     if (!source) { if (name === 'Nom') return row.title; throw new FormulaError(`Propriété « ${name} » introuvable`, at); }
     if (source.type === 'formula') return compute(source);
     if (source.type === 'rollup') return context.rollup?.(source) ?? null;
-    // The file date is in UTC; a formula works in local time, like `now()`.
-    if (source.type === 'edited') return row.updated ? { date: new Date(row.updated).toLocaleString('sv-SE').replace(' ', 'T').slice(0, 16) } : null;
+    // These dates are in UTC; a formula works in local time, like `now()`.
+    if (source.type === 'edited' || source.type === 'created') { const at = source.type === 'edited' ? row.updated : row.created; return at ? { date: new Date(at).toLocaleString('sv-SE').replace(' ', 'T').slice(0, 16) } : null; }
     const value = readCell(source, row.values?.[source.id]) ?? null;
     if (source.type === 'checkbox') return value === true;
     if (source.type === 'date') return typeof value === 'string' ? { date: value.slice(0, 16) } : null;

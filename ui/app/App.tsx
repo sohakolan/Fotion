@@ -1,4 +1,4 @@
-import { createSignal, createMemo, createEffect, onMount, onCleanup, untrack, For, Show } from 'solid-js';
+import { createSignal, createMemo, createEffect, onMount, onCleanup, on, untrack, For, Show } from 'solid-js';
 import { AppWindow, PanelRight, Search, House, ChevronDown, ChevronRight, ChevronsLeft, PanelLeft, Plus, Settings, Trash2, Star, MoreHorizontal, LockKeyhole, Check, ArrowUpRight, X, Download, Copy, Undo2, FolderOpen, Upload, Smile, ImagePlus, RefreshCw, ArrowLeft, ArrowRight, CircleHelp, CheckCheck, SquarePen, Pencil, FileText, CornerUpRight, GripVertical, Link, Clock, ArrowDownLeft, SlidersHorizontal, ChevronsRight, Maximize2 } from 'lucide-solid';
 import type { Editor } from '@tiptap/core';
 import { PageTitle } from '../features/pages';
@@ -177,6 +177,21 @@ export default function App() {
   });
   /** A short notice; with an action (« Restaurer »…) it stays a little longer so the button can be reached. */
   const [noticeAction, setNoticeAction] = createSignal<{ label: string; run: () => void }>();
+  // Moving the cover image inside its band: by dragging it, or with the slider (keyboard).
+  const [framing, setFraming] = createSignal(false);
+  createEffect(on(activeId, () => setFraming(false)));
+  function dragCover(event: PointerEvent) {
+    const image = event.currentTarget as HTMLImageElement;
+    if (!framing() || event.button !== 0) return;
+    // What sticks out of the band is the whole travel, from 0 to 100.
+    const hidden = image.clientWidth * image.naturalHeight / image.naturalWidth - image.clientHeight;
+    if (!(hidden > 0)) return;
+    event.preventDefault(); image.setPointerCapture(event.pointerId);
+    const from = event.clientY, start = active()?.coverPosition ?? 50;
+    const move = (e: PointerEvent) => update({ coverPosition: Math.round(Math.min(100, Math.max(0, start - (e.clientY - from) / hidden * 100))) });
+    image.addEventListener('pointermove', move);
+    image.addEventListener('lostpointercapture', () => image.removeEventListener('pointermove', move), { once: true });
+  }
   function toast(text: string, action?: { label: string; run: () => void }) { setNotice(text); setNoticeAction(action); clearTimeout(noticeTimer); noticeTimer = setTimeout(() => { setNotice(''); setNoticeAction(undefined); }, action ? 6000 : 3200); }
   function remember() {
     try { localStorage.setItem(recoveryKey, JSON.stringify(pages().filter(p => dirty.has(p.id)))); }
@@ -185,7 +200,7 @@ export default function App() {
   // Page settings changed outside the text (icon, cover, property values, layout): ⌘Z outside any field takes the last
   // one back, ⌘⇧Z gives it again (Notion). Quick repeats of the same change are one step.
   type SettingsStep = { id: string; keys: string; before: Partial<PageEdit>; at: number };
-  const undoableKeys = ['icon', 'cover', 'values', 'fullWidth', 'smallText', 'font'];
+  const undoableKeys = ['icon', 'cover', 'coverPosition', 'values', 'fullWidth', 'smallText', 'font'];
   let settingsPast: SettingsStep[] = [], settingsFuture: SettingsStep[] = [], replaying = false;
   const pick = (page: Page, keys: string[]) => Object.fromEntries(keys.map(key => [key, page[key as keyof Page]])) as Partial<PageEdit>;
   function replaySettings(from: SettingsStep[], to: SettingsStep[]) {
@@ -488,7 +503,7 @@ export default function App() {
   async function importCover(event: Event) {
     const input = event.target as HTMLInputElement, file = input.files?.[0]; input.value = '';
     if (!file) return;
-    try { const saved = await upload(file); update({ cover: saved.path }); setMenu(null); } catch (e) { setError((e as Error).message); }
+    try { const saved = await upload(file); update({ cover: saved.path, coverPosition: 50 }); setMenu(null); } catch (e) { setError((e as Error).message); }
   }
   /** Imports one file: Markdown as a page, CSV as a full-page database. Returns the page to open. */
   async function importOne(file: File): Promise<Page> {
@@ -844,7 +859,7 @@ export default function App() {
           </div></Show>
           <Show when={!loadFailed()} fallback={<div class="empty-workspace" role="alert"><span>⚠️</span><h1>Impossible d’ouvrir votre espace.</h1><p>Les pages n’ont pas pu être lues ({loadFailed()}). Rien n’a été modifié sur le disque.</p><button class="primary-button" onClick={() => void load()}>Réessayer</button></div>}>
           <Show when={active()} fallback={<div class="empty-workspace"><span>📝</span><h1>Une page blanche, mille possibilités.</h1><p>Créez votre première page pour commencer.</p><button class="primary-button" onClick={() => void create()}>Créer une page</button></div>}>
-            <Show when={active()?.cover}><div class={`page-cover ${coverImage(active()!.cover) ? 'cover-image' : `cover-${active()?.cover}`}`}><Show when={active()?.cover === 'landscape'}><img src="/landscape.svg" alt="Paysage illustré de montagnes et de forêts"/></Show><Show when={coverImage(active()!.cover)}>{image => <img src={image()} alt="" referrerPolicy="no-referrer"/>}</Show><button class="cover-change" onClick={e => openAppearance('cover', e.currentTarget)}>Changer la couverture</button></div></Show>
+            <Show when={active()?.cover}><div class={`page-cover ${coverImage(active()!.cover) ? 'cover-image' : `cover-${active()?.cover}`}`}><Show when={active()?.cover === 'landscape'}><img src="/landscape.svg" alt="Paysage illustré de montagnes et de forêts"/></Show><Show when={coverImage(active()!.cover)}>{image => <img src={image()} alt="" referrerPolicy="no-referrer" draggable={false} classList={{ 'cover-moving': framing() }} style={{ 'object-position': `50% ${active()!.coverPosition ?? 50}%` }} onPointerDown={dragCover}/>}</Show><Show when={coverImage(active()!.cover) && !locked()}><div class="cover-frame"><Show when={framing()}><input type="range" min="0" max="100" aria-label="Position verticale de la couverture" value={active()!.coverPosition ?? 50} onInput={e => update({ coverPosition: Number(e.currentTarget.value) })}/></Show><button onClick={() => setFraming(!framing())}>{framing() ? 'Terminé' : 'Repositionner'}</button></div></Show><button class="cover-change" onClick={e => openAppearance('cover', e.currentTarget)}>Changer la couverture</button></div></Show>
             <article class="document" classList={{ 'with-cover': !!active()?.cover, 'full-width': wide(), 'small-text': small(), 'serif-font': font() === 'serif', 'mono-font': font() === 'mono' }}>
               <Show when={active()?.icon}><div class="page-icon-wrap"><button class="page-icon" aria-label="Changer l’icône de la page" disabled={readOnly()} onClick={e => openAppearance('icon', e.currentTarget)}>{active()?.icon}</button></div></Show>
               <Show when={!readOnly()}><div class="page-customize"><button onClick={e => openAppearance('icon', e.currentTarget)}><Smile size={14}/>{active()?.icon ? 'Changer l’icône' : 'Ajouter une icône'}</button><button onClick={e => openAppearance('cover', e.currentTarget)}><ImagePlus size={14}/>{active()?.cover ? 'Changer la couverture' : 'Ajouter une couverture'}</button></div></Show>
@@ -916,7 +931,7 @@ export default function App() {
         <select aria-label="Affichage des liens entrants" value={backlinksMode()} onChange={e => update({ backlinks: e.currentTarget.value as 'expanded' | 'popover' | 'off' })}><option value="expanded">Développés</option><option value="popover">Dans une fenêtre</option><option value="off">Masqués</option></select></label>
     </Menu></Show>
     <Show when={menu() === 'icon'}><EmojiPicker label="Icône de la page" style={{ position: 'fixed', left: `${menuAnchor().x}px`, top: `${menuAnchor().y}px` }} onPick={icon => { update({ icon }); setMenu(null); }} onRemove={active()?.icon ? () => { update({ icon: '' }); setMenu(null); } : undefined}/></Show>
-    <Show when={menu() === 'cover'}><div class="cover-menu popover" style={{ left: `${menuAnchor().x}px`, top: `${menuAnchor().y}px`, right: 'auto' }}><div class="popover-heading">Couverture<button class="icon-button" aria-label="Fermer" onClick={() => setMenu(null)}><X size={15}/></button></div><div class="cover-grid"><For each={['landscape', 'sand', 'sage', 'blue', 'rose']}>{cover => <button class={`cover-swatch cover-${cover}`} aria-label={`Couverture ${cover}`} onClick={() => { update({ cover }); setMenu(null); }}>{cover === 'landscape' && <img src="/landscape.svg" alt="Montagnes"/>}</button>}</For></div><button onClick={() => coverInput.click()}>Importer une image</button><input ref={coverInput} type="file" accept="image/*" hidden onChange={importCover}/><input class="cover-link" placeholder="Coller un lien d’image https://…" aria-label="Lien de l’image de couverture" onKeyDown={e => { if (e.key !== 'Enter') return; const link = e.currentTarget.value.trim(); if (!coverImage(link)) { e.currentTarget.setAttribute('aria-invalid', 'true'); return; } update({ cover: link }); setMenu(null); }}/><button onClick={() => { update({ cover: '' }); setMenu(null); }}>Supprimer la couverture</button></div></Show>
+    <Show when={menu() === 'cover'}><div class="cover-menu popover" style={{ left: `${menuAnchor().x}px`, top: `${menuAnchor().y}px`, right: 'auto' }}><div class="popover-heading">Couverture<button class="icon-button" aria-label="Fermer" onClick={() => setMenu(null)}><X size={15}/></button></div><div class="cover-grid"><For each={['landscape', 'sand', 'sage', 'blue', 'rose']}>{cover => <button class={`cover-swatch cover-${cover}`} aria-label={`Couverture ${cover}`} onClick={() => { update({ cover, coverPosition: 50 }); setMenu(null); }}>{cover === 'landscape' && <img src="/landscape.svg" alt="Montagnes"/>}</button>}</For></div><button onClick={() => coverInput.click()}>Importer une image</button><input ref={coverInput} type="file" accept="image/*" hidden onChange={importCover}/><input class="cover-link" placeholder="Coller un lien d’image https://…" aria-label="Lien de l’image de couverture" onKeyDown={e => { if (e.key !== 'Enter') return; const link = e.currentTarget.value.trim(); if (!coverImage(link)) { e.currentTarget.setAttribute('aria-invalid', 'true'); return; } update({ cover: link, coverPosition: 50 }); setMenu(null); }}/><button onClick={() => { update({ cover: '', coverPosition: 50 }); setMenu(null); }}>Supprimer la couverture</button></div></Show>
     <Show when={pageContext()}>{context => <><div class="dismiss-layer" onClick={() => setPageContext(undefined)}/><div class="page-context-menu popover" style={{ left: `${context().x}px`, top: `${context().y}px` }}>
       <button onClick={async () => { const id = context().id; setPageContext(undefined); await navigate(id); titleInput?.focus(); titleInput?.select(); }}><Pencil size={16}/>Renommer</button>
       <button onClick={() => { const page = pages().find(p => p.id === context().id); if (page) update({ favorite: !page.favorite }, page.id); setPageContext(undefined); }}><Star size={16}/>{pages().find(p => p.id === context().id)?.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}</button>

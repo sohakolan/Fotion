@@ -460,3 +460,30 @@ test('a page source is its file exactly as stored, front matter included, throug
   const response = await fetch(`http://127.0.0.1:${(server.address() as { port: number }).port}/api/pages/${encodeURIComponent(page.id)}/source`);
   assert.equal(await response.text(), raw);
 });
+
+test('the creation date is written once; older files stay without one', t => {
+  const vault = fixture(t);
+  const page = vault.create(blank);
+  assert.ok(Math.abs(Date.parse(page.created!) - Date.now()) < 60_000);
+  // Neither a save nor a value sent by the interface changes it; a copy is born now.
+  const saved = vault.write(page.id, { ...page, title: 'Renommée', created: '2001-01-01T00:00:00Z' }, page.version);
+  assert.equal(saved.created, page.created);
+  assert.equal(saved.values!.created, undefined);
+  assert.notEqual(vault.create({ ...page, created: '2001-01-01T00:00:00Z' }).created, '2001-01-01T00:00:00Z');
+  writeFileSync(join(vault.root, 'ancienne.md'), '---\ntitle: Ancienne\n---\n\nTexte');
+  const old = vault.read('ancienne.md');
+  assert.equal(old.created, undefined);
+  assert.equal(vault.write(old.id, { ...old, content: 'Autre' }, old.version).created, undefined);
+  assert.equal(vault.import('note.md', '---\ncreated: 2024-05-01T10:00:00Z\n---\n\nTexte').created, '2024-05-01T10:00:00Z');
+});
+
+test('the cover position is kept, not written at its default, and checked', t => {
+  const vault = fixture(t);
+  const page = vault.create({ ...blank, cover: 'attachments/a.png' });
+  assert.equal(page.coverPosition, 50);
+  assert.doesNotMatch(vault.source(page.id), /coverPosition/);
+  const moved = vault.write(page.id, { ...page, coverPosition: 20 }, page.version);
+  assert.equal(new Vault(vault.root).read(page.id).coverPosition, 20);
+  assert.throws(() => vault.write(page.id, { ...moved, coverPosition: 140 }, moved.version), /Position de couverture/);
+  assert.doesNotMatch(vault.source(vault.write(page.id, { ...moved, coverPosition: 50 }, moved.version).id), /coverPosition/);
+});

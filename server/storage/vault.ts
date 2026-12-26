@@ -30,10 +30,12 @@ const plainValue = (value: unknown, depth = 0): boolean => value === null || ['s
   || Array.isArray(value) && value.length <= 500 && value.every(item => plainValue(item, 2))
   || depth === 0 && isRecord(value) && Object.keys(value).length <= 20 && Object.values(value).every(item => plainValue(item, 1));
 
+const isPosition = (value: unknown): value is number => typeof value === 'number' && value >= 0 && value <= 100;
+
 function pageFromRaw(id: string, raw: string, updated: string): Page {
   const { meta, content } = decode(raw);
   const values = Object.fromEntries(Object.entries(meta).filter(([key]) => !reserved.has(key)));
-  return { id, fullWidth: meta.fullWidth === true, smallText: meta.smallText === true, locked: meta.locked === true, backlinks: ['expanded', 'off'].includes(meta.backlinks) ? meta.backlinks : 'popover', font: ['serif', 'mono'].includes(meta.font) ? meta.font : 'default', order: typeof meta.order === 'number' && Number.isFinite(meta.order) ? meta.order : 0, title: typeof meta.title === 'string' ? meta.title : id.slice(0, -3), icon: typeof meta.icon === 'string' ? meta.icon : '📄', parent: typeof meta.parent === 'string' ? meta.parent : null, favorite: meta.favorite === true, cover: typeof meta.cover === 'string' ? meta.cover : '', trashed: meta.trashed === true, content, version: digest(raw), updated, values, ...(isRecord(meta.database) ? { database: meta.database } : {}), ...(meta.template === true ? { template: true } : {}) };
+  return { id, fullWidth: meta.fullWidth === true, smallText: meta.smallText === true, locked: meta.locked === true, backlinks: ['expanded', 'off'].includes(meta.backlinks) ? meta.backlinks : 'popover', font: ['serif', 'mono'].includes(meta.font) ? meta.font : 'default', order: typeof meta.order === 'number' && Number.isFinite(meta.order) ? meta.order : 0, title: typeof meta.title === 'string' ? meta.title : id.slice(0, -3), icon: typeof meta.icon === 'string' ? meta.icon : '📄', parent: typeof meta.parent === 'string' ? meta.parent : null, favorite: meta.favorite === true, cover: typeof meta.cover === 'string' ? meta.cover : '', coverPosition: isPosition(meta.coverPosition) ? meta.coverPosition : 50, trashed: meta.trashed === true, content, version: digest(raw), updated, ...(typeof meta.created === 'string' && !Number.isNaN(Date.parse(meta.created)) ? { created: meta.created } : {}), values, ...(isRecord(meta.database) ? { database: meta.database } : {}), ...(meta.template === true ? { template: true } : {}) };
 }
 
 export class Vault {
@@ -107,14 +109,15 @@ export class Vault {
   restore(id: string, snapshotVersion: string, currentVersion: string) {
     const previous = this.snapshot(id, snapshotVersion).page;
     const current = this.read(id);
-    const { content, title, icon, cover, fullWidth, smallText, font } = previous;
-    return this.write(id, { ...current, content, title, icon, cover, fullWidth, smallText, font }, currentVersion);
+    const { content, title, icon, cover, coverPosition, fullWidth, smallText, font } = previous;
+    return this.write(id, { ...current, content, title, icon, cover, coverPosition, fullWidth, smallText, font }, currentVersion);
   }
   validate(value: unknown): asserts value is PageEdit {
     if (!value || typeof value !== 'object') throw new VaultError(400, 'Page invalide.');
     const v = value as PageEdit;
     if ((v.font !== undefined && !['default', 'serif', 'mono'].includes(v.font)) || (v.fullWidth !== undefined && typeof v.fullWidth !== 'boolean') || (v.smallText !== undefined && typeof v.smallText !== 'boolean') || (v.locked !== undefined && typeof v.locked !== 'boolean') || (v.backlinks !== undefined && !['expanded', 'popover', 'off'].includes(v.backlinks))) throw new VaultError(400, 'Présentation de page invalide.');
     if (v.order !== undefined && (typeof v.order !== 'number' || !Number.isFinite(v.order))) throw new VaultError(400, 'Ordre de page invalide.');
+    if (v.coverPosition !== undefined && !isPosition(v.coverPosition)) throw new VaultError(400, 'Position de couverture invalide.');
     if (v.template !== undefined && typeof v.template !== 'boolean') throw new VaultError(400, 'Modèle de page invalide.');
     if ((v.values !== undefined && !isRecord(v.values)) || (v.database !== undefined && !isRecord(v.database))) throw new VaultError(400, 'Propriétés de page invalides.');
     // The size cap protects memory; past it, say so plainly rather than « invalid properties ».
@@ -138,7 +141,7 @@ export class Vault {
       }
     }
     const stored = raw === null ? {} : decode(raw).meta;
-    const { content, title, icon, parent, favorite, cover, trashed, order, fullWidth, smallText, font, locked, backlinks, database, values, template } = value;
+    const { content, title, icon, parent, favorite, cover, coverPosition, trashed, order, fullWidth, smallText, font, locked, backlinks, database, values, template } = value;
     // Sent values replace every non-reserved key (an emptied cell removes its key); without them, keys stay as they were.
     const meta = values === undefined ? stored : { ...Object.fromEntries(Object.entries(stored).filter(([key]) => reserved.has(key))), ...values };
     // Only what changes is checked: keys written by Obsidian or by hand keep saving even if Fotion would not create them.
@@ -147,6 +150,10 @@ export class Vault {
     if (changed.length > 200 || changed.some(([key, item]) => reserved.has(key) || !/^[A-Za-z_][\w-]{0,63}$/.test(key) || !plainValue(item))) throw new VaultError(400, 'Valeurs de propriétés invalides.');
     if (database !== undefined && !same(stored.database, database) && (JSON.stringify(database).length > 100_000 || FotionMark.readDatabase(database)?.problems.length !== 0)) throw new VaultError(400, 'Schéma de base de données invalide.');
     if (database !== undefined) meta.database = database;
+    // The birth of a page is written once, here; a file that does not say it keeps saying nothing.
+    if (raw === null) meta.created = new Date().toISOString();
+    // 50, the middle, is the default and is not written.
+    if (coverPosition !== undefined) { delete meta.coverPosition; if (coverPosition !== 50) meta.coverPosition = coverPosition; }
     // `template: true` only; false removes the key.
     if (template !== undefined) { delete meta.template; if (template) meta.template = true; }
     const properties = { title, icon, parent, favorite, cover, trashed, ...(order !== undefined ? { order } : {}), ...(fullWidth !== undefined ? { fullWidth } : {}), ...(smallText !== undefined ? { smallText } : {}), ...(font !== undefined ? { font } : {}), ...(locked !== undefined ? { locked } : {}), ...(backlinks !== undefined ? { backlinks } : {}) };
@@ -186,7 +193,7 @@ export class Vault {
     const parsed = decode(raw);
     // The page's own text measured like a save, so an imported page can always be saved again.
     if (parsed.content.length > 2_000_000) throw new VaultError(413, 'Page trop volumineuse : 2 millions de caractères au plus. Découpez-la en sous-pages.');
-    const text = `---\n${stringify({ ...parsed.meta, title: parsed.meta.title || name.replace(/\.(md|markdown)$/i, ''), parent: null, trashed: false })}---\n\n${parsed.content}`;
+    const text = `---\n${stringify({ created: new Date().toISOString(), ...parsed.meta, title: parsed.meta.title || name.replace(/\.(md|markdown)$/i, ''), parent: null, trashed: false })}---\n\n${parsed.content}`;
     writeFileSync(this.path(id), text, { flag: 'wx' });
     return this.read(id);
   }

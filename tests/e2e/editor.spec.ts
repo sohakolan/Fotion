@@ -1270,6 +1270,35 @@ test('a cover can be an imported image or an image link', async ({ page }) => {
   expect(await stored()).toBe('https://exemple.fr/ciel.jpg');
 });
 
+test('a cover image is moved in its band by dragging or with the keyboard, and keeps its place', async ({ page }) => {
+  const created = await createDocument(page, 'Texte', 'Page à cadrer');
+  // A tall PNG drawn in the page: SVG files are served as downloads, never shown as a cover.
+  const png = Buffer.from(await page.evaluate(() => {
+    const canvas = document.createElement('canvas'); canvas.width = 400; canvas.height = 800;
+    const context = canvas.getContext('2d')!; context.fillStyle = '#9bc'; context.fillRect(0, 0, 400, 400); context.fillStyle = '#cb9'; context.fillRect(0, 400, 400, 400);
+    return canvas.toDataURL('image/png').split(',')[1];
+  }), 'base64');
+  await page.getByRole('button', { name: 'Ajouter une couverture' }).click();
+  await page.locator('.cover-menu input[type=file]').setInputFiles({ name: 'haute.png', mimeType: 'image/png', buffer: png });
+  const image = page.locator('.page-cover.cover-image img');
+  await expect(image).toHaveCSS('object-position', '50% 50%');
+  await page.locator('.page-cover').hover();
+  await page.getByRole('button', { name: 'Repositionner' }).click();
+  await expect.poll(() => image.evaluate(node => (node as HTMLImageElement).naturalHeight)).toBe(800);
+  const box = (await image.boundingBox())!;
+  await page.mouse.move(box.x + 300, box.y + 40); await page.mouse.down(); await page.mouse.move(box.x + 300, box.y + 160, { steps: 4 }); await page.mouse.up();
+  const slider = page.getByLabel('Position verticale de la couverture');
+  const dragged = Number(await slider.inputValue());
+  expect(dragged).toBeLessThan(50);
+  await slider.press('ArrowRight');
+  await expect(image).toHaveCSS('object-position', `50% ${dragged + 1}%`);
+  await page.getByRole('button', { name: 'Terminé' }).click();
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  expect((await (await page.request.get('/api/pages')).json() as { id: string; coverPosition: number }[]).find(p => p.id === created.id)!.coverPosition).toBe(dragged + 1);
+  await page.reload();
+  await expect(image).toHaveCSS('object-position', `50% ${dragged + 1}%`);
+});
+
 test('weeks can start on Sunday in date pickers and calendars', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Paramètres', exact: true }).click();

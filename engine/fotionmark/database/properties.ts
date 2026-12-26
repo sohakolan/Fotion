@@ -7,7 +7,7 @@ import { readValue } from '../schema/attributes.ts';
  * Everything here works on plain YAML values and keeps what it does not understand.
  */
 
-export const propertyTypes = ['text', 'number', 'select', 'multi-select', 'status', 'date', 'checkbox', 'url', 'email', 'phone', 'edited', 'unique-id', 'files', 'relation', 'rollup', 'formula'] as const;
+export const propertyTypes = ['text', 'number', 'select', 'multi-select', 'status', 'date', 'checkbox', 'url', 'email', 'phone', 'created', 'edited', 'unique-id', 'files', 'relation', 'rollup', 'formula'] as const;
 export type PropertyType = typeof propertyTypes[number];
 export interface PropertyOption { name: string; color: string; group?: 'todo' | 'doing' | 'done' }
 /** Notion's number formats: plain, with thousands separators, percent (0.5 → 50 %), euro, dollar. */
@@ -39,7 +39,7 @@ export interface Property { id: string; name: string; type: PropertyType; option
 export type CellValue = string | number | boolean | string[] | null;
 
 /** Front matter keys owned by the page itself; a property can never use them. */
-export const reservedKeys = ['title', 'icon', 'parent', 'favorite', 'cover', 'trashed', 'order', 'fullWidth', 'smallText', 'font', 'locked', 'backlinks', 'database', 'fotionmark', 'template'] as const;
+export const reservedKeys = ['title', 'icon', 'parent', 'favorite', 'cover', 'trashed', 'order', 'fullWidth', 'smallText', 'font', 'locked', 'backlinks', 'database', 'fotionmark', 'template', 'created', 'coverPosition'] as const;
 const propertyId = /^[a-z][a-z0-9-]{0,63}$/;
 /** Prefix of a unique ID (`TASK` → `TASK-12`). */
 export const uniquePrefix = /^[A-Za-z0-9]{1,10}$/;
@@ -234,7 +234,7 @@ export function convertValue(value: unknown, to: PropertyType): unknown {
     case 'number': { const number = typeof value === 'number' ? value : Number(text.replace(',', '.')); return Number.isFinite(number) && text.trim() !== '' ? number : undefined; }
     case 'date': return writeCell({ id: '', name: '', type: 'date', options: [] }, text);
     // Computed from the file or assigned by the database: stored values are left as they are.
-    case 'edited': case 'unique-id': case 'files': case 'relation': case 'rollup': case 'formula': return undefined;
+    case 'created': case 'edited': case 'unique-id': case 'files': case 'relation': case 'rollup': case 'formula': return undefined;
     default: return Array.isArray(value) && to !== 'text' ? value.map(String)[0] : text;
   }
 }

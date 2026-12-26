@@ -13,8 +13,8 @@ export interface DatabaseHost {
   open: (id: string) => void;
 }
 
-export const typeLabels: Record<PropertyType, string> = { text: 'Texte', number: 'Nombre', select: 'Sélection', 'multi-select': 'Sélection multiple', status: 'Statut', date: 'Date', checkbox: 'Case à cocher', url: 'URL', email: 'E-mail', phone: 'Téléphone', edited: 'Dernière modification', 'unique-id': 'ID', files: 'Fichiers et médias', relation: 'Relation', rollup: 'Agrégation', formula: 'Formule' };
-export const typeIcons: Record<PropertyType, string> = { text: '≡', number: '#', select: '⌄', 'multi-select': '☰', status: '◔', date: '▦', checkbox: '☑', url: '🔗', email: '@', phone: '☏', edited: '◷', 'unique-id': '№', files: '📎', relation: '↗', rollup: '⤴', formula: 'ƒ' };
+export const typeLabels: Record<PropertyType, string> = { text: 'Texte', number: 'Nombre', select: 'Sélection', 'multi-select': 'Sélection multiple', status: 'Statut', date: 'Date', checkbox: 'Case à cocher', url: 'URL', email: 'E-mail', phone: 'Téléphone', created: 'Date de création', edited: 'Dernière modification', 'unique-id': 'ID', files: 'Fichiers et médias', relation: 'Relation', rollup: 'Agrégation', formula: 'Formule' };
+export const typeIcons: Record<PropertyType, string> = { text: '≡', number: '#', select: '⌄', 'multi-select': '☰', status: '◔', date: '▦', checkbox: '☑', url: '🔗', email: '@', phone: '☏', created: '◴', edited: '◷', 'unique-id': '№', files: '📎', relation: '↗', rollup: '⤴', formula: 'ƒ' };
 /** Notion's « Calculer » menu labels, then the short label shown before the result. */
 export const calcLabels: Record<FotionMark.Calculation, readonly [string, string]> = {
   count: ['Tout compter', 'Total'], values: ['Compter les valeurs', 'Valeurs'], unique: ['Compter les valeurs uniques', 'Uniques'],
@@ -347,11 +347,11 @@ export const formatDateTime = (iso: string) => `${formatDay(new Date(iso).toLoca
 /** The editor of one value, for a table cell, a board card or the properties of an open row. */
 export function valueEditor(host: DatabaseHost, database: Page, row: Page, property: Property, options: { placeholder?: string; wrap?: boolean } = {}) {
   // Computed from the file, never edited.
-  if (property.type === 'edited' || property.type === 'unique-id') {
+  if (property.type === 'created' || property.type === 'edited' || property.type === 'unique-id') {
     const stored = FotionMark.readCell(property, row.values?.[property.id]);
-    const text = property.type === 'edited' ? (row.updated ? formatDateTime(row.updated) : '') : typeof stored === 'number' ? FotionMark.formatUniqueId(property, stored) : '';
+    const text = property.type === 'edited' ? (row.updated ? formatDateTime(row.updated) : '') : property.type === 'created' ? (row.created ? formatDateTime(row.created) : '') : typeof stored === 'number' ? FotionMark.formatUniqueId(property, stored) : '';
     const value = el('div', 'database-value database-value-computed', text); value.setAttribute('aria-label', `${property.name} de ${row.title || 'Sans titre'}`);
-    value.setAttribute('aria-readonly', 'true'); value.title = property.type === 'edited' ? 'Calculée : date du dernier enregistrement du fichier' : 'Calculé : numéro donné à la création'; return value;
+    value.setAttribute('aria-readonly', 'true'); value.title = property.type === 'edited' ? 'Calculée : date du dernier enregistrement du fichier' : property.type === 'created' ? 'Notée à la création de la page' : 'Calculé : numéro donné à la création'; return value;
   }
   const stored = row.values?.[property.id], value = FotionMark.readCell(property, stored);
   const label = `${property.name} de ${row.title || 'Sans titre'}`;
@@ -470,7 +470,7 @@ export function valueEditor(host: DatabaseHost, database: Page, row: Page, prope
  * shortcut: oldest save first stands in for creation order, which the vault does not record; use it once pages carry a creation date.
  */
 function numberRows(host: DatabaseHost, databaseId: string, raw: unknown) {
-  const rows = host.pages().filter(page => page.parent === databaseId && !page.template).sort((a, b) => a.updated.localeCompare(b.updated));
+  const rows = host.pages().filter(page => page.parent === databaseId && !page.template).sort((a, b) => (a.created ?? a.updated).localeCompare(b.created ?? b.updated));
   const { database, values } = FotionMark.assignUniqueIds(raw, rows);
   host.update(databaseId, { database });
   for (const [id, rowValues] of values) host.update(id, { values: rowValues });

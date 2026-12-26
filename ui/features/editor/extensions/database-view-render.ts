@@ -362,7 +362,7 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
           const head = el('div', 'database-rule');
           const ops = FotionMark.operatorsFor(property.id === 'title' ? 'title' : property.type);
           head.append(el('span', 'database-rule-name', property.name));
-          const dated = property.type === 'date' || property.type === 'edited';
+          const dated = property.type === 'date' || property.type === 'created' || property.type === 'edited';
           if (ops.length > 1) head.append(select('Condition du filtre', ops.map(op => [op, (dated && dateLabels[op]) || operatorLabels[op]] as const), rule.op, op => { change({ op: op as FotionMark.Operator }); value.hidden = op.startsWith('is '); }));
           box.append(head);
           // Notion's « Et » / « Ou » between rules, once there are two.
@@ -443,7 +443,7 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
       // Under « Ou » no single value is required, so none is filled in.
       const filterValues = (database: Page) => join() === 'or' ? {} : Object.fromEntries(filters().flatMap(rule => {
         const property = propertyOf(database, rule.property);
-        if (!property || property.id === 'title' || property.type === 'edited' || property.type === 'unique-id' || !rule.value) return [];
+        if (!property || property.id === 'title' || property.type === 'created' || property.type === 'edited' || property.type === 'unique-id' || !rule.value) return [];
         if (rule.op === '=' && property.type !== 'date') return [[property.id, FotionMark.writeCell(property, property.type === 'checkbox' ? rule.value === 'true' : rule.value)]];
         if (rule.op === 'contains' && property.type === 'multi-select') return [[property.id, [rule.value]]];
         return [];
@@ -542,7 +542,7 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
       };
       /** Notion's « Modifier la propriété » on a selection: the property, then one value written in every ticked row. */
       function bulkEdit(anchor: HTMLElement, database: Page, rows: Page[]) {
-        const editable = schemaOf(database).filter(p => !['edited', 'unique-id', 'rollup', 'formula', 'relation', 'files'].includes(p.type));
+        const editable = schemaOf(database).filter(p => !['created', 'edited', 'unique-id', 'rollup', 'formula', 'relation', 'files'].includes(p.type));
         openPopover(anchor, 'bulk-menu', function draw(box, chosen?: Property) {
           box.replaceChildren();
           const apply = (input: string | boolean | string[]) => {
@@ -827,7 +827,7 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
           if (property.type === 'rollup' || property.type === 'formula') { const text = (property.type === 'rollup' ? rollupText : formulaText)(host, row, property); if (text) values.append(el('span', 'database-item-value', text)); continue; }
           const value = FotionMark.rowCell(row, property);
           if (value === null || value === undefined || (Array.isArray(value) && !value.length)) continue;
-          if (property.type === 'edited') { values.append(el('span', 'database-item-value', formatDateTime(String(value)))); continue; }
+          if (property.type === 'created' || property.type === 'edited') { values.append(el('span', 'database-item-value', formatDateTime(String(value)))); continue; }
           if (property.type === 'relation') { (value as string[]).forEach(id => { const page = host.pages().find(p => p.id === id && !p.trashed); if (page) values.append(el('span', 'database-item-value', `↗ ${page.title || 'Sans titre'}`)); }); continue; }
           if (property.type === 'files') { (value as string[]).forEach(source => values.append(el('span', 'database-item-value', `📎 ${FotionMark.fileLink(source).name}`))); continue; }
           if (property.type === 'unique-id') { values.append(el('span', 'database-item-value', FotionMark.formatUniqueId(property, Number(value)))); continue; }
@@ -883,7 +883,7 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
        */
       const requiredIds = () => ((settings().required as string | undefined) ?? '').split(',').map(id => id.trim()).filter(Boolean);
       /** The properties a form asks about: visible ones a person can answer (not computed, related or files). */
-      const questions = (database: Page) => visible(database).filter(p => !['edited', 'unique-id', 'rollup', 'formula', 'relation', 'files'].includes(p.type));
+      const questions = (database: Page) => visible(database).filter(p => !['created', 'edited', 'unique-id', 'rollup', 'formula', 'relation', 'files'].includes(p.type));
       function form(database: Page, properties: Property[]) {
         const wrap = el('form', 'database-form'); wrap.noValidate = true;
         const field = (label: string, input: HTMLElement, id = '') => {

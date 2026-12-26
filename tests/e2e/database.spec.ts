@@ -38,7 +38,7 @@ test('an inline table database stores rows as pages and survives a reload', asyn
   await rowTitle.fill('Lancement'); await rowTitle.press('Enter');
 
   await view.getByRole('button', { name: 'Ajouter une propriété' }).click();
-  await page.locator('.database-menu').getByRole('button', { name: 'Date' }).click();
+  await page.locator('.database-menu').getByRole('button', { name: 'Date', exact: true }).click();
   await expect(view.locator('th')).toHaveText(['AaNom', '☰Étiquettes', '▦Date', '+']);
   // Notion's date menu: a typed date, or a day picked in the month grid.
   await view.getByLabel('Date de Lancement').click();
@@ -844,6 +844,15 @@ test('a rollup sums a property of the related pages, set up in its property menu
   const saved = await stored(page);
   expect(saved.find(p => p.id === projects.id)!.database!.properties[1]).toMatchObject({ rollup: { relation: 'taches', property: 'heures', calc: 'sum' } });
   expect(saved.find(p => p.parent === projects.id)!.values).toEqual({ taches: [a.id, b.id] });
+});
+
+test('a creation date column shows when each page was made and filters on it', async ({ page }) => {
+  const notes = await post(page, { title: 'Carnet', database: { properties: [{ id: 'ne', name: 'Créée', type: 'created' }] } });
+  await post(page, { title: 'Première', parent: notes.id });
+  await createDocument(page, `::database-view{src=${notes.id} filter="ne = today"}`, 'Journal');
+  const cell = page.locator('.fm-database-view').getByLabel('Créée de Première');
+  await expect(cell).toContainText(String(new Date().getFullYear()));
+  await expect(cell).toHaveAttribute('aria-readonly', 'true');
 });
 
 test('a formula is written in its property menu, reports mistakes, and follows a renamed property', async ({ page }) => {
