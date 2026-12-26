@@ -52,6 +52,8 @@ Ces choix touchent ce qui est écrit dans les fichiers `.md` du coffre. Une synt
 
 **Recommandation : A**, en commençant par cette liste courte, évaluée sans `eval`.
 
+**Retenu le 26 décembre 2026 : A**, livré dans `engine/fotionmark/database/formula.ts` (objectif « je veux tout » : la recommandation, purement additive, est appliquée).
+
 ## D6 — Blocs synchronisés (FM-085, FN-081)
 
 Proposition déjà écrite dans [FOTIONMARK_TODO.md](FOTIONMARK_TODO.md) : origine `:::synced{id=…}`, copies `::synced{src=page.md#id}`. **Recommandation : valider telle quelle.**

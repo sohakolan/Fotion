@@ -16,6 +16,7 @@ export { databaseCsv, parseCsv, databaseFromCsv, cellText, cellFromText } from '
 export { rowOrder, moveRow, mirrorRelation, fileLink, isImageFile, contactHref, assignUniqueIds, formatUniqueId, uniquePrefix, numberFormats, formatNumber, numberDisplays, numberShare, type NumberDisplay, type NumberFormat } from './database/properties.ts';
 export { propertyTypes, reservedKeys, defaultStatusOptions, readDatabase, readCell, writeCell, newPropertyId, nextOptionColor, updateProperty, addProperty, removeProperty, convertValue, optionNames, conversionPreview, newDatabase, newBoardDatabase, newCalendarDatabase, type PropertyType, type PropertyOption, type Property, type CellValue, type DatabaseReading } from './database/properties.ts';
 export { calculations, calculationsFor, parseCalc, writeCalc, calculate, rollupValue, type Calculation } from './database/calculate.ts';
+export { formulaValue, formulaProblem, formulaPlain, formulaFunctions, renameInFormula, FormulaError, type FormulaValue, type FormulaContext } from './database/formula.ts';
 export { operators, operatorsFor, parseFilter, filterJoin, writeFilter, relativeDates, resolveDay, parseSort, writeSort, queryRows, rowCell, type Operator, type FilterRule, type SortRule, type QueryRow } from './database/query.ts';
 
 /** Validates a tree against the built-in registry. */

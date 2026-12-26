@@ -2157,6 +2157,7 @@ h3) {
 /* Menus */
 .database-menu { width: 260px; max-height: 360px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
 .database-menu-input { height: 28px; margin: 4px; padding: 0 8px; border-radius: var(--radius); border: 1px solid var(--line-strong); background: var(--hover); color: var(--text); font: inherit; outline: none; }
+.database-formula-input { height: auto; min-height: 64px; padding: 6px 8px; resize: vertical; font-family: ui-monospace, monospace; font-size: 12.5px; }
 .database-menu-label { display: flex; align-items: center; gap: 8px; flex: 1; }
 .database-menu-check { margin-left: auto; }
 .database-menu-danger { color: var(--danger) !important; }

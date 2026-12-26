@@ -2,7 +2,7 @@ import type { NodeView } from '@tiptap/pm/view';
 import type { NodeViewRendererProps } from '@tiptap/core';
 import { FotionMark, previewText, coverImage, type Page } from '../../../../engine';
 import type { Transaction } from '@tiptap/pm/state';
-import { el, freeze, schemaOf, calcLabels, calcText, rollupText, typeIcons, pill, valueEditor, propertyMenu, addPropertyMenu, openPopover, closePopover, store, formatDay, formatDateTime, localToday, monthNames, stepMonth, monthDays, dayInWeek, weekdays, type DatabaseHost } from '../lib/database-cells';
+import { el, freeze, schemaOf, calcLabels, calcText, rollupText, formulaText, typeIcons, pill, valueEditor, propertyMenu, addPropertyMenu, openPopover, closePopover, store, formatDay, formatDateTime, localToday, monthNames, stepMonth, monthDays, dayInWeek, weekdays, type DatabaseHost } from '../lib/database-cells';
 
 type Property = FotionMark.Property;
 const layouts = [['table', 'Tableau', '⊞'], ['board', 'Kanban', '▥'], ['list', 'Liste', '☰'], ['gallery', 'Galerie', '▦'], ['calendar', 'Calendrier', '▤'], ['chart', 'Graphique', '▮'], ['feed', 'Flux', '≣'], ['form', 'Formulaire', '✎']] as const;
@@ -266,8 +266,8 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
       const filters = () => FotionMark.parseFilter(settings().filter as string | undefined) ?? [];
       const sorts = () => FotionMark.parseSort(settings().sort as string | undefined);
       const propertyOf = (database: Page, id: string) => id === 'title' ? titleProperty : schemaOf(database).find(p => p.id === id);
-      // A rollup is computed from other pages: it is shown, not filtered or sorted on (yet).
-      const choices = (database: Page) => [titleProperty, ...schemaOf(database).filter(p => p.type !== 'rollup')];
+      // Rollups and formulas are computed: they are shown, not filtered or sorted on (yet).
+      const choices = (database: Page) => [titleProperty, ...schemaOf(database).filter(p => p.type !== 'rollup' && p.type !== 'formula')];
       const join = () => FotionMark.filterJoin(settings().filter as string | undefined);
       const setFilters = (rules: FotionMark.FilterRule[], how = join()) => setAttributes({ filter: FotionMark.writeFilter(rules, how) });
       const setSorts = (rules: FotionMark.SortRule[]) => setAttributes({ sort: FotionMark.writeSort(rules) });
@@ -542,7 +542,7 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
       };
       /** Notion's « Modifier la propriété » on a selection: the property, then one value written in every ticked row. */
       function bulkEdit(anchor: HTMLElement, database: Page, rows: Page[]) {
-        const editable = schemaOf(database).filter(p => !['edited', 'unique-id', 'rollup', 'relation', 'files'].includes(p.type));
+        const editable = schemaOf(database).filter(p => !['edited', 'unique-id', 'rollup', 'formula', 'relation', 'files'].includes(p.type));
         openPopover(anchor, 'bulk-menu', function draw(box, chosen?: Property) {
           box.replaceChildren();
           const apply = (input: string | boolean | string[]) => {
@@ -722,7 +722,7 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
         body.addEventListener('copy', event => {
           const field = event.target as HTMLInputElement | null;
           if (!selected.size || (field && 'selectionStart' in field && field.selectionStart !== field.selectionEnd)) return;
-          const lines = rows.filter(row => selected.has(row.id)).map(row => [row.title, ...properties.map(property => FotionMark.cellText(property, row, id => host.pages().find(page => page.id === id)?.title || id))].join('\t'));
+          const lines = rows.filter(row => selected.has(row.id)).map(row => [row.title, ...properties.map(property => property.type === 'formula' ? formulaText(host, row, property) : FotionMark.cellText(property, row, id => host.pages().find(page => page.id === id)?.title || id))].join('\t'));
           event.clipboardData?.setData('text/plain', lines.join('\n'));
           event.preventDefault();
         });
@@ -823,10 +823,11 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
       function itemValues(properties: Property[], row: Page) {
         const values = el('div', 'database-item-values');
         for (const property of properties) {
+          // Computed, so never stored in the row: read before empty values are skipped.
+          if (property.type === 'rollup' || property.type === 'formula') { const text = (property.type === 'rollup' ? rollupText : formulaText)(host, row, property); if (text) values.append(el('span', 'database-item-value', text)); continue; }
           const value = FotionMark.rowCell(row, property);
           if (value === null || value === undefined || (Array.isArray(value) && !value.length)) continue;
           if (property.type === 'edited') { values.append(el('span', 'database-item-value', formatDateTime(String(value)))); continue; }
-          if (property.type === 'rollup') { const text = rollupText(host, row, property); if (text) values.append(el('span', 'database-item-value', text)); continue; }
           if (property.type === 'relation') { (value as string[]).forEach(id => { const page = host.pages().find(p => p.id === id && !p.trashed); if (page) values.append(el('span', 'database-item-value', `↗ ${page.title || 'Sans titre'}`)); }); continue; }
           if (property.type === 'files') { (value as string[]).forEach(source => values.append(el('span', 'database-item-value', `📎 ${FotionMark.fileLink(source).name}`))); continue; }
           if (property.type === 'unique-id') { values.append(el('span', 'database-item-value', FotionMark.formatUniqueId(property, Number(value)))); continue; }
@@ -882,7 +883,7 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
        */
       const requiredIds = () => ((settings().required as string | undefined) ?? '').split(',').map(id => id.trim()).filter(Boolean);
       /** The properties a form asks about: visible ones a person can answer (not computed, related or files). */
-      const questions = (database: Page) => visible(database).filter(p => !['edited', 'unique-id', 'rollup', 'relation', 'files'].includes(p.type));
+      const questions = (database: Page) => visible(database).filter(p => !['edited', 'unique-id', 'rollup', 'formula', 'relation', 'files'].includes(p.type));
       function form(database: Page, properties: Property[]) {
         const wrap = el('form', 'database-form'); wrap.noValidate = true;
         const field = (label: string, input: HTMLElement, id = '') => {

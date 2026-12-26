@@ -7,7 +7,7 @@ const field = (text: string) => /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '
 /**
  * A database as CSV, as Notion exports it: « Nom » then one column per property, one line per row, values
  * as text (options by name, several joined by « , », dates ISO, Oui/Non, related pages by title).
- * `titleOf` names a related page; computed properties (rollup, last edited) are left out.
+ * `titleOf` names a related page; computed properties (rollup, formula, last edited) are left out.
  */
 /** A cell as text (CSV export, copied cells): options by name, several joined by « , », dates ISO, Oui/Non. */
 export function cellText(property: Property, row: QueryRow, titleOf: (id: string) => string = id => id): string {
@@ -27,7 +27,7 @@ export function cellText(property: Property, row: QueryRow, titleOf: (id: string
  */
 export function cellFromText(property: Property, text: string): unknown {
   const value = text.trim();
-  if (['relation', 'files', 'rollup', 'edited', 'unique-id'].includes(property.type)) return null;
+  if (['relation', 'files', 'rollup', 'formula', 'edited', 'unique-id'].includes(property.type)) return null;
   if (!value) return undefined;
   if (property.type === 'checkbox') return /^(oui|true|yes|x|✓|☑|1)$/i.test(value) ? true : /^(non|false|no|0|☐)$/i.test(value) ? undefined : null;
   if (property.type === 'select' || property.type === 'status' || property.type === 'multi-select') {
@@ -46,7 +46,7 @@ export function cellFromText(property: Property, text: string): unknown {
 }
 
 export function databaseCsv(properties: readonly Property[], rows: readonly QueryRow[], titleOf: (id: string) => string = id => id): string {
-  const columns = properties.filter(property => property.type !== 'rollup' && property.type !== 'edited');
+  const columns = properties.filter(property => !['rollup', 'formula', 'edited'].includes(property.type));
   const text = (property: Property, row: QueryRow) => cellText(property, row, titleOf);
   const lines = [['Nom', ...columns.map(property => property.name)], ...rows.map(row => [row.title, ...columns.map(property => text(property, row))])];
   return lines.map(line => line.map(field).join(',')).join('\r\n') + '\r\n';

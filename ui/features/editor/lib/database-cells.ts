@@ -13,8 +13,8 @@ export interface DatabaseHost {
   open: (id: string) => void;
 }
 
-export const typeLabels: Record<PropertyType, string> = { text: 'Texte', number: 'Nombre', select: 'Sélection', 'multi-select': 'Sélection multiple', status: 'Statut', date: 'Date', checkbox: 'Case à cocher', url: 'URL', email: 'E-mail', phone: 'Téléphone', edited: 'Dernière modification', 'unique-id': 'ID', files: 'Fichiers et médias', relation: 'Relation', rollup: 'Agrégation' };
-export const typeIcons: Record<PropertyType, string> = { text: '≡', number: '#', select: '⌄', 'multi-select': '☰', status: '◔', date: '▦', checkbox: '☑', url: '🔗', email: '@', phone: '☏', edited: '◷', 'unique-id': '№', files: '📎', relation: '↗', rollup: '⤴' };
+export const typeLabels: Record<PropertyType, string> = { text: 'Texte', number: 'Nombre', select: 'Sélection', 'multi-select': 'Sélection multiple', status: 'Statut', date: 'Date', checkbox: 'Case à cocher', url: 'URL', email: 'E-mail', phone: 'Téléphone', edited: 'Dernière modification', 'unique-id': 'ID', files: 'Fichiers et médias', relation: 'Relation', rollup: 'Agrégation', formula: 'Formule' };
+export const typeIcons: Record<PropertyType, string> = { text: '≡', number: '#', select: '⌄', 'multi-select': '☰', status: '◔', date: '▦', checkbox: '☑', url: '🔗', email: '@', phone: '☏', edited: '◷', 'unique-id': '№', files: '📎', relation: '↗', rollup: '⤴', formula: 'ƒ' };
 /** Notion's « Calculer » menu labels, then the short label shown before the result. */
 export const calcLabels: Record<FotionMark.Calculation, readonly [string, string]> = {
   count: ['Tout compter', 'Total'], values: ['Compter les valeurs', 'Valeurs'], unique: ['Compter les valeurs uniques', 'Uniques'],
@@ -160,6 +160,18 @@ export function optionPicker(anchor: HTMLElement, target: Target) {
  * property is gone, or that points at another rollup (not computed, to rule out cycles), says so instead of staying blank.
  */
 export function rollupText(host: DatabaseHost, row: Page, property: Property): string {
+  const found = resolveRollup(host, row, property);
+  if (typeof found === 'string') return found;
+  const { value, target, calc } = found;
+  if (value === undefined) return '';
+  if (Array.isArray(value)) return value.join(', ');
+  // A rollup of a number property keeps its number format (as before); the rest reads like the table footer.
+  if (['sum', 'average', 'min', 'max'].includes(calc) && target.type === 'number') return FotionMark.formatNumber(value, target.format);
+  return calcText(calc as FotionMark.Calculation, value, target);
+}
+
+/** A rollup's result and what it reads, or the message to show when its setup is missing or broken. */
+function resolveRollup(host: DatabaseHost, row: Page, property: Property) {
   const pages = host.pages(), database = databaseOf(row, pages), setup = property.rollup;
   const relation = schemaOf(database).find(p => p.id === setup?.relation && p.type === 'relation');
   const other = pages.find(p => p.id === relation?.target);
@@ -169,12 +181,28 @@ export function rollupText(host: DatabaseHost, row: Page, property: Property): s
   if (!other) return '⚠ Base liée introuvable';
   if (!target) return '⚠ Propriété introuvable';
   if (target.type === 'rollup') return '⚠ Cumul d’un cumul non pris en charge';
-  const value = FotionMark.rollupValue(property, relation, target, row, pages.filter(p => p.parent === other.id && !p.trashed && !p.template));
-  if (value === undefined) return '';
-  if (Array.isArray(value)) return value.join(', ');
-  // A rollup of a number property keeps its number format (as before); the rest reads like the table footer.
-  if (['sum', 'average', 'min', 'max'].includes(setup.calc) && target.type === 'number') return FotionMark.formatNumber(value, target.format);
-  return calcText(setup.calc as FotionMark.Calculation, value, target);
+  if (target.type === 'formula') return '⚠ Cumul d’une formule non pris en charge';
+  return { value: FotionMark.rollupValue(property, relation, target, row, pages.filter(p => p.parent === other.id && !p.trashed && !p.template)), target, calc: setup.calc };
+}
+/** A rollup as a formula reads it: a number, a date or a list; a broken setup stops the formula with its message. */
+function rollupValue(host: DatabaseHost, row: Page, property: Property): FotionMark.FormulaValue {
+  const found = resolveRollup(host, row, property);
+  if (typeof found === 'string') { if (found) throw new FotionMark.FormulaError(found.replace('⚠ ', '')); return null; }
+  if (found.value !== undefined && (found.calc === 'earliest' || found.calc === 'latest')) return { date: new Date(found.value as number).toISOString().slice(0, 10) };
+  return found.value ?? null;
+}
+
+/** A formula's result as text for one row, or why it cannot be computed. */
+export function formulaText(host: DatabaseHost, row: Page, property: Property): string {
+  const pages = host.pages();
+  const show = (value: FotionMark.FormulaValue): string => value === null ? '' : Array.isArray(value) ? value.map(show).join(', ') : typeof value === 'object' ? FotionMark.formatDateValue(value.date)
+    : typeof value === 'number' ? FotionMark.formatNumber(value, 'comma') : typeof value === 'boolean' ? (value ? 'Oui' : 'Non') : value;
+  try {
+    return show(FotionMark.formulaValue(property, row, {
+      properties: schemaOf(databaseOf(row, pages)), now: new Date().toLocaleString('sv-SE').replace(' ', 'T').slice(0, 16),
+      titleOf: id => pages.find(page => page.id === id)?.title || 'Sans titre', rollup: source => rollupValue(host, row, source),
+    }));
+  } catch (error) { if (error instanceof FotionMark.FormulaError) return `⚠ ${error.message}`; throw error; }
 }
 
 /** Writes the other side of a two-way relation from this side's links (a no-op for a one-way relation). */
@@ -360,6 +388,12 @@ export function valueEditor(host: DatabaseHost, database: Page, row: Page, prope
     if (!property.rollup) cell.append(el('span', 'database-empty', 'Configurez l’agrégation dans le menu de la propriété'));
     cell.setAttribute('aria-label', label); return cell;
   }
+  if (property.type === 'formula') {
+    const cell = el('div', 'database-value database-value-computed', formulaText(host, row, property));
+    cell.setAttribute('aria-readonly', 'true'); cell.title = 'Calculé par la formule de la propriété';
+    if (!property.formula?.trim()) cell.append(el('span', 'database-empty', 'Écrivez la formule dans le menu de la propriété'));
+    cell.setAttribute('aria-label', label); return cell;
+  }
   if (property.type === 'relation') {
     const wrap = el('div', 'database-value database-files'); wrap.setAttribute('aria-label', label);
     if (!property.target) wrap.append(el('span', 'database-empty', 'Choisissez la base liée dans le menu de la propriété'));
@@ -465,7 +499,11 @@ export function propertyMenu(anchor: HTMLElement, host: DatabaseHost, databaseId
     const { database, property } = fresh({ host, database: databaseId, property: propertyId });
     if (!database || !property) return;
     const name = el('input', 'database-menu-input'); name.value = property.name; name.setAttribute('aria-label', 'Nom de la propriété');
-    const rename = () => { const { database: db, property: p } = fresh({ host, database: databaseId, property: propertyId }); const value = name.value.trim(); if (db && p && value && value !== p.name) host.update(db.id, { database: FotionMark.updateProperty(db.database, p.id, { name: value }) }); };
+    const rename = () => { const { database: db, property: p } = fresh({ host, database: databaseId, property: propertyId }); const value = name.value.trim(); if (!db || !p || !value || value === p.name) return;
+      // The formulas that use this property follow its new name.
+      let raw = FotionMark.updateProperty(db.database, p.id, { name: value });
+      for (const other of schemaOf(db)) if (other.formula) { const formula = FotionMark.renameInFormula(other.formula, p.name, value); if (formula !== other.formula) raw = FotionMark.updateProperty(raw, other.id, { formula }); }
+      host.update(db.id, { database: raw }); };
     name.addEventListener('keydown', event => { if (event.key === 'Enter') { rename(); closePopover(); } });
     name.addEventListener('blur', rename);
     box.append(name, el('div', 'popover-heading', 'Type'));
@@ -524,7 +562,7 @@ export function propertyMenu(anchor: HTMLElement, host: DatabaseHost, databaseId
       for (const relation of schemaOf(database).filter(p => p.type === 'relation')) choice(relation.name, relation.id === setup.relation, `Relation ${relation.name}`, () => save({ relation: relation.id, property: 'title', calc: 'original' }));
       const other = host.pages().find(p => p.id === schemaOf(database).find(r => r.id === setup.relation)?.target);
       if (other) {
-        const targets = [{ id: 'title', name: 'Nom', type: 'text' as const, options: [] }, ...schemaOf(other).filter(p => p.type !== 'rollup')];
+        const targets = [{ id: 'title', name: 'Nom', type: 'text' as const, options: [] }, ...schemaOf(other).filter(p => p.type !== 'rollup' && p.type !== 'formula')];
         box.append(el('div', 'popover-heading', 'Propriété'));
         for (const target of targets) choice(target.name, target.id === setup.property, `Propriété ${target.name}`, () => save({ property: target.id, calc: 'original' }));
         const target = targets.find(p => p.id === setup.property);
@@ -532,6 +570,19 @@ export function propertyMenu(anchor: HTMLElement, host: DatabaseHost, databaseId
         choice('Afficher l’original', setup.calc === 'original', 'Calcul Afficher l’original', () => save({ calc: 'original' }));
         for (const calc of target ? FotionMark.calculationsFor(target.id === 'title' ? 'title' : target.type) : []) choice(calcLabels[calc][0], setup.calc === calc, `Calcul ${calcLabels[calc][0]}`, () => save({ calc }));
       }
+    }
+    if (property.type === 'formula') {
+      const field = el('textarea', 'database-menu-input database-formula-input'); field.rows = 3; field.spellcheck = false; field.value = property.formula ?? ''; field.placeholder = 'prop("Prix") * 1.2'; field.setAttribute('aria-label', 'Formule');
+      const problem = el('p', 'database-menu-note database-menu-danger'); problem.setAttribute('role', 'alert'); problem.hidden = true;
+      const save = () => {
+        const { database: db } = fresh({ host, database: databaseId, property: propertyId }); if (!db) return;
+        const error = field.value.trim() ? FotionMark.formulaProblem(field.value, schemaOf(db)) : undefined;
+        problem.hidden = !error; problem.textContent = error ? `${error.message}${error.at === undefined ? '' : ` (caractère ${error.at + 1})`}` : ''; field.setAttribute('aria-invalid', String(!!error));
+        if (error) { field.focus(); if (error.at !== undefined) field.setSelectionRange(error.at, error.at); return; }
+        host.update(db.id, { database: FotionMark.updateProperty(db.database, propertyId, { formula: field.value.trim() }) }); closePopover();
+      };
+      field.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); save(); } });
+      box.append(el('div', 'popover-heading', 'Formule'), field, problem, item('Enregistrer la formule', save), el('p', 'database-menu-note', `Fonctions : ${FotionMark.formulaFunctions.join(', ')}`));
     }
     if (property.type === 'unique-id') {
       const prefix = el('input', 'database-menu-input'); prefix.placeholder = 'Préfixe (ex. TÂCHE sans accent)'; prefix.value = property.prefix ?? ''; prefix.setAttribute('aria-label', 'Préfixe de l’ID');

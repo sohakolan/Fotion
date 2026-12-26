@@ -846,6 +846,28 @@ test('a rollup sums a property of the related pages, set up in its property menu
   expect(saved.find(p => p.parent === projects.id)!.values).toEqual({ taches: [a.id, b.id] });
 });
 
+test('a formula is written in its property menu, reports mistakes, and follows a renamed property', async ({ page }) => {
+  const shop = await post(page, { title: 'Boutique', database: { properties: [{ id: 'prix', name: 'Prix', type: 'number' }, { id: 'total', name: 'Total', type: 'formula' }] } });
+  await post(page, { title: 'Lampe', parent: shop.id, values: { prix: 10 } });
+  await createDocument(page, `::database-view{src=${shop.id}}`, 'Ventes');
+  const view = page.locator('.fm-database-view'), menu = page.locator('.property-menu');
+  await view.getByRole('button', { name: /Total$/ }).click();
+  await menu.locator('.database-formula-input').fill('prop("Pri") * 2');
+  await menu.getByRole('button', { name: 'Enregistrer la formule' }).click();
+  await expect(menu.getByRole('alert')).toContainText('« Pri » introuvable');
+  await menu.locator('.database-formula-input').fill('prop("Prix") * 2');
+  await menu.locator('.database-formula-input').press('Enter');
+  await expect(view.getByLabel('Total de Lampe')).toHaveText('20');
+  await view.getByRole('button', { name: /Prix$/ }).first().click();
+  await menu.getByLabel('Nom de la propriété').fill('Coût');
+  await menu.getByLabel('Nom de la propriété').press('Enter');
+  await expect(view.getByLabel('Total de Lampe')).toHaveText('20');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const saved = await stored(page);
+  expect(saved.find(p => p.id === shop.id)!.database!.properties[1]).toMatchObject({ formula: 'prop("Coût") * 2' });
+  expect(saved.find(p => p.parent === shop.id)!.values).toEqual({ prix: 10 });
+});
+
 test('database templates are hidden from views and make new pages with their content and values', async ({ page }) => {
   const database = await post(page, { title: 'Réunions', database: { properties: [{ id: 'tags', name: 'Étiquettes', type: 'multi-select', options: [{ name: 'Hebdo', color: 'blue' }] }] } });
   await post(page, { title: 'Compte rendu', icon: '📝', parent: database.id, template: true, content: '## Ordre du jour\n\n- [ ] Point 1', values: { tags: ['Hebdo'] } });

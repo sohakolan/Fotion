@@ -11,6 +11,8 @@ export type Calculation = typeof calculations[number];
 /** Calculations Notion offers for a property type; `title` behaves as text. */
 export function calculationsFor(type: Property['type'] | 'title'): Calculation[] {
   if (type === 'checkbox') return ['count', 'checked', 'unchecked', 'percent-checked'];
+  // Computed from other values, not read from the row: only the rows can be counted.
+  if (type === 'rollup' || type === 'formula') return ['count'];
   const common: Calculation[] = ['count', 'values', 'unique', 'empty', 'not-empty', 'percent-empty', 'percent-not-empty'];
   if (type === 'date') return [...common, 'earliest', 'latest', 'range'];
   return type === 'number' ? [...common, 'sum', 'average', 'min', 'max'] : type === 'unique-id' ? ['count', 'min', 'max'] : common;

@@ -259,7 +259,7 @@ Format FotionMark : [écriture YAML de chaque type](FOTIONMARK_TODO.md#types-de-
 - [ ] **FN-192** Personne et groupe — nécessite le périmètre collaboration.
 - [ ] **FN-193** [PARTIEL] Relation vers une ou plusieurs pages.
 - [ ] **FN-194** [PARTIEL] Agrégation de propriétés liées (rollup).
-- [ ] **FN-195** Formule typée.
+- [ ] **FN-195** [PARTIEL] Formule typée : expression dans le schéma, résultat jamais écrit ; reste : filtre, tri et export CSV sur une formule ([tests](../tests/unit/formula.test.ts), [scénario navigateur](../tests/e2e/database.spec.ts)).
 - [ ] **FN-196** [PARTIEL] Date de création et de dernière modification automatiques.
 - [ ] **FN-197** Créateur et dernier éditeur — nécessite identité/utilisateurs.
 - [ ] **FN-198** [PARTIEL] Identifiant unique avec préfixe.
@@ -309,9 +309,9 @@ Format FotionMark : FM-066 (relations, rollups) et [formules](FOTIONMARK_TODO.md
 - [ ] **FN-228** Choisir les propriétés montrées dans le sélecteur de relation.
 - [x] **FN-229** Rollups : compte, somme, moyenne, minimum, maximum et dates selon type : un cumul affiche l’original ou un calcul selon le type de la propriété visée — comptes et pourcentages pour tout type, somme, moyenne, min et max pour un nombre, date la plus ancienne, la plus récente et plage en jours pour une date (aussi en pied de tableau) ([test unitaire](../tests/unit/fotionmark.test.ts), [scénarios navigateur](../tests/e2e/database.spec.ts)).
 - [x] **FN-230** Rendre explicites les relations cassées et les cycles de calcul : une page liée disparue s’affiche « Page introuvable » ; un cumul dont la relation, la base liée ou la propriété n’existe plus l’indique dans sa cellule (« ⚠ Relation introuvable »…) ; un cumul d’un autre cumul n’est pas calculé (aucun cycle possible) et le dit ([scénario navigateur](../tests/e2e/database.spec.ts)).
-- [ ] **FN-231** Éditeur de formule avec complétion, documentation et erreurs localisées.
+- [ ] **FN-231** [PARTIEL] Éditeur de formule avec complétion, documentation et erreurs localisées : champ avec erreurs localisées et liste des fonctions ; reste : complétion ([tests](../tests/unit/formula.test.ts), [scénario navigateur](../tests/e2e/database.spec.ts)).
 - [ ] **FN-232** Types nombre, texte, booléen, date, liste, personne et page selon le langage cible.
-- [ ] **FN-233** Opérateurs, conditions, fonctions de texte, nombres et dates.
+- [ ] **FN-233** [PARTIEL] Opérateurs, conditions, fonctions de texte, nombres et dates : opérateurs, conditions, texte, nombres et dates ; reste : le catalogue complet ([tests](../tests/unit/formula.test.ts), [scénario navigateur](../tests/e2e/database.spec.ts)).
 - [ ] **FN-234** Fonctions sur listes et accès aux relations.
 - [ ] **FN-235** Variables, fonctions de composition et formatage autorisés par le langage cible.
 - [ ] **FN-236** Recalcul incrémental avec dépendances et détection de cycles.
