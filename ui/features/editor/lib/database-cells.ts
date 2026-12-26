@@ -604,6 +604,14 @@ export function propertyMenu(anchor: HTMLElement, host: DatabaseHost, databaseId
       // The formulas that use this property follow its new name.
       let raw = FotionMark.updateProperty(db.database, p.id, { name: value });
       for (const other of schemaOf(db)) if (other.formula) { const formula = FotionMark.renameInFormula(other.formula, p.name, value); if (formula !== other.formula) raw = FotionMark.updateProperty(raw, other.id, { formula }); }
+      // So do those reading it from a linked page, when no other database has a property of that name: it can only be this one.
+      const bases = host.pages().filter(page => FotionMark.readDatabase(page.database));
+      const only = !bases.some(base => schemaOf(base).some(other => other.name === p.name && (base.id !== db.id || other.id !== p.id)));
+      for (const base of only ? bases : []) {
+        let next = base.id === db.id ? raw : base.database;
+        for (const other of schemaOf({ ...base, database: next })) if (other.formula) { const formula = FotionMark.renameInFormula(other.formula, p.name, value, true); if (formula !== other.formula) next = FotionMark.updateProperty(next, other.id, { formula }); }
+        if (base.id === db.id) raw = next as typeof raw; else if (next !== base.database) host.update(base.id, { database: next });
+      }
       host.update(db.id, { database: raw }); };
     name.addEventListener('keydown', event => { if (event.key === 'Enter') { rename(); closePopover(); } });
     name.addEventListener('blur', rename);

@@ -441,13 +441,13 @@ export function formulaValue(property: Property, row: QueryRow, context: Formula
   catch (error) { if (error instanceof RangeError) throw new FormulaError('Formule trop imbriquée'); throw error; }
 }
 
-/** The formula with `prop("from")` written `prop("to")`; `.prop("from")` reads another page and stays; a formula that cannot be read is left as it is. */
-export function renameInFormula(text: string, from: string, to: string): string {
+/** The formula with `prop("from")` written `prop("to")`; `.prop("from")` reads another page: changed instead when `linked`. A formula that cannot be read is left as it is. */
+export function renameInFormula(text: string, from: string, to: string, linked = false): string {
   let tokens: Token[];
   try { tokens = tokenize(text); } catch { return text; }
   let result = text;
   for (let i = tokens.length - 1; i >= 2; i--) {
-    if (tokens[i].kind !== 'text' || tokens[i - 1].text !== '(' || tokens[i - 2].text !== 'prop' || tokens[i - 3]?.text === '.' || unquote(tokens[i].text) !== from) continue;
+    if (tokens[i].kind !== 'text' || tokens[i - 1].text !== '(' || tokens[i - 2].text !== 'prop' || (tokens[i - 3]?.text === '.') !== linked || unquote(tokens[i].text) !== from) continue;
     result = `${result.slice(0, tokens[i].at)}"${to.replace(/["\\]/g, '\\$&')}"${result.slice(tokens[i].at + tokens[i].text.length)}`;
   }
   return result;

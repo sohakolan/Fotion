@@ -1921,3 +1921,25 @@ test('a rollup totals a formula of the linked pages, passes on its error and sto
   await expect(view.getByLabel('Faux de Mars')).toContainText('⚠ Résultat impossible');
   await expect(view.getByLabel('Tour de Mars')).toContainText('dépend de lui-même');
 });
+
+test('renaming a property follows in the formulas of other databases, unless its name is ambiguous', async ({ page }) => {
+  // The names are unique to this scenario: every database of the vault counts.
+  const mark = `${test.info().repeatEachIndex}`, sizes = `Taille ${mark}`, tone = `Teinte ${mark}`;
+  const cloths = await post(page, { title: 'Tissus', database: { properties: [{ id: 'taille', name: sizes, type: 'number' }, { id: 'teinte', name: tone, type: 'number' }] } });
+  await post(page, { title: 'Papiers', database: { properties: [{ id: 'teinte', name: tone, type: 'number' }] } });
+  const roll = await post(page, { title: 'Lin', parent: cloths.id, values: { taille: 6, teinte: 2 } });
+  const read = (name: string) => `prop("Tissu").first().prop("${name}")`;
+  const models = await post(page, { title: 'Modèles couture', database: { properties: [{ id: 'tissu', name: 'Tissu', type: 'relation', target: cloths.id }, { id: 'a', name: 'A', type: 'formula', formula: read(sizes) }, { id: 'b', name: 'B', type: 'formula', formula: read(tone) }] } });
+  await post(page, { title: 'Robe', parent: models.id, values: { tissu: [roll.id] } });
+  await createDocument(page, `::database-view{src=${cloths.id}}\n\n::database-view{src=${models.id}}`, 'Atelier couture');
+  const source = page.locator('.fm-database-view').first(), result = page.locator('.fm-database-view').nth(1), menu = page.locator('.property-menu');
+  await expect(result.getByLabel('A de Robe')).toHaveText('6');
+  for (const id of ['taille', 'teinte']) {
+    await source.locator(`th[data-property="${id}"] button`).first().click();
+    await menu.getByLabel('Nom de la propriété').fill(`Neuf ${id}`); await menu.getByLabel('Nom de la propriété').press('Enter');
+    await expect(source.locator(`th[data-property="${id}"]`)).toContainText(`Neuf ${id}`);
+  }
+  await expect(result.getByLabel('A de Robe')).toHaveText('6');
+  await expect(result.getByLabel('B de Robe')).toContainText('introuvable');
+  await expect.poll(async () => (await stored(page)).find(p => p.id === models.id)!.database!.properties.slice(1).map(p => p.formula)).toEqual([read('Neuf taille'), read(tone)]);
+});

@@ -156,4 +156,5 @@ test('the formula field explains every function and completes what is being type
   assert.deepEqual(complete('roun|(1)'), ['round(|1)']);
   assert.deepEqual(complete('"pri|'), []); assert.deepEqual(complete('x.prop("Pr|'), []);
   assert.equal(renameInFormula('prop("Prix") + prop("L").first().prop("Prix")', 'Prix', 'Coût'), 'prop("Coût") + prop("L").first().prop("Prix")');
+  assert.equal(renameInFormula('prop("Prix") + prop("L").first().prop("Prix")', 'Prix', 'Coût', true), 'prop("Prix") + prop("L").first().prop("Coût")');
 });
