@@ -352,18 +352,18 @@ Références : [S28](NOTION_REFERENCE.md#s28), [S29](NOTION_REFERENCE.md#s29), [
 
 Format FotionMark : FM-087 à FM-089.
 
-- [ ] **FN-260** Créer un bouton dans une page et dans une propriété de base.
-- [ ] **FN-261** Nommer le bouton, définir son icône et ordonner ses actions.
-- [ ] **FN-262** Créer/éditer des pages et propriétés depuis un bouton.
-- [ ] **FN-263** Ouvrir une page ou une URL depuis un bouton.
-- [ ] **FN-264** Demander confirmation avant les actions configurées comme destructrices.
-- [ ] **FN-265** Définir variables et expressions utilisées par les actions.
+- [ ] **FN-260** [PARTIEL] Créer un bouton dans une page et dans une propriété de base : fait dans une page ; reste la propriété.
+- [ ] **FN-261** [PARTIEL] Nommer le bouton, définir son icône et ordonner ses actions : nom et ordre faits ; l’icône s’écrit comme emoji dans le nom.
+- [x] **FN-262** Créer/éditer des pages et propriétés depuis un bouton, y compris toutes les pages d’une base qui passent un filtre ([tests](../tests/unit/assign.test.ts), [scénarios navigateur](../tests/e2e/database.spec.ts)).
+- [x] **FN-263** Ouvrir une page ou une URL depuis un bouton ([tests](../tests/unit/assign.test.ts), [scénarios navigateur](../tests/e2e/database.spec.ts)).
+- [x] **FN-264** Demander confirmation avant les actions configurées comme destructrices : une action « Demander confirmation » arrête les suivantes si on refuse ([tests](../tests/unit/assign.test.ts), [scénarios navigateur](../tests/e2e/database.spec.ts)).
+- [ ] **FN-265** [PARTIEL] Définir variables et expressions utilisées par les actions : jours relatifs, « Cette page » et `=formule` faits ; restent les variables nommées.
 - [ ] **FN-266** Déclencher une automation à la création ou modification d’une entrée.
 - [ ] **FN-267** Configurer conditions, périmètre et calendrier des déclencheurs disponibles.
 - [ ] **FN-268** Exécuter les actions dans l’ordre et montrer l’historique d’exécution.
 - [ ] **FN-269** Désactiver, dupliquer, modifier et tester une automation.
 - [ ] **FN-270** Prévenir les boucles et documenter les différences entre boutons, modèles et automations.
-- [ ] **FN-271** Afficher erreurs, droits manquants et actions partiellement exécutées.
+- [ ] **FN-271** [PARTIEL] Afficher erreurs, droits manquants et actions partiellement exécutées : fait pour les boutons ; restent les automations.
 - [ ] **FN-272** Appeler un webhook avec paramètres et résultat inspectable.
 - [ ] **FN-273** Notifications, e-mail et Slack — différés avec les intégrations/collaboration.
 - [ ] **FN-274** Créer un formulaire lié à une base et choisir les propriétés exposées.

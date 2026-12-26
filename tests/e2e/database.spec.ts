@@ -1528,3 +1528,67 @@ test('the database view module is downloaded only for a page that shows a view',
   await expect(page.locator('.fm-database-view').getByLabel('Nom de la ligne')).toHaveValue('Ligne chargée');
   expect(loaded.some(url => url.includes('database-view-render'))).toBe(true);
 });
+
+test('a button confirms, changes filtered pages, creates one, inserts blocks, in order', async ({ page }) => {
+  const name = `Corvées ${test.info().repeatEachIndex}`;
+  const base = await post(page, { title: name, database: { properties: [{ id: 'etat', name: 'État', type: 'status', options: [{ name: 'À faire', color: 'gray' }, { name: 'Fait', color: 'green' }] }, { id: 'tours', name: 'Tours', type: 'number' }, { id: 'num', name: 'N°', type: 'unique-id' }] } });
+  for (const [title, etat, tours] of [['Lessive', 'Fait', 1], ['Vaisselle', 'À faire', 5]] as const) await post(page, { title, parent: base.id, values: { etat, tours } });
+  const host = await createDocument(page, 'Avant\n\n:::button[Relancer]\n::confirm{message="On relance ?"}\n:::', 'Semaine');
+  const button = page.locator('.fm-button'), menu = page.locator('.button-action-menu'), status = button.locator('.button-status');
+  const row = async (title: string) => (await stored(page)).find(p => p.parent === base.id && p.title === title);
+  const pick = async (label: string, option: string) => { await menu.getByRole('button', { name: label, exact: true }).click(); await menu.getByRole('option', { name: option }).click(); };
+
+  await button.hover(); await button.getByRole('button', { name: 'Modifier le bouton' }).click();
+  await button.getByRole('button', { name: 'Modifier des propriétés' }).click();
+  await pick('Pages à modifier', name);
+  await menu.getByRole('button', { name: '+ Ajouter une condition' }).click();
+  await pick('Propriété de la condition', 'État'); await pick('Valeur de la condition', 'Fait');
+  await menu.getByRole('button', { name: '+ Ajouter une valeur' }).click();
+  await pick('Propriété à écrire', 'Tours');
+  await menu.getByLabel('Valeur à écrire', { exact: true }).fill('=prop("Tours") + 1'); await menu.getByLabel('Valeur à écrire', { exact: true }).press('Tab');
+  await page.keyboard.press('Escape');
+  await button.getByRole('button', { name: 'Créer une page', exact: true }).click();
+  await pick('Créer dans', name);
+  await menu.getByLabel('Titre de la nouvelle page').fill('Repassage'); await menu.getByLabel('Titre de la nouvelle page').press('Tab');
+  await menu.getByRole('button', { name: '+ Ajouter une valeur' }).click(); await pick('Valeur à écrire', 'À faire');
+  await page.screenshot({ path: test.info().outputPath('button-actions.png') });
+  await page.keyboard.press('Escape');
+  await button.getByRole('button', { name: 'Insérer des blocs' }).click();
+  // The caret is there at once; ProseMirror re-applies its own selection 20 ms after focus (see `slash`).
+  await expect(page.locator('.prose').first()).toBeFocused(); await page.waitForTimeout(50);
+  await page.keyboard.type('Relancé');
+  await expect(button.locator('.button-template')).toContainText('Relancé');
+  await expect(button.locator('.button-action-text')).toHaveText(['Demander confirmation : On relance ?', `Modifier les pages de « ${name} » filtrées, 1 valeur`, `Créer une page dans « ${name} », 1 valeur`]);
+  await button.getByRole('button', { name: 'Modifier le bouton' }).click();
+
+  // Refused: nothing happens.
+  const run = button.getByRole('button', { name: 'Relancer' }), dialog = page.getByRole('alertdialog');
+  await run.click(); await expect(dialog).toContainText('On relance ?');
+  await page.keyboard.press('Escape'); await expect(status).toHaveText('Annulé');
+  expect((await row('Lessive'))!.values!.tours).toBe(1);
+  await run.click(); await dialog.getByRole('button', { name: 'Continuer' }).click();
+  await expect(status).toHaveText('1 page créée, 1 page modifiée');
+  await expect(page.locator('.prose > p').nth(1)).toHaveText('Relancé');
+  await expect.poll(async () => (await row('Lessive'))!.values).toMatchObject({ etat: 'Fait', tours: 2 });
+  expect((await row('Vaisselle'))!.values).toMatchObject({ tours: 5 });
+  await expect.poll(async () => (await row('Repassage'))?.values).toMatchObject({ etat: 'À faire', num: 1 });
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  expect((await stored(page)).find(p => p.id === host.id)!.content).toContain(`::edit-page{in=${base.id} filter="etat = Fait" set="tours = \\"=prop(`);
+
+  // The order changes from the settings, and survives a reload.
+  await button.hover(); await button.getByRole('button', { name: 'Modifier le bouton' }).click();
+  await button.getByRole('button', { name: 'Monter l’action' }).nth(2).click();
+  await expect(button.locator('.button-action-text').nth(1)).toContainText('Créer une page');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  await page.reload();
+  await expect(button.locator('.button-action-text')).toContainText(['Demander', 'Créer', 'Modifier']);
+});
+
+test('a button that cannot do everything does nothing and says why; it opens the page it made', async ({ page }) => {
+  await createDocument(page, 'Avant\n\n:::button[Casse]\n::add-page{title="Fantôme refusé"}\n::edit-page{in=absente.md set="x = 1"}\n:::\n\n:::button[Ouvre]\n::add-page{title="Née du bouton" open=true}\n:::', 'Boutons');
+  await page.getByRole('button', { name: 'Casse' }).click();
+  await expect(page.locator('.button-status').first()).toHaveText('⚠ Étape 2 : la page visée est introuvable. Rien n’a été fait.');
+  expect((await stored(page)).some(p => p.title === 'Fantôme refusé')).toBe(false);
+  await page.getByRole('button', { name: 'Ouvre', exact: true }).click();
+  await expect(page.locator('.peek').getByLabel('Titre de la page')).toHaveValue('Née du bouton');
+});

@@ -102,6 +102,18 @@ Retrait
 - [ ] nouvelle tâche
 :::
 
+:::button[Clore]
+::confirm{message="Clore la semaine ?"}
+
+::edit-page{in=taches.md filter="statut = Fait" set="archive = true"}
+
+::add-page{to=taches.md title=Suite open=true}
+
+- [ ] ensuite
+
+::open{url=https://example.com}
+:::
+
 :::synced{id=s-abcdefghij}
 Partagé
 :::

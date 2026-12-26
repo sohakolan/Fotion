@@ -2,7 +2,7 @@ import type { NodeView } from '@tiptap/pm/view';
 import type { NodeViewRendererProps } from '@tiptap/core';
 import { FotionMark, previewText, coverImage, viewTabs, addView, removeView, moveView, type Page } from '../../../../engine';
 import type { Transaction } from '@tiptap/pm/state';
-import { el, freeze, schemaOf, calcLabels, calcText, rollupText, formulaText, computedCell, typeIcons, pill, valueEditor, propertyMenu, addPropertyMenu, openPopover, closePopover, store, formatDay, formatDateTime, localToday, monthNames, stepMonth, monthDays, dayInWeek, weekdays, type DatabaseHost } from '../lib/database-cells';
+import { el, select, freeze, schemaOf, calcLabels, calcText, rollupText, formulaText, computedCell, typeIcons, pill, valueEditor, propertyMenu, addPropertyMenu, openPopover, closePopover, store, formatDay, formatDateTime, localToday, monthNames, stepMonth, monthDays, dayInWeek, weekdays, type DatabaseHost } from '../lib/database-cells';
 
 type Property = FotionMark.Property;
 const layouts = [['table', 'Tableau', '⊞'], ['board', 'Kanban', '▥'], ['list', 'Liste', '☰'], ['gallery', 'Galerie', '▦'], ['calendar', 'Calendrier', '▤'], ['timeline', 'Chronologie', '▬'], ['chart', 'Graphique', '▮'], ['feed', 'Flux', '≣'], ['form', 'Formulaire', '✎']] as const;
@@ -11,31 +11,6 @@ const titleProperty: Property = { id: 'title', name: 'Nom', type: 'text', option
 const operatorLabels: Record<FotionMark.Operator, string> = { '=': 'Est', '!=': 'N’est pas', '<': 'Inférieur à', '>': 'Supérieur à', '<=': 'Inférieur ou égal à', '>=': 'Supérieur ou égal à', contains: 'Contient', 'not contains': 'Ne contient pas', 'is empty': 'Est vide', 'is not empty': 'N’est pas vide' };
 const relativeDateLabels = [['today', 'Aujourd’hui'], ['yesterday', 'Hier'], ['tomorrow', 'Demain'], ['last-week', 'Il y a une semaine'], ['next-week', 'Dans une semaine'], ['last-month', 'Il y a un mois'], ['next-month', 'Dans un mois'], ['exact', 'Date exacte']] as const;
 const dateLabels: Partial<Record<FotionMark.Operator, string>> = { '<': 'Est avant', '>': 'Est après', '<=': 'Est le ou avant', '>=': 'Est le ou après' };
-/** Notion's small dropdown inside a menu: the current choice with ⌄, the choices listed under it, ✓ on the chosen one. */
-const select = (label: string, choices: readonly (readonly [string, string])[], value: string, onChange: (value: string) => void) => {
-  const wrap = el('div', 'database-dropdown'), trigger = el('button', 'database-dropdown-trigger'); trigger.type = 'button';
-  trigger.setAttribute('aria-label', label); trigger.setAttribute('aria-haspopup', 'listbox'); trigger.setAttribute('aria-expanded', 'false');
-  trigger.append(el('span', 'database-dropdown-value', choices.find(([id]) => id === value)?.[1] ?? value), el('span', 'database-dropdown-caret', '⌄'));
-  const list = el('div', 'database-dropdown-list'); list.setAttribute('role', 'listbox'); list.setAttribute('aria-label', label); list.hidden = true;
-  const toggle = (open: boolean) => { list.hidden = !open; trigger.setAttribute('aria-expanded', String(open)); if (open) list.querySelector<HTMLElement>('[aria-selected="true"], button')?.focus(); };
-  for (const [id, text] of choices) {
-    const option = el('button', 'kit-menu-item database-dropdown-option', text); option.type = 'button'; option.setAttribute('role', 'option'); option.setAttribute('aria-selected', String(id === value));
-    if (id === value) option.append(el('span', 'database-menu-check', '✓'));
-    option.addEventListener('click', () => { toggle(false); if (id !== value) onChange(id); });
-    list.append(option);
-  }
-  trigger.addEventListener('click', () => toggle(list.hidden === true));
-  wrap.addEventListener('focusout', event => { if (!wrap.contains(event.relatedTarget as globalThis.Node)) toggle(false); });
-  wrap.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && !list.hidden) { event.stopPropagation(); toggle(false); trigger.focus(); }
-    if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && !list.hidden) {
-      event.preventDefault(); const items = [...list.children] as HTMLElement[], at = items.indexOf(document.activeElement as HTMLElement);
-      items[(at + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
-    }
-  });
-  wrap.append(trigger, list); return wrap;
-};
-
 /**
  * Notion's database views (table, board, list, gallery, calendar). Rows are the pages whose parent is the database; values are their
  * front matter keys. The view holds no data: every change goes through the host, which saves the page files.

@@ -79,6 +79,30 @@ export function openPopover(anchor: HTMLElement, className: string, build: (box:
   box.querySelector<HTMLElement>('input, button')?.focus();
   return box;
 }
+/** Notion's small dropdown inside a menu: the current choice with ⌄, the choices listed under it, ✓ on the chosen one. */
+export const select = (label: string, choices: readonly (readonly [string, string])[], value: string, onChange: (value: string) => void) => {
+  const wrap = el('div', 'database-dropdown'), trigger = el('button', 'database-dropdown-trigger'); trigger.type = 'button';
+  trigger.setAttribute('aria-label', label); trigger.setAttribute('aria-haspopup', 'listbox'); trigger.setAttribute('aria-expanded', 'false');
+  trigger.append(el('span', 'database-dropdown-value', choices.find(([id]) => id === value)?.[1] ?? value), el('span', 'database-dropdown-caret', '⌄'));
+  const list = el('div', 'database-dropdown-list'); list.setAttribute('role', 'listbox'); list.setAttribute('aria-label', label); list.hidden = true;
+  const toggle = (open: boolean) => { list.hidden = !open; trigger.setAttribute('aria-expanded', String(open)); if (open) list.querySelector<HTMLElement>('[aria-selected="true"], button')?.focus(); };
+  for (const [id, text] of choices) {
+    const option = el('button', 'kit-menu-item database-dropdown-option', text); option.type = 'button'; option.setAttribute('role', 'option'); option.setAttribute('aria-selected', String(id === value));
+    if (id === value) option.append(el('span', 'database-menu-check', '✓'));
+    option.addEventListener('click', () => { toggle(false); if (id !== value) onChange(id); });
+    list.append(option);
+  }
+  trigger.addEventListener('click', () => toggle(list.hidden === true));
+  wrap.addEventListener('focusout', event => { if (!wrap.contains(event.relatedTarget as globalThis.Node)) toggle(false); });
+  wrap.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !list.hidden) { event.stopPropagation(); toggle(false); trigger.focus(); }
+    if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && !list.hidden) {
+      event.preventDefault(); const items = [...list.children] as HTMLElement[], at = items.indexOf(document.activeElement as HTMLElement);
+      items[(at + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
+    }
+  });
+  wrap.append(trigger, list); return wrap;
+};
 function item(label: string | Node, onClick: () => void, className = '') {
   const button = el('button', `kit-menu-item ${className}`); button.type = 'button';
   button.append(label); button.addEventListener('click', onClick); return button;
@@ -185,7 +209,7 @@ function resolveRollup(host: DatabaseHost, row: Page, property: Property) {
   return { value: FotionMark.rollupValue(property, relation, target, row, pages.filter(p => p.parent === other.id && !p.trashed && !p.template)), target, calc: setup.calc };
 }
 /** A rollup as a formula reads it: a number, a date or a list; a broken setup stops the formula with its message. */
-function rollupValue(host: DatabaseHost, row: Page, property: Property): FotionMark.FormulaValue {
+export function rollupValue(host: DatabaseHost, row: Page, property: Property): FotionMark.FormulaValue {
   const found = resolveRollup(host, row, property);
   if (typeof found === 'string') { if (found) throw new FotionMark.FormulaError(found.replace('⚠ ', '')); return null; }
   if (found.value !== undefined && (found.calc === 'earliest' || found.calc === 'latest')) return { date: new Date(found.value as number).toISOString().slice(0, 10) };
@@ -215,7 +239,7 @@ export function computedCell(host: DatabaseHost, row: Page, property: Property):
 }
 
 /** Writes the other side of a two-way relation from this side's links (a no-op for a one-way relation). */
-function mirror(host: DatabaseHost, databaseId: string, propertyId: string) {
+export function mirror(host: DatabaseHost, databaseId: string, propertyId: string) {
   const pages = host.pages(), source = pages.find(p => p.id === databaseId), property = schemaOf(source).find(p => p.id === propertyId);
   const other = pages.find(p => p.id === property?.target), reciprocal = schemaOf(other).find(p => p.id === property?.reciprocal);
   if (!property || !other || !reciprocal) return;

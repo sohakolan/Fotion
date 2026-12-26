@@ -17,7 +17,7 @@ export { DatabaseView, DatabaseViews } from './document/database';
 export { viewTabs, addView, removeView, moveView } from './operations/database-views';
 export { mediaNodes } from './document/media';
 export { Breadcrumb } from './document/breadcrumb';
-export { ButtonBlock } from './document/button';
+export { ButtonBlock, buttonActions } from './document/button';
 export { BlockMath, InlineMath } from './document/math';
 export { parseDatePhrase, dateSuggestions, formatDate, isDateValue, isoDay } from './operations/date-query';
 export { indentBlock, outdentBlock, handlesTab } from './operations/indentation';
