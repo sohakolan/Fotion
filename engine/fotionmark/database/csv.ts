@@ -27,7 +27,7 @@ export function cellText(property: Property, row: QueryRow, titleOf: (id: string
  */
 export function cellFromText(property: Property, text: string): unknown {
   const value = text.trim();
-  if (['relation', 'files', 'rollup', 'formula', 'created', 'edited', 'unique-id'].includes(property.type)) return null;
+  if (['relation', 'files', 'rollup', 'formula', 'created', 'edited', 'unique-id', 'button'].includes(property.type)) return null;
   if (!value) return undefined;
   if (property.type === 'checkbox') return /^(oui|true|yes|x|✓|☑|1)$/i.test(value) ? true : /^(non|false|no|0|☐)$/i.test(value) ? undefined : null;
   if (property.type === 'select' || property.type === 'status' || property.type === 'multi-select') {
@@ -47,7 +47,7 @@ export function cellFromText(property: Property, text: string): unknown {
 
 export function databaseCsv(properties: readonly Property[], rows: readonly QueryRow[], titleOf: (id: string) => string = id => id, computed?: (row: QueryRow, property: Property) => string): string {
   // Formulas and rollups are exported as shown, when the caller can compute them.
-  const columns = properties.filter(property => !['created', 'edited'].includes(property.type) && (computed || !isComputed(property)));
+  const columns = properties.filter(property => !['created', 'edited', 'button'].includes(property.type) && (computed || !isComputed(property)));
   const text = (property: Property, row: QueryRow) => computed && isComputed(property) ? computed(row, property) : cellText(property, row, titleOf);
   const lines = [['Nom', ...columns.map(property => property.name)], ...rows.map(row => [row.title, ...columns.map(property => text(property, row))])];
   return lines.map(line => line.map(field).join(',')).join('\r\n') + '\r\n';

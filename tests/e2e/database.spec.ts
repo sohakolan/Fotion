@@ -1706,3 +1706,40 @@ test('an automation fills a new page, and one that cannot run says why without t
   await expect(page.getByText('⚠ Cassée : Étape 1 : propriété introuvable : absente. Rien n’a été fait.')).toBeVisible();
   await expect.poll(async () => (await row())?.values).toEqual({ due: '2026-12-31', n: 'urgent' });
 });
+
+test('a button property is set from the column, runs on its row and reports what stops it', async ({ page }) => {
+  const base = await post(page, { title: 'Prêts', database: { properties: [
+    { id: 'rendu', name: 'Rendu', type: 'checkbox' },
+    { id: 'casse', name: 'Cassé', type: 'button', do: '::edit-page{set="absente = 1"}' }] } });
+  const one = await post(page, { title: 'Vélo', parent: base.id }), two = await post(page, { title: 'Tente', parent: base.id });
+  await createDocument(page, `::database-view{src=${base.id}}`, 'Bibliothèque');
+  const view = page.locator('.fm-database-view'), values = async (id: string) => (await stored(page)).find(p => p.id === id)!.values ?? {};
+  const menu = page.locator('.automation-menu'), action = page.locator('.button-action-menu'), ask = page.locator('.button-confirm');
+  await view.getByRole('button', { name: 'Ajouter une propriété' }).click();
+  await page.locator('.property-menu').getByRole('button', { name: 'Bouton', exact: true }).click();
+  // Without actions yet, a click opens them.
+  await view.getByRole('button', { name: 'Bouton de Vélo' }).click();
+  await menu.getByRole('button', { name: '+ Demander confirmation' }).click();
+  await action.getByLabel('Question').fill('Vraiment rendu ?'); await action.getByLabel('Question').press('Tab');
+  await action.getByRole('button', { name: '‹ Bouton' }).click();
+  await menu.getByRole('button', { name: '+ Modifier des propriétés' }).click();
+  await action.getByRole('button', { name: '+ Ajouter une valeur' }).click();
+  await action.getByRole('button', { name: 'Propriété à écrire', exact: true }).click(); await action.getByRole('option', { name: 'Rendu' }).click();
+  await action.getByRole('button', { name: '‹ Bouton' }).click();
+  await expect(menu).toContainText('Modifier la page concernée, 1 valeur');
+  await page.screenshot({ path: test.info().outputPath('bouton.png') });
+  await page.keyboard.press('Escape');
+
+  await view.getByRole('button', { name: 'Bouton de Vélo' }).click();
+  await expect(ask).toContainText('Vraiment rendu ?'); await ask.getByRole('button', { name: 'Annuler' }).click();
+  await view.getByRole('button', { name: 'Bouton de Vélo' }).click();
+  await ask.getByRole('button', { name: 'Continuer' }).click();
+  await expect.poll(async () => (await values(one.id)).rendu).toBe(true);
+  expect((await values(two.id)).rendu).toBeUndefined();
+
+  await view.getByRole('button', { name: 'Cassé de Tente' }).click();
+  await expect(ask.getByRole('alert')).toHaveText('⚠ Étape 1 : propriété introuvable : absente. Rien n’a été fait.');
+  await page.keyboard.press('Escape');
+  await page.reload();
+  await expect(view.getByRole('button', { name: 'Bouton de Tente' })).toBeVisible();
+});

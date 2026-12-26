@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { automationsFor, readActions, readAutomations, setAutomation, writeActions, type Automation } from '../../engine/fotionmark';
+import { automationsFor, readActions, readAutomations, setAutomation, writeActions, readDatabase, isAssignable, databaseCsv, convertValue, type Automation } from '../../engine/fotionmark';
 
 const item = (id: string, extra: Partial<Automation> = {}): Automation => ({ id, name: id, on: 'edited', do: '', ...extra });
 const names = (raw: unknown, changed?: string[]) => automationsFor(raw, changed).map(a => a.id);
@@ -28,4 +28,14 @@ test('its actions are those of a button that need nobody there', () => {
   assert.equal(writeActions(readActions(text)!), text);
   assert.deepEqual(readActions(''), []);
   for (const bad of ['::confirm{message=x}', '::open{url=https://a.fr}', 'du texte', '::add-page{to=../x}', '::edit-page\ntexte']) assert.equal(readActions(bad), undefined, bad);
+});
+
+test('a button property keeps its actions, holds no value and is not exported', () => {
+  const text = '::confirm{message=Sûr}\n::open{url=https://a.fr}';
+  const [property] = readDatabase({ properties: [{ id: 'go', name: 'Go', type: 'button', do: text }] })!.properties;
+  assert.equal(property.do, text);
+  assert.equal(writeActions(readActions(property.do!, true)!), text);
+  assert.equal(readActions('du texte', true), undefined);
+  assert.equal(isAssignable(property), false); assert.equal(convertValue('x', 'button'), undefined);
+  assert.equal(databaseCsv([property], [{ title: 'A', values: {} }] as never), 'Nom\r\nA\r\n');
 });

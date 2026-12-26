@@ -72,9 +72,13 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
           let text = JSON.stringify(row.values); for (const [from, to] of ids) text = text.split(from).join(to);
           if (text !== JSON.stringify(row.values)) host.update(made, { values: JSON.parse(text) });
         }
-        // Last, so that copying the rows starts none of them; what they say of this database is said of the copy.
-        const ready = host.pages().find(p => p.id === copy.id);
-        if (ready && raw.automations) host.update(copy.id, { database: { ...ready.database, automations: JSON.parse(JSON.stringify(raw.automations).split(database.id).join(copy.id)) } });
+        // Last, so that copying the rows starts none of them; what actions say of this database is said of the copy.
+        const ready = host.pages().find(p => p.id === copy.id), toCopy = <T,>(value: T): T => JSON.parse(JSON.stringify(value).split(database.id).join(copy.id)) as T;
+        if (ready) {
+          let next = ready.database;
+          for (const property of schemaOf(ready)) if (property.do) next = FotionMark.updateProperty(next, property.id, { do: toCopy(property.do) });
+          host.update(copy.id, { database: { ...next, ...(raw.automations ? { automations: toCopy(raw.automations) } : {}) } });
+        }
         const pos = getPos(); if (typeof pos !== 'number') return;
         // The copy's view keeps this view's settings, but not its default template (a page of the original).
         const { template: _, ...kept } = attributes();
@@ -303,7 +307,7 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
       const filters = () => FotionMark.parseFilter(settings().filter as string | undefined) ?? [];
       const sorts = () => FotionMark.parseSort(settings().sort as string | undefined);
       const propertyOf = (database: Page, id: string) => id === 'title' ? titleProperty : schemaOf(database).find(p => p.id === id);
-      const choices = (database: Page) => [titleProperty, ...schemaOf(database)];
+      const choices = (database: Page) => [titleProperty, ...schemaOf(database).filter(p => p.type !== 'button')];
       const compute = (row: Page, property: Property) => computedCell(host, row, property);
       const join = () => FotionMark.filterJoin(settings().filter as string | undefined);
       const setFilters = (rules: FotionMark.FilterNode[], how = join()) => setAttributes({ filter: FotionMark.writeFilter(rules, how) });
@@ -646,7 +650,7 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
       };
       /** Notion's « Modifier la propriété » on a selection: the property, then one value written in every ticked row. */
       function bulkEdit(anchor: HTMLElement, database: Page, rows: Page[]) {
-        const editable = schemaOf(database).filter(p => !['created', 'edited', 'unique-id', 'rollup', 'formula', 'relation', 'files'].includes(p.type));
+        const editable = schemaOf(database).filter(p => !['created', 'edited', 'unique-id', 'rollup', 'formula', 'relation', 'files', 'button'].includes(p.type));
         openPopover(anchor, 'bulk-menu', function draw(box, chosen?: Property) {
           box.replaceChildren();
           const apply = (input: string | boolean | string[]) => {
@@ -929,6 +933,7 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
       function itemValues(properties: Property[], row: Page) {
         const values = el('div', 'database-item-values');
         for (const property of properties) {
+          if (property.type === 'button') { const database = host.pages().find(p => p.id === row.parent); if (database) values.append(valueEditor(host, database, row, property)); continue; }
           // Computed, so never stored in the row: read before empty values are skipped.
           if (property.type === 'rollup' || property.type === 'formula') { const text = (property.type === 'rollup' ? rollupText : formulaText)(host, row, property); if (text) values.append(el('span', 'database-item-value', text)); continue; }
           const value = FotionMark.rowCell(row, property);
@@ -990,7 +995,7 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
        */
       const requiredIds = () => ((settings().required as string | undefined) ?? '').split(',').map(id => id.trim()).filter(Boolean);
       /** The properties a form asks about: visible ones a person can answer (not computed, related or files). */
-      const questions = (database: Page) => visible(database).filter(p => !['created', 'edited', 'unique-id', 'rollup', 'formula', 'relation', 'files'].includes(p.type));
+      const questions = (database: Page) => visible(database).filter(p => !['created', 'edited', 'unique-id', 'rollup', 'formula', 'relation', 'files', 'button'].includes(p.type));
       function form(database: Page, properties: Property[]) {
         const wrap = el('form', 'database-form'); wrap.noValidate = true;
         const field = (label: string, input: HTMLElement, id = '') => {

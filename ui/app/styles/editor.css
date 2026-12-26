@@ -1955,6 +1955,27 @@ h3) {
   opacity: 1;
 }
 
+.database-cell .database-button {
+  margin: 3px 8px;
+}
+
+.database-button {
+  max-width: calc(100% - 16px);
+  height: 26px;
+  padding: 0 10px;
+  overflow: hidden;
+  border-radius: var(--radius);
+  box-shadow: var(--button-shadow);
+  font-size: var(--text-sm);
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.database-button:hover {
+  background: var(--hover);
+}
+
 .button-settings {
   display: flex;
   align-items: center;

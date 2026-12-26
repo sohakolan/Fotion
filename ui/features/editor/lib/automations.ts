@@ -1,6 +1,6 @@
 import { FotionMark } from '../../../../engine';
 import { closePopover, computedCell, el, openPopover, schemaOf, select, type DatabaseHost } from './database-cells';
-import { actionMenu, describeAction, runSteps, valueLine, type ActionHost } from './button-actions';
+import { actionList, runSteps, valueLine, type ActionHost } from './button-actions';
 
 type Automation = FotionMark.Automation;
 type Run = { at: string; database: string; name: string; page: string; result: string };
@@ -80,19 +80,7 @@ export function automationsMenu(anchor: HTMLElement, page: DatabaseHost, databas
     }
 
     box.append(el('div', 'popover-heading', 'Alors, dans l’ordre'));
-    const actions = FotionMark.readActions(item.do);
-    if (!actions) { box.append(el('code', 'button-action-raw', item.do)); return; }
-    const put = (next: FotionMark.Action[]) => change({ do: FotionMark.writeActions(next) });
-    const open = (index: number) => actionMenu(anchor, host, FotionMark.readActions(read(id)!.do)![index].name, () => FotionMark.readActions(read(id)!.do)![index].attributes, attributes => {
-      const now = FotionMark.readActions(read(id)!.do)!; save(id, { ...read(id)!, do: FotionMark.writeActions(now.map((action, i) => i === index ? { ...action, attributes } : action)) });
-    }, () => edit(id));
-    actions.forEach((action, index) => {
-      const row = el('div', 'database-rule'); row.append(line(describeAction(host, action.name, action.attributes), () => open(index)));
-      if (index) row.append(small('↑', 'Monter l’action', () => put(actions.map((other, i) => i === index - 1 ? action : i === index ? actions[index - 1] : other))));
-      row.append(small('×', 'Supprimer l’action', () => put(actions.filter((_, i) => i !== index)))); box.append(row);
-    });
-    const add = (action: FotionMark.Action) => { put([...actions, action]); open(actions.length); };
-    box.append(line('+ Modifier des propriétés', () => add({ name: 'edit-page', attributes: {} })), line('+ Créer une page', () => add({ name: 'add-page', attributes: { to: databaseId } })));
+    actionList(box, anchor, host, () => read(id)?.do ?? '', text => { const now = read(id); if (now) save(id, { ...now, do: text }); }, () => edit(id));
   });
   list();
 }

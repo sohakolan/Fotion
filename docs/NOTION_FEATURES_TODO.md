@@ -352,7 +352,7 @@ Références : [S28](NOTION_REFERENCE.md#s28), [S29](NOTION_REFERENCE.md#s29), [
 
 Format FotionMark : FM-087 à FM-089.
 
-- [ ] **FN-260** [PARTIEL] Créer un bouton dans une page et dans une propriété de base : fait dans une page ; reste la propriété.
+- [x] **FN-260** Créer un bouton dans une page et dans une propriété de base ([tests](../tests/unit/automation.test.ts), [scénarios navigateur](../tests/e2e/database.spec.ts)).
 - [ ] **FN-261** [PARTIEL] Nommer le bouton, définir son icône et ordonner ses actions : nom et ordre faits ; l’icône s’écrit comme emoji dans le nom.
 - [x] **FN-262** Créer/éditer des pages et propriétés depuis un bouton, y compris toutes les pages d’une base qui passent un filtre ([tests](../tests/unit/assign.test.ts), [scénarios navigateur](../tests/e2e/database.spec.ts)).
 - [x] **FN-263** Ouvrir une page ou une URL depuis un bouton ([tests](../tests/unit/assign.test.ts), [scénarios navigateur](../tests/e2e/database.spec.ts)).

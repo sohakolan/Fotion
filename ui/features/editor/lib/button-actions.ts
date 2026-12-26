@@ -6,8 +6,8 @@ import { closePopover, computedCell, databaseOf, el, localToday, mirror, openPop
 type Property = FotionMark.Property;
 type Rule = FotionMark.FilterRule;
 type Attributes = Record<string, string>;
-/** `database`: set for an automation, whose « this page » is a row of that database, known only when it runs. */
-export type ActionHost = DatabaseHost & { database?: string };
+/** `database`: set for an automation or a button property, whose « this page » is a row of that database, known only when it runs. `attended`: someone clicked. */
+export type ActionHost = DatabaseHost & { database?: string; attended?: boolean };
 const thisPage = (host: ActionHost) => host.database ? 'la page concernée' : 'cette page';
 const capital = (text: string) => text[0].toLocaleUpperCase() + text.slice(1);
 const titleProperty: Property = { id: 'title', name: 'Nom', type: 'text', options: [] };
@@ -66,7 +66,7 @@ export function actionMenu(anchor: HTMLElement, host: ActionHost, name: string, 
     const pages = host.pages().filter(page => !page.trashed && !page.template), databases = pages.filter(page => FotionMark.readDatabase(page.database));
     const listed = (choices: Page[], id: string | undefined) => [...choices, ...pages.filter(page => page.id === id && !choices.includes(page))].map(page => [page.id, `${page.icon || '📄'} ${nameOf(page)}`] as const);
     box.replaceChildren(el('div', 'popover-heading', { 'add-page': 'Créer une page', 'edit-page': 'Modifier des propriétés', open: 'Ouvrir', confirm: 'Demander confirmation' }[name]));
-    if (back) { const button = el('button', 'kit-menu-item', '‹ Automatisation'); button.type = 'button'; button.addEventListener('click', back); box.prepend(button); }
+    if (back) { const button = el('button', 'kit-menu-item', host.attended ? '‹ Bouton' : '‹ Automatisation'); button.type = 'button'; button.addEventListener('click', back); box.prepend(button); }
     if (name === 'confirm') { box.append(field('Question', attributes.message ?? '', message => set({ message }), 'Continuer ?')); return; }
     if (name === 'open') {
       box.append(select('Page à ouvrir', [['', 'Adresse web'], ...listed(pages, attributes.page)], attributes.page ?? '', page => set({ page, url: undefined })));
@@ -93,11 +93,54 @@ export function actionMenu(anchor: HTMLElement, host: ActionHost, name: string, 
     };
     if (name === 'edit-page' && attributes.in) rules('filter', 'Seulement si', 'de la condition', '+ Ajouter une condition', properties);
     rules('set', 'Valeurs', 'à écrire', '+ Ajouter une valeur', name === 'add-page' ? properties.slice(1) : properties);
-    if (name === 'add-page' && !host.database) {
+    if (name === 'add-page' && (!host.database || host.attended)) {
       const label = el('label', 'button-action-check'), check = el('input'); check.type = 'checkbox'; check.checked = attributes.open === 'true';
       check.addEventListener('change', () => set({ open: check.checked ? 'true' : undefined })); label.append(check, 'Ouvrir la page créée'); box.append(label);
     }
   });
+}
+
+/** The actions of an automation or a button property, in order: each opens its settings, and can be moved or removed. */
+export function actionList(box: HTMLElement, anchor: HTMLElement, host: ActionHost, text: () => string, save: (text: string) => void, back: () => void) {
+  const read = () => FotionMark.readActions(text(), host.attended), actions = read();
+  if (!actions) { box.append(el('code', 'button-action-raw', text())); return; }
+  const button = (className: string, label: string, run: () => void) => { const b = el('button', className, label); b.type = 'button'; b.addEventListener('click', run); return b; };
+  const small = (sign: string, label: string, run: () => void) => { const b = button('database-rule-remove', sign, run); b.setAttribute('aria-label', label); return b; };
+  const put = (next: FotionMark.Action[]) => { save(FotionMark.writeActions(next)); back(); };
+  const open = (index: number) => actionMenu(anchor, host, read()![index].name, () => read()![index].attributes,
+    attributes => save(FotionMark.writeActions(read()!.map((action, i) => i === index ? { ...action, attributes } : action))), back);
+  actions.forEach((action, index) => {
+    const row = el('div', 'database-rule'); row.append(button('kit-menu-item', describeAction(host, action.name, action.attributes), () => open(index)));
+    if (index) row.append(small('↑', 'Monter l’action', () => put(actions.map((other, i) => i === index - 1 ? action : i === index ? actions[index - 1] : other))));
+    row.append(small('×', 'Supprimer l’action', () => put(actions.filter((_, i) => i !== index)))); box.append(row);
+  });
+  const adds: [string, FotionMark.Action][] = [['Modifier des propriétés', { name: 'edit-page', attributes: {} }], ['Créer une page', { name: 'add-page', attributes: { to: host.database! } }],
+    ...(host.attended ? [['Ouvrir une page ou une adresse', { name: 'open', attributes: {} }], ['Demander confirmation', { name: 'confirm', attributes: {} }]] as [string, FotionMark.Action][] : [])];
+  for (const [label, action] of adds) box.append(button('kit-menu-item', `+ ${label}`, () => { put([...actions, action]); open(actions.length); }));
+}
+
+/** The actions of a button property. */
+export function buttonMenu(anchor: HTMLElement, page: DatabaseHost, databaseId: string, propertyId: string) {
+  const host: ActionHost = { ...page, pageId: () => '', database: databaseId, attended: true };
+  const database = () => page.pages().find(other => other.id === databaseId), property = () => schemaOf(database()).find(p => p.id === propertyId);
+  const show = () => openPopover(anchor, 'automation-menu', box => {
+    box.append(el('div', 'popover-heading', `« ${property()?.name ?? ''} » : au clic, dans l’ordre`));
+    actionList(box, anchor, host, () => property()?.do ?? '', text => { const now = database(); if (now) page.update(databaseId, { database: FotionMark.updateProperty(now.database, propertyId, { do: text }) }); }, show);
+  });
+  show();
+}
+
+const clicked = new Set<string>();
+/** A click on a button property. `anchor` is asked for each time: the view is redrawn by what the actions write. */
+export async function runProperty(page: DatabaseHost, databaseId: string, property: Property, rowId: string, anchor: () => HTMLElement) {
+  const key = `${rowId} ${property.id}`, actions = FotionMark.readActions(property.do ?? '', true);
+  if (clicked.has(key)) return;
+  if (actions && !actions.length) { buttonMenu(anchor(), page, databaseId, property.id); return; }
+  clicked.add(key);
+  try {
+    const result = actions ? await runSteps({ ...page, pageId: () => rowId, database: databaseId, attended: true }, actions.map(action => ({ ...action, nodes: [] })), { get anchor() { return anchor(); } }) : '⚠ Les actions ne sont pas lisibles.';
+    if (result.startsWith('⚠')) openPopover(anchor(), 'button-confirm', box => { const text = el('p', '', result); text.setAttribute('role', 'alert'); box.append(text); });
+  } finally { clicked.delete(key); }
 }
 
 /** Asks before the next actions; any way out of the menu other than « Continuer » stops there. */
@@ -130,7 +173,7 @@ export async function runButton(host: DatabaseHost, editor: Editor, button: Pros
  * Runs the actions in order and says what was done. Everything that can be checked is checked before the first one.
  * Without `button` (an automation), nothing is asked, inserted or opened.
  */
-export async function runSteps(host: ActionHost, todo: Step[], button?: { editor: Editor; getPos: () => number | undefined; anchor: HTMLElement }): Promise<string> {
+export async function runSteps(host: ActionHost, todo: Step[], button?: { editor?: Editor; getPos?: () => number | undefined; anchor: HTMLElement }): Promise<string> {
   const context = (row: Page | undefined, properties: Property[]) => ({ properties, page: host.pageId(), now: new Date().toLocaleString('sv-SE').replace(' ', 'T').slice(0, 16), titleOf: (id: string) => nameOf(host.pages().find(p => p.id === id)), rollup: (p: Property) => row ? rollupValue(host, row, p) : null });
   const targets = ({ attributes }: Step) => {
     if (!attributes.in) { const page = live(host, undefined); return page ? [page] : []; }
@@ -140,12 +183,12 @@ export async function runSteps(host: ActionHost, todo: Step[], button?: { editor
   const problem = (step: Step): string | undefined => {
     const { name, attributes } = step;
     if (!button && !['add-page', 'edit-page'].includes(name)) return 'cette action demande un bouton';
-    if (name === 'insert') return button!.editor.isEditable ? undefined : 'la page est verrouillée';
+    if (name === 'insert') return button!.editor?.isEditable ? undefined : 'la page est verrouillée';
     if (name === 'confirm') return undefined;
     if (name === 'open') return attributes.page ? live(host, attributes.page) ? undefined : 'la page à ouvrir est introuvable' : attributes.url ? undefined : 'aucune page ni adresse à ouvrir';
     if (!live(host, attributes.to ?? attributes.in)) return 'la page visée est introuvable';
     if (attributes.in && !schemaPage(host, name, attributes)?.database) return 'la page visée n’est pas une base de données';
-    if (name === 'edit-page' && !attributes.in && button && !button.editor.isEditable) return 'la page est verrouillée';
+    if (name === 'edit-page' && !attributes.in && button?.editor && !button.editor.isEditable) return 'la page est verrouillée';
     if (!FotionMark.parseAssignments(attributes.set)) return 'les valeurs ne sont pas lisibles';
     // An unreadable filter must not mean « every page ».
     if (!FotionMark.parseFilter(attributes.filter)) return 'le filtre n’est pas lisible';
@@ -170,7 +213,7 @@ export async function runSteps(host: ActionHost, todo: Step[], button?: { editor
     // Checked again: an action before this one may have changed what it reads.
     const why = problem(step); if (why) return stopped(index, why);
     if (name === 'insert') {
-      const { editor, getPos } = button!, pos = getPos(); if (typeof pos !== 'number') return stopped(index, 'le bouton n’est plus là');
+      const editor = button!.editor!, pos = button!.getPos?.(); if (typeof pos !== 'number') return stopped(index, 'le bouton n’est plus là');
       const content = Fragment.from(step.nodes);
       editor.chain().insertContentAt(pos + (editor.state.doc.nodeAt(pos)?.nodeSize ?? 0) + inserted, content.toJSON()).run(); inserted += content.size;
     } else if (name === 'open') {

@@ -10,6 +10,7 @@ export type Calculation = typeof calculations[number];
 
 /** Calculations Notion offers for a property type; `title` behaves as text. */
 export function calculationsFor(type: Property['type'] | 'title'): Calculation[] {
+  if (type === 'button') return ['count'];
   if (type === 'checkbox') return ['count', 'checked', 'unchecked', 'percent-checked'];
   const common: Calculation[] = ['count', 'values', 'unique', 'empty', 'not-empty', 'percent-empty', 'percent-not-empty'];
   if (type === 'date') return [...common, 'earliest', 'latest', 'range'];

@@ -9,7 +9,7 @@ export function parseAssignments(text: string | undefined): FilterRule[] | undef
   return rules && filterJoin(text) === 'and' && rules.every((rule): rule is FilterRule => !isFilterGroup(rule) && rule.op === '=') ? rules as FilterRule[] : undefined;
 }
 /** Properties an action can write: neither computed nor kept by Fotion. */
-export const isAssignable = (property: Property) => !['rollup', 'formula', 'created', 'edited', 'unique-id', 'files'].includes(property.type);
+export const isAssignable = (property: Property) => !['rollup', 'formula', 'created', 'edited', 'unique-id', 'files', 'button'].includes(property.type);
 
 /**
  * What to store in a row (undefined clears a value), or the reasons nothing should be. A value is a text of the

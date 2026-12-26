@@ -13,8 +13,8 @@ export interface DatabaseHost {
   open: (id: string) => void;
 }
 
-export const typeLabels: Record<PropertyType, string> = { text: 'Texte', number: 'Nombre', select: 'Sélection', 'multi-select': 'Sélection multiple', status: 'Statut', date: 'Date', checkbox: 'Case à cocher', url: 'URL', email: 'E-mail', phone: 'Téléphone', created: 'Date de création', edited: 'Dernière modification', 'unique-id': 'ID', files: 'Fichiers et médias', relation: 'Relation', rollup: 'Agrégation', formula: 'Formule' };
-export const typeIcons: Record<PropertyType, string> = { text: '≡', number: '#', select: '⌄', 'multi-select': '☰', status: '◔', date: '▦', checkbox: '☑', url: '🔗', email: '@', phone: '☏', created: '◴', edited: '◷', 'unique-id': '№', files: '📎', relation: '↗', rollup: '⤴', formula: 'ƒ' };
+export const typeLabels: Record<PropertyType, string> = { text: 'Texte', number: 'Nombre', select: 'Sélection', 'multi-select': 'Sélection multiple', status: 'Statut', date: 'Date', checkbox: 'Case à cocher', url: 'URL', email: 'E-mail', phone: 'Téléphone', created: 'Date de création', edited: 'Dernière modification', 'unique-id': 'ID', files: 'Fichiers et médias', relation: 'Relation', rollup: 'Agrégation', formula: 'Formule', button: 'Bouton' };
+export const typeIcons: Record<PropertyType, string> = { text: '≡', number: '#', select: '⌄', 'multi-select': '☰', status: '◔', date: '▦', checkbox: '☑', url: '🔗', email: '@', phone: '☏', created: '◴', edited: '◷', 'unique-id': '№', files: '📎', relation: '↗', rollup: '⤴', formula: 'ƒ', button: '▷' };
 /** Notion's « Calculer » menu labels, then the short label shown before the result. */
 export const calcLabels: Record<FotionMark.Calculation, readonly [string, string]> = {
   count: ['Tout compter', 'Total'], values: ['Compter les valeurs', 'Valeurs'], unique: ['Compter les valeurs uniques', 'Uniques'],
@@ -423,6 +423,13 @@ export function valueEditor(host: DatabaseHost, database: Page, row: Page, prope
     const value = el('div', 'database-value database-value-computed', text); value.setAttribute('aria-label', `${property.name} de ${row.title || 'Sans titre'}`);
     value.setAttribute('aria-readonly', 'true'); value.title = property.type === 'edited' ? 'Calculée : date du dernier enregistrement du fichier' : property.type === 'created' ? 'Notée à la création de la page' : 'Calculé : numéro donné à la création'; return value;
   }
+  if (property.type === 'button') {
+    const wrap = el('div', 'database-value'), run = el('button', 'database-button', property.name); run.type = 'button';
+    run.setAttribute('aria-label', `${property.name} de ${row.title || 'Sans titre'}`); run.dataset.runs = `${row.id} ${property.id}`;
+    const here = () => run.isConnected ? run : [...document.querySelectorAll<HTMLElement>('.database-button')].find(other => other.dataset.runs === run.dataset.runs) ?? run;
+    run.addEventListener('click', () => void import('./button-actions').then(module => module.runProperty(host, database.id, property, row.id, here)));
+    wrap.append(run); return wrap;
+  }
   const stored = row.values?.[property.id], value = FotionMark.readCell(property, stored);
   const label = `${property.name} de ${row.title || 'Sans titre'}`;
   if (value === undefined) {
@@ -632,7 +639,7 @@ export function propertyMenu(anchor: HTMLElement, host: DatabaseHost, databaseId
       for (const relation of schemaOf(database).filter(p => p.type === 'relation')) choice(relation.name, relation.id === setup.relation, `Relation ${relation.name}`, () => save({ relation: relation.id, property: 'title', calc: 'original' }));
       const other = host.pages().find(p => p.id === schemaOf(database).find(r => r.id === setup.relation)?.target);
       if (other) {
-        const targets = [{ id: 'title', name: 'Nom', type: 'text' as const, options: [] }, ...schemaOf(other).filter(p => p.type !== 'rollup' && p.type !== 'formula')];
+        const targets = [{ id: 'title', name: 'Nom', type: 'text' as const, options: [] }, ...schemaOf(other).filter(p => p.type !== 'rollup' && p.type !== 'formula' && p.type !== 'button')];
         box.append(el('div', 'popover-heading', 'Propriété'));
         for (const target of targets) choice(target.name, target.id === setup.property, `Propriété ${target.name}`, () => save({ property: target.id, calc: 'original' }));
         const target = targets.find(p => p.id === setup.property);
@@ -654,6 +661,7 @@ export function propertyMenu(anchor: HTMLElement, host: DatabaseHost, databaseId
       field.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); save(); } });
       box.append(el('div', 'popover-heading', 'Formule'), field, problem, item('Enregistrer la formule', save), el('p', 'database-menu-note', `Fonctions : ${FotionMark.formulaFunctions.join(', ')}`));
     }
+    if (property.type === 'button') box.append(item('Modifier les actions…', () => void import('./button-actions').then(module => module.buttonMenu(anchor, host, databaseId, propertyId))));
     if (property.type === 'unique-id') {
       const prefix = el('input', 'database-menu-input'); prefix.placeholder = 'Préfixe (ex. TÂCHE sans accent)'; prefix.value = property.prefix ?? ''; prefix.setAttribute('aria-label', 'Préfixe de l’ID');
       prefix.addEventListener('keydown', event => {

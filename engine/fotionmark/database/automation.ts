@@ -27,10 +27,10 @@ export function setAutomation(raw: unknown, id: string, next?: Automation): Reco
 export const automationsFor = (raw: unknown, changed?: readonly string[]): Automation[] =>
   readAutomations(raw).filter(item => !item.off && (item.on === 'created' ? !changed : !!changed?.length && (!item.property || changed.includes(item.property))));
 
-/** The actions of an automation; undefined when one is unreadable or needs someone there (a question, a link, blocks to insert). */
-export function readActions(text: string): Action[] | undefined {
+/** Actions kept as text; undefined when one is unreadable, or needs someone there (a question, a link) and nobody is `attended`. */
+export function readActions(text: string, attended = false): Action[] | undefined {
   const nodes = parseBlocks(text), button = { type: 'block' as const, name: 'button', attributes: {}, children: [] };
-  const actions = nodes.flatMap(node => node.type === 'leaf' && ['add-page', 'edit-page'].includes(node.name) && !validateNode(node, blocks, button).some(d => d.severity === 'error') ? [{ name: node.name, attributes: node.attributes }] : []);
+  const actions = nodes.flatMap(node => node.type === 'leaf' && ['add-page', 'edit-page', ...(attended ? ['open', 'confirm'] : [])].includes(node.name) && !validateNode(node, blocks, button).some(d => d.severity === 'error') ? [{ name: node.name, attributes: node.attributes }] : []);
   return actions.length === nodes.length ? actions : undefined;
 }
 export const writeActions = (actions: readonly Action[]) => actions.map(action => serializeLeaf(action.name, action.attributes)).join('\n');
