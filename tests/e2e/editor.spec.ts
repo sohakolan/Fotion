@@ -2968,3 +2968,89 @@ test('the slash menu finds by alias, is walked with the arrows and lists the las
   await page.keyboard.type('h1'); await page.keyboard.press('Enter'); await page.keyboard.type('Entre deux');
   await expect(prose.locator(':scope > *').nth(1)).toHaveText('Entre deux'); await expect(prose.locator('h1')).toHaveText('Entre deux');
 });
+
+test('search marks the words found, sorts, and filters by place and date (FN-137 to FN-141)', async ({ page }) => {
+  const tag = `q${Date.now().toString(36)}`;
+  const box = await makePage(page, { title: `Boîte ${tag}` }), inner = await makePage(page, { title: `Été ${tag}`, parent: box.id, content: `Une journée à la plage ${tag}.` });
+  await makePage(page, { title: `Plage ${tag}`, content: 'Ailleurs.' }); await makePage(page, { title: `Plage jetée ${tag}`, trashed: true });
+  await page.goto('/#' + box.id); await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue(`Boîte ${tag}`);
+  await page.keyboard.press('ControlOrMeta+p');
+  const dialog = page.getByRole('dialog', { name: 'Rechercher une page' }), rows = dialog.locator('.search-results > button'), field = dialog.getByLabel('Rechercher', { exact: true });
+  await field.fill(`PLAGE ${tag}`);
+  // The title counts more than the text; the trash stays out.
+  await expect(rows.locator('strong')).toHaveText([`Plage ${tag}`, `Été ${tag}`]);
+  await expect(rows.first().locator('strong mark')).toHaveText(['Plage', tag]); await expect(rows.nth(1).locator('small mark')).toHaveText(['plage', tag]);
+  await page.screenshot({ path: test.info().outputPath('search-marks.png') });
+  await dialog.getByLabel('Emplacement').selectOption(box.id); await expect(rows.locator('strong')).toHaveText([`Été ${tag}`]);
+  await dialog.getByLabel('Emplacement').selectOption('');
+  await dialog.getByLabel('Trier les résultats').selectOption('editedOld'); await expect(rows.locator('strong')).toHaveText([`Été ${tag}`, `Plage ${tag}`]);
+  await dialog.getByLabel('Trier les résultats').selectOption('created'); await expect(rows.locator('strong')).toHaveText([`Plage ${tag}`, `Été ${tag}`]);
+  await dialog.getByLabel('Date de modification').selectOption('1'); await expect(rows).toHaveCount(2);
+  await expect(field).toBeFocused(); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(new RegExp(encodeURIComponent(inner.id)));
+  await page.keyboard.press('ControlOrMeta+p'); await field.fill(`introuvable ${tag}`);
+  await expect(dialog.locator('.empty-message')).toBeVisible(); await expect(dialog.locator('.search-group')).toHaveCount(0);
+});
+
+test('icon, cover and font are added, changed and removed, and stay with the page (FN-147, FN-149, FN-153)', async ({ page }) => {
+  const made = await makePage(page, { title: 'Apparence FN147', content: 'Texte' });
+  const stored = async () => { const { icon, cover, font } = (await allPages(page)).find(p => p.id === made.id)! as unknown as { icon: string; cover: string; font?: string }; return [icon, cover, font ?? 'default']; };
+  await page.goto('/#' + made.id); await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue('Apparence FN147');
+  await page.locator('.page-customize').getByRole('button', { name: 'Ajouter une icône' }).click();
+  const picker = page.getByRole('dialog', { name: 'Icône de la page' });
+  await picker.getByLabel('Filtrer les emojis').fill('fusee'); await picker.getByRole('button', { name: 'Icône 🚀', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Changer l’icône de la page' })).toHaveText('🚀');
+  await page.locator('.page-customize').getByRole('button', { name: 'Ajouter une couverture' }).click();
+  await page.getByRole('button', { name: 'Couverture : montagnes' }).click();
+  await expect(page.locator('.page-cover')).toBeVisible();
+  await page.keyboard.press('Escape');
+  const family = (selector: string) => page.locator(selector).evaluate(node => getComputedStyle(node).fontFamily), before = await family('.prose');
+  await page.getByRole('button', { name: 'Options de la page' }).click(); await page.locator('.font-picker').getByRole('button', { name: /Serif/ }).click();
+  expect(await family('.prose')).not.toBe(before); expect(await family('.page-title')).toBe(await family('.prose'));
+  await expect.poll(async () => (await stored())[2]).toBe('serif');
+  expect((await stored())[0]).toBe('🚀'); expect((await stored())[1]).not.toBe('');
+  await page.reload();
+  await expect(page.locator('.page-cover')).toBeVisible(); expect(await family('.prose')).not.toBe(before);
+  await page.getByRole('button', { name: 'Options de la page' }).click(); await page.locator('.font-picker').getByRole('button', { name: /Mono/ }).click();
+  expect(await family('.prose')).toMatch(/mono/i);
+  await page.locator('.font-picker').getByRole('button', { name: /Par défaut/ }).click(); expect(await family('.prose')).toBe(before);
+  await page.keyboard.press('Escape');
+  await page.locator('.page-cover').hover(); await page.getByRole('button', { name: 'Changer la couverture' }).first().click();
+  await page.locator('.cover-menu').getByRole('button', { name: /Retirer|Supprimer/ }).click();
+  await expect(page.locator('.page-cover')).toHaveCount(0);
+  await expect.poll(stored).toEqual(['🚀', '', 'default']);
+});
+
+test('theme, sidebar width and hidden sidebar come back after a reload (FN-154, FN-156)', async ({ page }) => {
+  await page.goto('/'); await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue(/./);
+  const sidebar = page.getByRole('complementary', { name: 'Navigation principale' }), handle = page.getByRole('separator', { name: 'Largeur de la barre latérale' }), background = () => sidebar.evaluate(node => getComputedStyle(node).backgroundColor);
+  const light = await background();
+  await page.getByRole('button', { name: 'Paramètres', exact: true }).click(); await page.getByRole('combobox', { name: 'Apparence' }).selectOption('dark'); await page.keyboard.press('Escape');
+  const dark = await background(); expect(dark).not.toBe(light);
+  const edge = (await handle.boundingBox())!, width = (await sidebar.boundingBox())!.width;
+  await page.mouse.move(edge.x + edge.width / 2, 300); await page.mouse.down(); await page.mouse.move(edge.x + edge.width / 2 + 60, 300, { steps: 4 }); await page.mouse.up();
+  await expect.poll(async () => Math.round((await sidebar.boundingBox())!.width)).toBe(Math.round(width) + 60);
+  await page.reload(); await expect(sidebar).toBeVisible();
+  expect(Math.round((await sidebar.boundingBox())!.width)).toBe(Math.round(width) + 60); expect(await background()).toBe(dark);
+  await page.getByRole('button', { name: 'Fermer la barre latérale' }).click(); await page.mouse.move(700, 400); await expect(sidebar).toHaveCount(0);
+  await page.reload(); await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue(/./); await expect(sidebar).toHaveCount(0);
+  await page.getByRole('button', { name: 'Ouvrir la barre latérale' }).click(); await expect(sidebar).toBeVisible();
+});
+
+test('typing is saved by itself, before leaving the page, and survives a reload made before the save (FN-306, FN-307)', async ({ page }) => {
+  const one = await makePage(page, { title: 'Sauvegarde A', order: -60 }), two = await makePage(page, { title: 'Sauvegarde B', order: -59 });
+  const text = async () => (await allPages(page)).find(p => p.id === one.id)!.content.trim(), prose = page.locator('.prose'), title = page.getByLabel('Titre de la page', { exact: true });
+  await page.goto('/#' + one.id); await expect(title).toHaveValue('Sauvegarde A');
+  await prose.click(); await page.keyboard.type('Un'); await expect.poll(text).toBe('Un');
+  await page.keyboard.type(' deux');
+  await page.getByRole('region', { name: 'Privé' }).locator('.page-row', { hasText: 'Sauvegarde B' }).locator('.page-link').click();
+  await expect(title).toHaveValue('Sauvegarde B'); expect(await text()).toBe('Un deux'); expect(two.id).toBeTruthy();
+  await page.goBack(); await page.goto('/#' + one.id); await expect(title).toHaveValue('Sauvegarde A');
+  // The server does not answer any more; the page is closed on what was typed.
+  await page.route('**/api/pages/**', route => route.request().method() === 'PUT' ? route.abort() : route.continue());
+  await prose.click(); await page.keyboard.press('ControlOrMeta+End'); await page.keyboard.type(' trois');
+  await expect(page.locator('.save-status')).toHaveClass(/save-error/);
+  page.on('dialog', dialog => void dialog.accept());
+  await page.unroute('**/api/pages/**'); await page.reload();
+  await expect(prose).toHaveText('Un deux trois'); await expect.poll(text).toBe('Un deux trois');
+});

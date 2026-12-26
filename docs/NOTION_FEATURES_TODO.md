@@ -182,11 +182,11 @@ Format FotionMark : [directives en ligne](FOTIONMARK_TODO.md#02-directives-en-li
 - [x] **FN-134** Créer une mention de date et interpréter les dates relatives.
 - [ ] **FN-135** Définir une heure, un fuseau et un rappel.
 - [ ] **FN-136** Afficher les rappels arrivés à échéance et permettre leur modification.
-- [ ] **FN-137** [PARTIEL] Rechercher dans le titre et le contenu des pages.
-- [ ] **FN-138** [PARTIEL] Ouvrir la recherche avec Cmd/Ctrl+P (K hors éditeur) et parcourir les résultats au clavier ; réserver K au lien dans l’éditeur.
-- [ ] **FN-139** [PARTIEL] Trier les résultats par pertinence, récence et critères de la référence.
-- [ ] **FN-140** [PARTIEL] Filtrer par parent, type, auteur, dates, espace et emplacement disponibles.
-- [ ] **FN-141** [PARTIEL] Surligner les occurrences et afficher des extraits pertinents.
+- [x] **FN-137** Rechercher dans le titre et le contenu des pages ([scénario navigateur](../tests/e2e/editor.spec.ts)).
+- [x] **FN-138** Ouvrir la recherche avec Cmd/Ctrl+P (K hors éditeur) et parcourir les résultats au clavier ; réserver K au lien dans l’éditeur ([scénario navigateur](../tests/e2e/editor.spec.ts)).
+- [x] **FN-139** Trier les résultats par pertinence, récence et critères de la référence : meilleurs résultats (titre avant contenu), modification ou création, dans les deux sens ([scénario navigateur](../tests/e2e/editor.spec.ts)).
+- [ ] **FN-140** [PARTIEL] Filtrer par parent, type, auteur, dates, espace et emplacement disponibles : emplacement (la page ouverte ou une page de premier niveau, sous-pages comprises) et date de modification ([scénario navigateur](../tests/e2e/editor.spec.ts)). Reste le type ; auteur et espace attendent la collaboration.
+- [x] **FN-141** Surligner les occurrences et afficher des extraits pertinents : mots trouvés surlignés dans le titre et l’extrait, casse et accents ignorés ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [ ] **FN-142** [PARTIEL] Indexer incrémentalement le coffre sans relire toutes les pages à chaque recherche.
 - [x] **FN-143** Rechercher dans la page courante avec navigation entre occurrences : ⌘/Ctrl+F dans l’éditeur ouvre une barre (préremplie avec la sélection courte) ; occurrences surlignées sans tenir compte de la casse, y compris à cheval sur gras ou liens, compteur « n/m », Entrée / Maj+Entrée et flèches pour passer de l’une à l’autre (défilement jusqu’à elle) ; Échap ferme en sélectionnant l’occurrence courante (`findInDoc`, test unitaire ; [scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [ ] **FN-144** [PARTIEL] Respecter la corbeille, les autorisations et les contenus non indexables.
@@ -197,16 +197,16 @@ Format FotionMark : [directives en ligne](FOTIONMARK_TODO.md#02-directives-en-li
 
 Références : [S02](NOTION_REFERENCE.md#s02), [S03](NOTION_REFERENCE.md#s03), [S11](NOTION_REFERENCE.md#s11).
 
-- [ ] **FN-147** [PARTIEL] Ajouter, changer et retirer une icône de page.
+- [x] **FN-147** Ajouter, changer et retirer une icône de page ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [ ] **FN-148** [PARTIEL] Choisir emoji, icône monochrome, couleur, image importée ou URL selon la référence.
-- [ ] **FN-149** [PARTIEL] Ajouter, changer et retirer une couverture.
+- [x] **FN-149** Ajouter, changer et retirer une couverture ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [x] **FN-150** Repositionner la couverture et conserver son cadrage : « Repositionner » sur une image de couverture, au glisser ou au curseur clavier, enregistré dans `coverPosition` ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [ ] **FN-151** [PARTIEL] Importer une couverture et parcourir une galerie : le menu de couverture propose « Importer une image » (copiée dans `attachments/` du coffre) et un lien d’image http(s) ; la clé `cover` accepte ces valeurs en plus des couvertures intégrées (le serveur refuse tout le reste) ; les cartes de galerie affichent aussi ces couvertures ([scénario navigateur](../tests/e2e/editor.spec.ts), tests du coffre et du moteur). Reste une galerie d’images plus fournie.
 - [x] **FN-152** Enregistrer police, petite taille et pleine largeur par page dans le Markdown.
-- [ ] **FN-153** [PARTIEL] Appliquer police par défaut, serif et monospace.
-- [ ] **FN-154** [PARTIEL] Basculer entre thème clair et sombre.
+- [x] **FN-153** Appliquer police par défaut, serif et monospace : au titre et au texte ([scénario navigateur](../tests/e2e/editor.spec.ts)).
+- [x] **FN-154** Basculer entre thème clair et sombre : gardé après rechargement ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [x] **FN-155** Suivre automatiquement le thème système : « Paramètre système » (choix par défaut, comme Notion) dans Paramètres → Apparence suit le système en direct ; Clair ou Sombre le fixent ([scénario navigateur](../tests/e2e/editor.spec.ts)).
-- [ ] **FN-156** [PARTIEL] Redimensionner et masquer la barre latérale.
+- [x] **FN-156** Redimensionner et masquer la barre latérale : largeur et état gardés après rechargement ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [x] **FN-157** Afficher temporairement la barre latérale au survol quand elle est masquée : le bord gauche de la fenêtre (ou le bouton « Ouvrir la barre latérale ») la fait apparaître en panneau flottant, qui repart quand le pointeur le quitte ; » l’épingle ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [x] **FN-158** Conserver les états d’arborescence et de défilement entre sessions : les pages dépliées de la barre latérale, son défilement et la position de lecture de chaque page (les 100 dernières pages lues) sont gardés dans le navigateur et reviennent en naviguant comme au rechargement ([scénarios navigateur](../tests/e2e/editor.spec.ts)).
 - [x] **FN-159** Fournir un vrai accueil avec pages récentes, favoris et raccourcis utiles : « Accueil » ouvre une vue à part (fil d’Ariane « Accueil ») — salutation selon l’heure, cartes des pages récemment consultées (12 retenues dans le navigateur, la plus récente d’abord), favoris, et « Commencer » (nouvelle page, rechercher, importer) ; ouvrir une page quitte l’Accueil ([scénario navigateur](../tests/e2e/editor.spec.ts)). « À venir » liste les pages de bases dont une date tombe d’aujourd’hui à dans 7 jours (« Aujourd’hui 09:30 · Échéance », « Demain »…), la plus proche d’abord, 8 au plus. Une page dont le statut est dans le groupe « Terminé » n’y figure plus.
@@ -392,7 +392,7 @@ Format FotionMark : [interopérabilité](FOTIONMARK_TODO.md#11-interopérabilit�
 - [x] **FN-290** Exporter en HTML et PDF avec une mise en page fidèle : la page telle qu’elle est affichée, en un seul fichier HTML (styles, images du coffre et polices des formules inclus, aucun script, thème clair) ou par la fenêtre d’impression pour le PDF ; listes dépliantes ouvertes, commandes d’édition retirées, lignes non chargées d’une vue annoncées ([scénario navigateur](../tests/e2e/editor.spec.ts)). Une page à la fois ; vidéos et sons ne sont pas inclus.
 - [x] **FN-291** Exporter l’ensemble d’un coffre de façon reproductible : Paramètres → « Exporter tout l’espace » télécharge « Espace Fotion.zip » — toutes les pages hors corbeille, dans l’ordre de la barre latérale, avec leurs fichiers ; noms uniques, liens relatifs d’une racine à l’autre ([scénario navigateur](../tests/e2e/editor.spec.ts), test unitaire). Deux exports du même espace donnent la même archive à l’octet près (dates des entrées fixes, pages dans l’ordre de la barre latérale puis par identifiant, pièces jointes triées).
 - [x] **FN-292** Préserver les liens internes et les noms d’assets lors des exports : liens internes en chemins relatifs et noms des pièces jointes conservés dans l’export ZIP ; un réimport retrouve les mêmes noms de fichiers ; l’espace entier s’exporte de la même façon (FN-291). Corrigé le 26 décembre 2026 : l’archive ne gardait que le titre et l’icône ; schémas des bases, valeurs, couvertures, réglages et modèles étaient perdus, comme les fichiers montrés autrement que par un lien (vidéos, propriété Fichiers).
-- [ ] **FN-293** [PARTIEL] Mettre une page à la corbeille et la restaurer.
+- [x] **FN-293** Mettre une page à la corbeille et la restaurer ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [x] **FN-294** Rechercher, filtrer et prévisualiser les éléments supprimés : la corbeille se filtre par titre ; un clic sur un titre ouvre la page en lecture seule sous un bandeau rouge « Cette page est dans la corbeille » avec « Restaurer la page » et « Supprimer définitivement » (après confirmation, une autre page s’ouvre) ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [x] **FN-295** Restaurer à l’emplacement d’origine ou choisir un nouvel emplacement : « Restaurer » remet la page sous son parent (à la racine s’il n’existe plus) ; « Restaurer ailleurs… » la restaure puis ouvre « Déplacer vers » pour choisir sa place ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [ ] **FN-296** Définir la rétention et demander confirmation avant effacement définitif.
@@ -411,8 +411,8 @@ Format FotionMark : [interpréteur et aller-retour](FOTIONMARK_TODO.md#03-interp
 - [x] **FN-303** Remplacer atomiquement un fichier lors d’une sauvegarde locale.
 - [x] **FN-304** Détecter les modifications externes par version avant d’écraser un fichier.
 - [x] **FN-305** Conserver une copie du contenu précédent dans .history.
-- [ ] **FN-306** [PARTIEL] Sauvegarder automatiquement après la saisie et avant une navigation.
-- [ ] **FN-307** [PARTIEL] Récupérer un brouillon navigateur après interruption.
+- [x] **FN-306** Sauvegarder automatiquement après la saisie et avant une navigation ([scénario navigateur](../tests/e2e/editor.spec.ts)).
+- [x] **FN-307** Récupérer un brouillon navigateur après interruption : le texte tapé pendant une panne d’enregistrement revient au rechargement et s’enregistre ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [x] **FN-308** Fournir un écran de résolution de conflit : comparer, exporter, fusionner ou abandonner explicitement : « Comparer » montre chaque différence (titre, réglages et propriétés, texte ligne à ligne) avec le choix entre ma version, celle du fichier ou les deux ; la version du fichier remplacée va dans l’historique ([test](../tests/unit/text-diff.test.ts), [scénario navigateur](../tests/e2e/recovery.spec.ts)).
 - [x] **FN-309** Surveiller les modifications, renommages et suppressions effectués par Obsidian : quand la fenêtre de Fotion revient au premier plan, les pages sont relues sur le disque — pages modifiées, ajoutées ou supprimées par une autre application suivent le disque, la page ouverte est rechargée si son fichier a changé ; une page en cours de modification ici n’est jamais remplacée (son enregistrement signale alors la version plus récente du disque) ([scénario navigateur](../tests/e2e/editor.spec.ts), fichier supprimé directement sur le disque). Sans attendre le retour au premier plan, le serveur surveille le dossier du coffre tant qu’une page l’écoute et annonce les fichiers `.md` changés (`GET /api/events`, flux d’événements) ; chaque onglet reconnaît ses propres enregistrements à leur version ([scénario navigateur](../tests/e2e/editor.spec.ts) : fichier réécrit sur le disque, texte affiché). Un fichier renommé ailleurs (une page disparue, une nouvelle au même texte) est suivi sous son nouveau nom : la page reste ouverte (adresse, historique de navigation, pages récentes mis à jour) et ses sous-pages lui sont rattachées à nouveau ([scénario navigateur](../tests/e2e/editor.spec.ts) : fichier renommé sur le disque).
 - [ ] **FN-310** Conserver espaces, échappements et constructions Markdown non supportées sans les réécrire silencieusement.

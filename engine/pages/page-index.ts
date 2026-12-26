@@ -73,6 +73,19 @@ export class PageIndex {
   }
 }
 
+/** A text cut into what matches a word of the search and what does not, case and accents aside, as `search` compares. */
+export function searchParts(text: string, query: string): { text: string; match: boolean }[] {
+  const terms = normalizeSearch(query.trim()).split(/\s+/).filter(Boolean), chars = [...text.normalize('NFC')];
+  // Which character each normalized one comes from: « œ » or « ß » may not keep their length.
+  const from: number[] = [];
+  const plain = chars.map((char, i) => { const out = normalizeSearch(char); for (let n = 0; n < out.length; n++) from.push(i); return out; }).join('');
+  const hit = new Set<number>();
+  for (const term of terms) for (let at = plain.indexOf(term); at >= 0; at = plain.indexOf(term, at + term.length)) for (let n = 0; n < term.length; n++) hit.add(from[at + n]);
+  const parts: { text: string; match: boolean }[] = [];
+  chars.forEach((char, i) => { const last = parts.at(-1); if (last && last.match === hit.has(i)) last.text += char; else parts.push({ text: char, match: hit.has(i) }); });
+  return parts;
+}
+
 export type RecencyGroup = 'Aujourd’hui' | 'Hier' | '7 derniers jours' | '30 derniers jours' | 'Plus ancien';
 /** Date buckets used by Notion's search when no query is typed, in the viewer's local calendar. */
 export function recencyGroup(updated: string, now = new Date()): RecencyGroup {

@@ -384,6 +384,7 @@
 
 .search-filters {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   padding: 8px 12px;
   border-bottom: 1px solid var(--line);
@@ -401,6 +402,20 @@
   color: var(--muted);
 }
 
+select.search-chip {
+  max-width: 150px;
+  border: 0;
+  background: transparent;
+  text-overflow: ellipsis;
+}
+
+.search-results mark {
+  border-radius: 2px;
+  background: #ffd40059;
+  color: inherit;
+}
+
+.search-chip.active,
 .search-chip[aria-pressed=true] {
   color: var(--blue);
   background: #2383e214;

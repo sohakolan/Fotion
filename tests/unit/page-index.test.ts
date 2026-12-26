@@ -75,3 +75,12 @@ test('indexing with a deadline stops in time and resumes where it left off', () 
   assert.ok(slices > 1);
   assert.equal(index.search(pages, 'mot399')[0]?.page.id, 'p399.md');
 });
+
+test('searchParts marks each word found, case and accents aside, and keeps the text whole', async () => {
+  const { searchParts } = await import('../../engine/pages/page-index');
+  const show = (text: string, query: string) => searchParts(text, query).map(part => part.match ? `[${part.text}]` : part.text).join('');
+  assert.equal(show('Été à la plage, étendue', 'ete PLAGE'), '[Été] à la [plage], [éte]ndue');
+  assert.equal(show('🎉 fête', 'fete'), '🎉 [fête]');
+  assert.equal(show('Rien ici', ''), 'Rien ici');
+  assert.equal(show('a.b (c)', '.b ('), 'a[.b] [(]c)');
+});

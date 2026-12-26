@@ -752,16 +752,17 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
     requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.link-popover input')?.focus());
   }
   /** Linked text written at the caret; what is typed next is outside the link (`unsetLink` would remove the link itself). */
+  // The focus is given at once: Tiptap's `focus()` puts the selection back one frame later, undoing a key pressed meanwhile.
   function insertLinked(at: number, text: string, href: string) {
-    editor.chain().focus().setTextSelection(at).insertContent({ type: 'text', text, marks: [{ type: 'link', attrs: { href } }] })
+    editor.chain().setTextSelection(at).insertContent({ type: 'text', text, marks: [{ type: 'link', attrs: { href } }] })
       .command(({ tr, state }) => { tr.removeStoredMark(state.schema.marks.link); return true; }).run();
     setLinkDraft(undefined); editor.view.focus();
   }
   function linkPage(page: Page) {
     const draft = linkDraft(); if (!draft) return;
     if (draft.from === draft.to && !draft.existing) { insertLinked(draft.from, page.title || 'Sans titre', pageHref(page.id)); return; }
-    editor.chain().focus().setTextSelection({ from: draft.from, to: draft.to }).extendMarkRange('link').setLink({ href: pageHref(page.id) }).run();
-    setLinkDraft(undefined);
+    editor.chain().setTextSelection({ from: draft.from, to: draft.to }).extendMarkRange('link').setLink({ href: pageHref(page.id) }).run();
+    setLinkDraft(undefined); editor.view.focus();
   }
   function saveLink() {
     const draft = linkDraft(); if (!draft) return;
@@ -772,7 +773,7 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
     if (value && !/^(https?:\/\/|mailto:)/i.test(value) && !pageIdFromHref(value)) { setLinkError('Utilisez une adresse https://, mailto: ou choisissez une page.'); return; }
     // Nothing selected and no link there: the address itself is written, linked.
     if (value && draft.from === draft.to && !draft.existing) { insertLinked(draft.from, value.replace(/^mailto:/, ''), value); return; }
-    const chain = editor.chain().focus().setTextSelection({ from: draft.from, to: draft.to }).extendMarkRange('link');
+    const chain = editor.chain().setTextSelection({ from: draft.from, to: draft.to }).extendMarkRange('link');
     if (value) chain.setLink({ href: value }).run(); else chain.unsetLink().run();
     setLinkDraft(undefined); editor.view.focus();
   }
