@@ -2800,31 +2800,32 @@ test('renaming a page keeps the links to it and their label (FN-003)', async ({ 
 });
 
 test('pages nest at several levels, fold, reorder, change parent and go back to the top (FN-005, FN-006, FN-008)', async ({ page }) => {
-  const one = await makePage(page, { title: 'Niveau 1', order: -30 }), two = await makePage(page, { title: 'Niveau 2', parent: one.id }), three = await makePage(page, { title: 'Niveau 3', parent: two.id });
-  const other = await makePage(page, { title: 'Voisine A', order: -29 }), last = await makePage(page, { title: 'Voisine B', order: -28 });
+  const tag = Date.now().toString(36);
+  const one = await makePage(page, { title: `Niveau 1 ${tag}`, order: -30 }), two = await makePage(page, { title: `Niveau 2 ${tag}`, parent: one.id }), three = await makePage(page, { title: `Niveau 3 ${tag}`, parent: two.id });
+  const other = await makePage(page, { title: `Voisine A ${tag}`, order: -29 }), last = await makePage(page, { title: `Voisine B ${tag}`, order: -28 });
   await page.goto('/#' + one.id);
   const tree = page.getByRole('region', { name: 'Privé' }), row = (name: string) => tree.locator('.page-row', { hasText: name }), at = async (id: string) => (await allPages(page)).find(p => p.id === id)!;
-  await expect(row('Niveau 1')).toBeVisible();
+  await expect(row(`Niveau 1 ${tag}`)).toBeVisible();
   const fold = async (name: string, action: string) => { await row(name).hover(); await row(name).getByRole('button', { name: `${action} ${name}` }).click(); };
-  for (const name of ['Niveau 1', 'Niveau 2']) await fold(name, 'Déplier');
-  await expect(row('Niveau 3')).toBeVisible();
+  for (const name of [`Niveau 1 ${tag}`, `Niveau 2 ${tag}`]) await fold(name, 'Déplier');
+  await expect(row(`Niveau 3 ${tag}`)).toBeVisible();
   const left = async (name: string) => (await row(name).locator('.page-emoji').boundingBox())!.x;
-  expect(await left('Niveau 1')).toBeLessThan(await left('Niveau 2')); expect(await left('Niveau 2')).toBeLessThan(await left('Niveau 3'));
-  await fold('Niveau 1', 'Replier');
-  await expect(row('Niveau 3')).toHaveCount(0);
-  await fold('Niveau 1', 'Déplier');
-  await expect(row('Niveau 3')).toBeVisible();
+  expect(await left(`Niveau 1 ${tag}`)).toBeLessThan(await left(`Niveau 2 ${tag}`)); expect(await left(`Niveau 2 ${tag}`)).toBeLessThan(await left(`Niveau 3 ${tag}`));
+  await fold(`Niveau 1 ${tag}`, 'Replier');
+  await expect(row(`Niveau 3 ${tag}`)).toHaveCount(0);
+  await fold(`Niveau 1 ${tag}`, 'Déplier');
+  await expect(row(`Niveau 3 ${tag}`)).toBeVisible();
   // Reordered: the last neighbour goes above the first.
-  await row('Voisine B').dragTo(row('Voisine A'), { targetPosition: { x: 60, y: 2 } });
+  await row(`Voisine B ${tag}`).dragTo(row(`Voisine A ${tag}`), { targetPosition: { x: 60, y: 2 } });
   await expect.poll(async () => (await at(last.id)).order! < (await at(other.id)).order!).toBe(true);
   const names = (await tree.locator('.page-row').allTextContents()).map(text => text.trim());
-  expect(names.indexOf('Voisine B')).toBeLessThan(names.indexOf('Voisine A'));
+  expect(names.indexOf(`Voisine B ${tag}`)).toBeLessThan(names.indexOf(`Voisine A ${tag}`));
   await expect(page.getByRole('status')).toContainText('Page déplacée'); await expect(page.locator('.save-status')).toHaveText('Enregistré');
   // Another parent, by dropping it in the middle of a row.
-  await row('Voisine A').dragTo(row('Niveau 2'));
+  await row(`Voisine A ${tag}`).dragTo(row(`Niveau 2 ${tag}`));
   await expect.poll(async () => (await at(other.id)).parent).toBe(two.id);
   // Back to the top from the page's menu.
-  await row('Niveau 3').click({ button: 'right' });
+  await row(`Niveau 3 ${tag}`).click({ button: 'right' });
   await page.locator('.page-context-menu').getByRole('button', { name: 'Déplacer vers', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: /À la racine de l’espace/ }).click();
   await expect.poll(async () => (await at(three.id)).parent).toBe(null);

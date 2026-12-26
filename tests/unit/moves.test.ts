@@ -67,7 +67,7 @@ function page(id: string, parent: string | null = null, order = 0): Page {
 }
 test('page drops reorder siblings, nest pages, return to root and reject cycles', () => {
   const pages = [page('A', null, 1), page('B', null, 2), page('C', 'A', 1), page('D', 'C', 1)];
-  assert.deepEqual(planPageMove(pages, 'B', 'A', 'before').map(p => p.id), ['B', 'A']);
+  assert.deepEqual(planPageMove(pages, 'B', 'A', 'before').map(p => p.id), ['B']);
   assert.equal(planPageMove(pages, 'B', 'C', 'inside')[0].parent, 'C');
   assert.deepEqual(planPageMove(pages, 'A', 'D', 'inside'), []);
   assert.deepEqual(planPageMove(pages, 'A', 'C', 'after'), []);
@@ -75,6 +75,23 @@ test('page drops reorder siblings, nest pages, return to root and reject cycles'
   const root = planPageMove(pages, 'D', null, 'root');
   assert.equal(root.at(-1)?.id, 'D');
   assert.ok(root.every(p => p.parent === null));
+});
+
+test('moving a page writes that page alone, and ranks the others again only when there is no room', () => {
+  const page = (id: string, order?: number) => ({ id, parent: null, order }) as Page;
+  const after = (pages: Page[], ...move: [string, string, 'before' | 'after']) => {
+    const plan = planPageMove(pages, ...move);
+    const order = pages.map(p => ({ ...p, ...plan.find(item => item.id === p.id) })).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map(p => p.id).join('');
+    return [order, plan.length];
+  };
+  const spaced = [page('A', 1024), page('B', 2048), page('C', 3072), page('D', 4096)];
+  assert.deepEqual(after(spaced, 'D', 'B', 'before'), ['ADBC', 1]);
+  assert.deepEqual(after(spaced, 'D', 'A', 'before'), ['DABC', 1]);
+  assert.deepEqual(after(spaced, 'A', 'D', 'after'), ['BCDA', 1]);
+  assert.deepEqual(after([page('A', 1), page('B', 2), page('C', 3)], 'C', 'B', 'before'), ['ACB', 3]);
+  // Pages that never had a rank all count as 0.
+  assert.deepEqual(after([page('A'), page('B'), page('C')], 'C', 'B', 'before'), ['ACB', 3]);
+  assert.deepEqual(after([page('A'), page('B'), page('C')], 'A', 'C', 'after'), ['BCA', 1]);
 });
 
 test('descendantIds lists a page subtree at any depth and survives a cycle', async () => {

@@ -19,8 +19,13 @@ export function planPageMove(pages: Page[], id: string, targetId: string | null,
   const index = target ? peers.findIndex(p => p.id === target.id) : -1;
   const at = placement === 'before' ? index : placement === 'after' ? index + 1 : peers.length;
   if (at < 0) return [];
+  // A rank between its two neighbours: only the moved page's file is written, however many pages are beside it.
+  const low = peers[at - 1]?.order ?? 0, high = peers[at]?.order ?? 0;
+  const order = !peers[at] ? low + 1024 : !peers[at - 1] ? high - 1024 : Math.floor((low + high) / 2);
+  if (at === 0 || at === peers.length || (order > low && order < high)) return [{ id, parent, order }];
+  // No room left between them (or pages that never had a rank): ranks are given again, writing only those that change.
   peers.splice(at, 0, page);
-  return peers.map((p, i) => ({ id: p.id, parent, order: (i + 1) * 1024 }));
+  return peers.map((p, i) => ({ id: p.id, parent, order: (i + 1) * 1024 })).filter((p, i) => p.id === id || p.order !== peers[i].order);
 }
 
 /** Every page under a page, at any depth (its sub-pages, theirs…, database rows included); safe against cycles. */
