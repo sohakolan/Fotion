@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readCell, writeCell, calculate, formatDateValue, shiftDateValue, databaseFromCsv, newPropertyId, formulaValue, formulaProblem, renameInFormula, readDatabase, databaseCsv, type Property } from '../../engine/fotionmark/index.ts';
+import { queryRows, parseFilter, writeFilter, filterJoin, parseSort, readCell, writeCell, calculate, formatDateValue, shiftDateValue, databaseFromCsv, newPropertyId, formulaValue, formulaProblem, renameInFormula, readDatabase, databaseCsv, type Property } from '../../engine/fotionmark/index.ts';
 
 const property = (id: string, name: string, type: Property['type'], extra: Partial<Property> = {}): Property => ({ id, name, type, options: [], ...extra });
 const properties = [property('prix', 'Prix', 'number'), property('qte', 'Quantité', 'number'), property('fait', 'Fait', 'checkbox'), property('due', 'Échéance', 'date'), property('tags', 'Étiquettes', 'multi-select')];
@@ -69,4 +69,34 @@ test('a date can be an interval: read, shown, moved and calculated by its two en
   assert.equal(read('dateBetween(dateEnd(prop("Dates")), dateStart(prop("Dates")), "days")'), 2);
   assert.deepEqual(read('dateAdd(prop("Dates"), 1, "day")'), { date: '2026-11-21' });
   assert.equal(databaseFromCsv('Nom,Séjour\nA,2026-11-20/2026-11-22', newPropertyId).database.properties[0].type, 'date');
+});
+
+test('filters mix « et » and « ou » through groups, written and read back the same', () => {
+  const rows = [{ title: 'A', values: { prix: 5, qte: 1 } }, { title: 'B', values: { prix: 50, qte: 1 } }, { title: 'C', values: { prix: 50, qte: 9 } }];
+  const titles = (filter: string) => queryRows(rows, properties, { filter: parseFilter(filter), join: filterJoin(filter) }).map(row => row.title);
+  const text = 'title = A or ( prix > 10 and qte > 5 )';
+  assert.equal(writeFilter(parseFilter(text)!, filterJoin(text)), text);
+  assert.deepEqual(titles(text), ['A', 'C']);
+  assert.deepEqual(titles('prix > 10 and ( title = A or ( qte > 5 and title = C ) )'), ['C']);
+  // A condition still being written is left out, a whole group of them too.
+  assert.deepEqual(titles('title = A or ( prix > "" and qte > "" )'), ['A']);
+  for (const bad of ['( title = A', 'title = A )', '( )', 'title = A or ( prix > 1 and qte > 1 or qte > 2 )', '( '.repeat(5000)]) assert.equal(parseFilter(bad), undefined, bad.slice(0, 40));
+  // Files written before groups may hold a bare parenthesis in a value.
+  assert.deepEqual(parseFilter('title = (a)'), [{ property: 'title', op: '=', value: '(a)' }]);
+  assert.equal(writeFilter([{ property: 'title', op: '=', value: ')' }]), 'title = ")"');
+});
+
+test('rows are filtered, sorted, searched and totalled on a computed value, worked out once per row', () => {
+  const total = property('t', 'Total', 'formula', { formula: 'prop("Prix") * 2' });
+  const rows = [{ title: 'A', values: { prix: 5 } }, { title: 'B', values: { prix: 50 } }, { title: 'C', values: { prix: 20 } }];
+  let calls = 0;
+  const value = (row: typeof rows[number]) => { calls++; return formulaValue(total, row, { properties, now: '' }) as number; };
+  const titles = (view: object) => queryRows(rows, [...properties, total], { compute: value, ...view }).map(row => row.title);
+  assert.deepEqual(titles({ filter: parseFilter('t >= 40'), sort: parseSort('t:desc') }), ['B', 'C']);
+  assert.equal(calls, 3);
+  assert.deepEqual(titles({ search: '100' }), ['B']);
+  assert.equal(calculate(rows, total, 'sum', row => value(row as typeof rows[number])), 150);
+  const dated = queryRows(rows, [total], { today: '2026-11-10', filter: parseFilter('t < today'), compute: row => row.title === 'A' ? '2026-11-01' : '2026-12-01' });
+  assert.deepEqual(dated.map(row => row.title), ['A']);
+  assert.equal(databaseCsv([total], [rows[0]], undefined, () => '10'), 'Nom,Total\r\nA,10\r\n');
 });

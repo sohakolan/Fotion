@@ -1,4 +1,4 @@
-import { dateEnds, type Property } from './properties.ts';
+import { dateEnds, type CellValue, type Property } from './properties.ts';
 import { rowCell, type QueryRow } from './query.ts';
 
 /**
@@ -11,11 +11,9 @@ export type Calculation = typeof calculations[number];
 /** Calculations Notion offers for a property type; `title` behaves as text. */
 export function calculationsFor(type: Property['type'] | 'title'): Calculation[] {
   if (type === 'checkbox') return ['count', 'checked', 'unchecked', 'percent-checked'];
-  // Computed from other values, not read from the row: only the rows can be counted.
-  if (type === 'rollup' || type === 'formula') return ['count'];
   const common: Calculation[] = ['count', 'values', 'unique', 'empty', 'not-empty', 'percent-empty', 'percent-not-empty'];
   if (type === 'date') return [...common, 'earliest', 'latest', 'range'];
-  return type === 'number' ? [...common, 'sum', 'average', 'min', 'max'] : type === 'unique-id' ? ['count', 'min', 'max'] : common;
+  return type === 'number' || type === 'formula' || type === 'rollup' ? [...common, 'sum', 'average', 'min', 'max'] : type === 'unique-id' ? ['count', 'min', 'max'] : common;
 }
 
 /** Unknown entries are dropped from the reading (the attribute itself is kept until the next change). */
@@ -27,10 +25,11 @@ export const writeCalc = (calc: Record<string, Calculation>) => Object.entries(c
 
 /**
  * Result of a calculation; percentages are 0–100; undefined when there is nothing to compute (min of no number).
+ * `read` gives the values of computed properties, which rows do not hold.
  * Dates: `earliest` and `latest` give a time (ms since 1970, UTC), `range` the days from the first to the last.
  */
-export function calculate(rows: readonly QueryRow[], property: Property, kind: Calculation): number | undefined {
-  const values = rows.map(row => rowCell(row, property));
+export function calculate(rows: readonly QueryRow[], property: Property, kind: Calculation, read: (row: QueryRow, property: Property) => CellValue = rowCell): number | undefined {
+  const values = rows.map(row => read(row, property));
   const filled = values.filter(v => v !== null && v !== false && !(Array.isArray(v) && !v.length));
   const numbers = values.filter((v): v is number => typeof v === 'number');
   const percent = (part: number) => rows.length ? part / rows.length * 100 : 0;

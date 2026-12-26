@@ -192,17 +192,26 @@ function rollupValue(host: DatabaseHost, row: Page, property: Property): FotionM
   return found.value ?? null;
 }
 
+const evaluate = (host: DatabaseHost, row: Page, property: Property) => {
+  const pages = host.pages();
+  return FotionMark.formulaValue(property, row, {
+    properties: schemaOf(databaseOf(row, pages)), now: new Date().toLocaleString('sv-SE').replace(' ', 'T').slice(0, 16),
+    titleOf: id => pages.find(page => page.id === id)?.title || 'Sans titre', rollup: source => rollupValue(host, row, source),
+  });
+};
 /** A formula's result as text for one row, or why it cannot be computed. */
 export function formulaText(host: DatabaseHost, row: Page, property: Property): string {
-  const pages = host.pages();
   const show = (value: FotionMark.FormulaValue): string => value === null ? '' : Array.isArray(value) ? value.map(show).join(', ') : typeof value === 'object' ? FotionMark.formatDateValue(value.end ? `${value.date}/${value.end}` : value.date)
     : typeof value === 'number' ? FotionMark.formatNumber(value, 'comma') : typeof value === 'boolean' ? (value ? 'Oui' : 'Non') : value;
+  try { return show(evaluate(host, row, property)); }
+  catch (error) { if (error instanceof FotionMark.FormulaError) return `⚠ ${error.message}`; throw error; }
+}
+/** A formula or rollup as filters, sorts and totals read it: a number, an ISO date or a text; empty when it fails. */
+export function computedCell(host: DatabaseHost, row: Page, property: Property): FotionMark.CellValue {
   try {
-    return show(FotionMark.formulaValue(property, row, {
-      properties: schemaOf(databaseOf(row, pages)), now: new Date().toLocaleString('sv-SE').replace(' ', 'T').slice(0, 16),
-      titleOf: id => pages.find(page => page.id === id)?.title || 'Sans titre', rollup: source => rollupValue(host, row, source),
-    }));
-  } catch (error) { if (error instanceof FotionMark.FormulaError) return `⚠ ${error.message}`; throw error; }
+    const value = property.type === 'rollup' ? rollupValue(host, row, property) : evaluate(host, row, property);
+    return typeof value === 'number' ? value : typeof value === 'boolean' ? (value ? 'Oui' : 'Non') : FotionMark.formulaPlain(value) || null;
+  } catch (error) { if (error instanceof FotionMark.FormulaError) return null; throw error; }
 }
 
 /** Writes the other side of a two-way relation from this side's links (a no-op for a one-way relation). */

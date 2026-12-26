@@ -259,7 +259,7 @@ Format FotionMark : [écriture YAML de chaque type](FOTIONMARK_TODO.md#types-de-
 - [ ] **FN-192** Personne et groupe — nécessite le périmètre collaboration.
 - [ ] **FN-193** [PARTIEL] Relation vers une ou plusieurs pages.
 - [ ] **FN-194** [PARTIEL] Agrégation de propriétés liées (rollup).
-- [ ] **FN-195** [PARTIEL] Formule typée : expression dans le schéma, résultat jamais écrit ; reste : filtre, tri et export CSV sur une formule ([tests](../tests/unit/formula.test.ts), [scénario navigateur](../tests/e2e/database.spec.ts)).
+- [ ] **FN-195** [PARTIEL] Formule typée : expression dans le schéma, résultat jamais écrit ; filtres, tris, recherche, totaux et export CSV lisent le résultat ([tests](../tests/unit/formula.test.ts), [scénario navigateur](../tests/e2e/database.spec.ts)).
 - [x] **FN-196** Date de création et de dernière modification automatiques : `created` est écrit une fois à la création, vide pour les fichiers plus anciens ([tests](../tests/unit/vault.test.ts), [scénario navigateur](../tests/e2e/database.spec.ts)).
 - [ ] **FN-197** Créateur et dernier éditeur — nécessite identité/utilisateurs.
 - [ ] **FN-198** [PARTIEL] Identifiant unique avec préfixe.
@@ -288,7 +288,7 @@ Format FotionMark : [directive `::database-view`](FOTIONMARK_TODO.md#vues), FM-0
 - [ ] **FN-214** Vue carte : propriété de lieu, marqueurs, regroupement et ouverture d’une entrée.
 - [ ] **FN-215** Mode tableau de bord et composition de vues lorsque disponible dans la version retenue — à confirmer visuellement.
 - [ ] **FN-216** [PARTIEL] Filtres simples par propriété et opérateur.
-- [ ] **FN-217** [PARTIEL] Groupes de filtres imbriqués ET/OU.
+- [x] **FN-217** Groupes de filtres imbriqués ET/OU : groupes entre parenthèses, modifiables sur un niveau, lus et appliqués jusqu’à dix ([tests](../tests/unit/formula.test.ts), [scénario navigateur](../tests/e2e/database.spec.ts)).
 - [ ] **FN-218** [PARTIEL] Tri multiple avec priorité et direction.
 - [ ] **FN-219** [PARTIEL] Groupement et sous-groupement avec ordre manuel ou calculé.
 - [ ] **FN-220** [PARTIEL] Masquer les groupes vides et déplier/replier les groupes.

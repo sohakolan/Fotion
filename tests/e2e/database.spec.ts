@@ -948,6 +948,36 @@ test('a timeline draws pages from start to end, moves and stretches them with th
   await expect(page.getByRole('complementary', { name: 'Aperçu de la page' })).toBeVisible();
 });
 
+test('filters are grouped to mix « et » and « ou », and formulas are filtered, sorted and totalled', async ({ page }) => {
+  const base = await post(page, { title: 'Stock', database: { properties: [{ id: 'prix', name: 'Prix', type: 'number' }, { id: 'total', name: 'Total', type: 'formula', formula: 'prop("Prix") * 2' }] } });
+  for (const [title, prix] of [['Clou', 1], ['Lampe', 30], ['Table', 90]] as const) await post(page, { title, parent: base.id, values: { prix } });
+  const host = await createDocument(page, `::database-view{src=${base.id} sort=total:desc calc=total:sum filter="title = Clou or total > 100"}`, 'Inventaire');
+  const view = page.locator('.fm-database-view'), chips = view.locator('.database-filter-chip'), names = view.getByLabel('Nom de la ligne');
+  const titles = () => names.evaluateAll(nodes => nodes.map(node => (node as HTMLInputElement).value));
+  await expect.poll(titles).toEqual(['Table', 'Clou']);
+  await expect(view.locator('.database-calc-value')).toHaveText('182');
+  await view.getByRole('button', { name: '+ Filtre' }).click();
+  await page.locator('.filter-menu').getByRole('button', { name: 'Groupe de conditions…' }).click();
+  await page.locator('.filter-menu').getByRole('button', { name: 'Total', exact: true }).click();
+  const rule = page.locator('.filter-rule-menu'), group = page.locator('.filter-group-menu');
+  await rule.getByRole('button', { name: 'Condition du filtre' }).click();
+  await rule.getByRole('option', { name: 'Supérieur à' , exact: true }).click();
+  await rule.getByLabel('Valeur du filtre').fill('50');
+  await expect.poll(titles).toEqual(['Table', 'Lampe', 'Clou']);
+  await rule.getByRole('button', { name: '‹ Tout le groupe' }).click();
+  await group.getByRole('button', { name: '+ Ajouter une condition' }).click();
+  await page.locator('.filter-menu').getByRole('button', { name: 'Nom', exact: true }).click();
+  await rule.getByLabel('Valeur du filtre').fill('Table');
+  await expect.poll(titles).toEqual(['Table', 'Clou']);
+  await page.keyboard.press('Escape');
+  await expect(chips).toHaveText(['Nom: Clou', 'Total: 100', 'Total: 50 et Nom: Table']);
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  expect((await stored(page)).find(p => p.id === host.id)!.content).toContain('title = Clou or total > 100 or ( total > 50 and title = Table )');
+  await chips.nth(2).click();
+  await group.getByRole('button', { name: 'Supprimer le groupe' }).click();
+  await expect(chips).toHaveCount(2);
+});
+
 test('a formula is written in its property menu, reports mistakes, and follows a renamed property', async ({ page }) => {
   const shop = await post(page, { title: 'Boutique', database: { properties: [{ id: 'prix', name: 'Prix', type: 'number' }, { id: 'total', name: 'Total', type: 'formula' }] } });
   await post(page, { title: 'Lampe', parent: shop.id, values: { prix: 10 } });

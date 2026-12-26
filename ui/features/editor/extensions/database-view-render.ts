@@ -2,7 +2,7 @@ import type { NodeView } from '@tiptap/pm/view';
 import type { NodeViewRendererProps } from '@tiptap/core';
 import { FotionMark, previewText, coverImage, viewTabs, addView, removeView, moveView, type Page } from '../../../../engine';
 import type { Transaction } from '@tiptap/pm/state';
-import { el, freeze, schemaOf, calcLabels, calcText, rollupText, formulaText, typeIcons, pill, valueEditor, propertyMenu, addPropertyMenu, openPopover, closePopover, store, formatDay, formatDateTime, localToday, monthNames, stepMonth, monthDays, dayInWeek, weekdays, type DatabaseHost } from '../lib/database-cells';
+import { el, freeze, schemaOf, calcLabels, calcText, rollupText, formulaText, computedCell, typeIcons, pill, valueEditor, propertyMenu, addPropertyMenu, openPopover, closePopover, store, formatDay, formatDateTime, localToday, monthNames, stepMonth, monthDays, dayInWeek, weekdays, type DatabaseHost } from '../lib/database-cells';
 
 type Property = FotionMark.Property;
 const layouts = [['table', 'Tableau', '⊞'], ['board', 'Kanban', '▥'], ['list', 'Liste', '☰'], ['gallery', 'Galerie', '▦'], ['calendar', 'Calendrier', '▤'], ['timeline', 'Chronologie', '▬'], ['chart', 'Graphique', '▮'], ['feed', 'Flux', '≣'], ['form', 'Formulaire', '✎']] as const;
@@ -158,7 +158,7 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
           exportCsv.addEventListener('click', () => {
             closePopover();
             const rows = FotionMark.queryRows(host.pages().filter(p => p.parent === database.id && !p.trashed && !p.template), schemaOf(database), { order: FotionMark.rowOrder(database.database) });
-            const csv = FotionMark.databaseCsv(schemaOf(database), rows, id => host.pages().find(p => p.id === id)?.title || 'Sans titre');
+            const csv = FotionMark.databaseCsv(schemaOf(database), rows, id => host.pages().find(p => p.id === id)?.title || 'Sans titre', (row, property) => (property.type === 'rollup' ? rollupText : formulaText)(host, row as Page, property));
             const link = document.createElement('a');
             link.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
             link.download = `${(database.title || 'Base').replace(/[/\\:*?"<>|]/g, '-')}.csv`;
@@ -308,10 +308,10 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
       const filters = () => FotionMark.parseFilter(settings().filter as string | undefined) ?? [];
       const sorts = () => FotionMark.parseSort(settings().sort as string | undefined);
       const propertyOf = (database: Page, id: string) => id === 'title' ? titleProperty : schemaOf(database).find(p => p.id === id);
-      // Rollups and formulas are computed: they are shown, not filtered or sorted on (yet).
-      const choices = (database: Page) => [titleProperty, ...schemaOf(database).filter(p => p.type !== 'rollup' && p.type !== 'formula')];
+      const choices = (database: Page) => [titleProperty, ...schemaOf(database)];
+      const compute = (row: Page, property: Property) => computedCell(host, row, property);
       const join = () => FotionMark.filterJoin(settings().filter as string | undefined);
-      const setFilters = (rules: FotionMark.FilterRule[], how = join()) => setAttributes({ filter: FotionMark.writeFilter(rules, how) });
+      const setFilters = (rules: FotionMark.FilterNode[], how = join()) => setAttributes({ filter: FotionMark.writeFilter(rules, how) });
       const setSorts = (rules: FotionMark.SortRule[]) => setAttributes({ sort: FotionMark.writeSort(rules) });
       const calcs = () => FotionMark.parseCalc(settings().calc as string | undefined);
 
@@ -321,7 +321,7 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
         const kind = calcs()[property.id];
         button.setAttribute('aria-label', `Calculer la colonne « ${property.name} »`);
         if (kind) {
-          const text = calcText(kind, FotionMark.calculate(rows, property, kind), property);
+          const text = calcText(kind, FotionMark.calculate(rows, property, kind, (row, p) => FotionMark.isComputed(p) ? compute(row as Page, p) : FotionMark.rowCell(row, p)), property);
           button.append(el('span', 'database-calc-label', calcLabels[kind][1]), el('span', 'database-calc-value', text));
         } else button.append(el('span', 'database-calc-label', 'Calculer ⌄'));
         button.classList.toggle('empty', !kind);
@@ -379,28 +379,77 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
         });
       }
 
-      /** « Filtrer » : choose a property; the new rule opens at once, as in Notion. */
-      function addFilterMenu(anchor: HTMLElement, database: Page) {
+      /** A rule by its place: its index, then its index inside a group. */
+      type Place = readonly [number] | readonly [number, number];
+      const ruleAt = ([index, inner]: Place) => { const node = filters()[index]; return !node ? undefined : inner === undefined ? node : FotionMark.isFilterGroup(node) ? node.rules[inner] : undefined; };
+      /** Replaces the rule or group at a place, or removes it; a group left empty goes with its last rule. */
+      const setRuleAt = ([index, inner]: Place, next: FotionMark.FilterNode | undefined) => {
+        const swap = (list: FotionMark.FilterNode[], at: number, node: FotionMark.FilterNode | undefined) => list.flatMap((old, i) => i !== at ? [old] : node ? [node] : []);
+        const rules = filters(), group = rules[index];
+        if (inner === undefined || !group || !FotionMark.isFilterGroup(group)) { setFilters(swap(rules, index, next)); return; }
+        const inside = swap(group.rules, inner, next);
+        setFilters(swap(rules, index, inside.length ? { ...group, rules: inside } : undefined));
+      };
+      const chipAt = (index: number) => dom.querySelectorAll<HTMLElement>('.database-filter-chip')[index];
+      /** A rule in words: « Statut: En cours ». */
+      function ruleText(database: Page, rule: FotionMark.FilterRule) {
+        const property = propertyOf(database, rule.property);
+        const shownValue = property?.type === 'relation' ? host.pages().find(p => p.id === rule.value)?.title || 'Sans titre' : property?.type === 'checkbox' ? (rule.value === 'true' ? 'coché' : 'non coché') : relativeDateLabels.find(([id]) => id === rule.value)?.[1].toLocaleLowerCase() ?? rule.value;
+        return `${property?.name ?? rule.property}${rule.op.startsWith('is ') ? `: ${operatorLabels[rule.op].toLocaleLowerCase()}` : rule.value ? `: ${shownValue}` : ''}`;
+      }
+      const joinSelect = (label: string, value: 'and' | 'or', onChange: (how: 'and' | 'or') => void) => select(label, [['and', 'Et : toutes les conditions'], ['or', 'Ou : au moins une']], value, how => onChange(how as 'and' | 'or'));
+
+      /** The conditions of a group: how they are joined, each one to open, one more, and the removal of all. */
+      function groupMenu(anchor: HTMLElement, database: Page, index: number) {
+        openPopover(anchor, 'filter-group-menu', box => {
+          const group = ruleAt([index]);
+          if (!group || !FotionMark.isFilterGroup(group)) return;
+          if (group.rules.length > 1) box.append(joinSelect('Lien entre les conditions du groupe', group.join, how => { setRuleAt([index], { ...group, join: how }); groupMenu(anchor, database, index); }));
+          group.rules.forEach((rule, inner) => {
+            // A group inside a group can be written by hand: it is kept and applied, not edited here.
+            const nested = FotionMark.isFilterGroup(rule), button = el('button', 'kit-menu-item', nested ? `Groupe de ${rule.rules.length} conditions` : ruleText(database, rule)); button.type = 'button'; button.disabled = nested;
+            button.addEventListener('click', () => filterMenu(anchor, database, [index, inner])); box.append(button);
+          });
+          const add = el('button', 'kit-menu-item', '+ Ajouter une condition'); add.type = 'button';
+          add.addEventListener('click', () => addFilterMenu(anchor, database, index));
+          const remove = el('button', 'kit-menu-item database-menu-danger', 'Supprimer le groupe'); remove.type = 'button';
+          remove.addEventListener('click', () => { setRuleAt([index], undefined); closePopover(); });
+          box.append(el('div', 'popover-divider'), add, remove);
+        });
+      }
+
+      /** Choose a property; the new rule opens at once. `into`: a new group, or the index of the group it joins. */
+      function addFilterMenu(anchor: HTMLElement, database: Page, into?: 'new' | number) {
         openPopover(anchor, 'filter-menu', box => {
-          box.append(el('div', 'popover-heading', 'Filtrer par'));
+          box.append(el('div', 'popover-heading', into === undefined ? 'Filtrer par' : 'Condition du groupe'));
           for (const property of choices(database)) {
             const button = el('button', 'kit-menu-item'); button.type = 'button'; button.append(propertyLabel(property)); button.setAttribute('aria-label', property.name);
             button.addEventListener('click', () => {
-              const rules = [...filters(), { property: property.id, op: FotionMark.operatorsFor(property.id === 'title' ? 'title' : property.type)[0], ...(property.type === 'checkbox' ? { value: 'true' } : {}) }];
-              setFilters(rules);
-              requestAnimationFrame(() => { const chip = dom.querySelectorAll<HTMLElement>('.database-filter-chip')[rules.length - 1]; if (chip) filterMenu(chip, database, rules.length - 1); });
+              const rule: FotionMark.FilterRule = { property: property.id, op: FotionMark.operatorsFor(property.id === 'title' ? 'title' : property.type)[0], ...(property.type === 'checkbox' ? { value: 'true' } : {}) };
+              const rules = filters(), group = typeof into === 'number' ? rules[into] : undefined;
+              const place: Place = group && FotionMark.isFilterGroup(group) ? [into as number, group.rules.length] : into === 'new' ? [rules.length, 0] : [rules.length];
+              if (group && FotionMark.isFilterGroup(group)) setRuleAt([into as number], { ...group, rules: [...group.rules, rule] });
+              // Beside the others a group is useful when it is joined the other way.
+              else setFilters([...rules, into === 'new' ? { join: join() === 'or' ? 'and' : 'or', rules: [rule] } : rule]);
+              requestAnimationFrame(() => { const chip = chipAt(place[0]); if (chip) filterMenu(chip, database, place); });
             });
             box.append(button);
+          }
+          if (into === undefined) {
+            const group = el('button', 'kit-menu-item', 'Groupe de conditions…'); group.type = 'button';
+            group.addEventListener('click', () => addFilterMenu(anchor, database, 'new')); box.append(el('div', 'popover-divider'), group);
           }
         });
       }
 
       /** One filter rule: operator, value, deletion. Changes apply as they are made. */
-      function filterMenu(anchor: HTMLElement, database: Page, index: number) {
+      function filterMenu(anchor: HTMLElement, database: Page, place: Place) {
         openPopover(anchor, 'filter-rule-menu', box => {
-          const rule = filters()[index], property = rule && propertyOf(database, rule.property);
-          if (!rule || !property) return;
-          const change = (patch: Partial<FotionMark.FilterRule>) => { const rules = filters(); rules[index] = { ...rules[index], ...patch }; if (patch.op?.startsWith('is ')) delete rules[index].value; setFilters(rules); };
+          const rule = ruleAt(place);
+          if (!rule || FotionMark.isFilterGroup(rule)) return;
+          const property = propertyOf(database, rule.property);
+          if (!property) return;
+          const change = (patch: Partial<FotionMark.FilterRule>) => { const next = { ...(ruleAt(place) as FotionMark.FilterRule), ...patch }; if (patch.op?.startsWith('is ')) delete next.value; setRuleAt(place, next); };
           const head = el('div', 'database-rule');
           const ops = FotionMark.operatorsFor(property.id === 'title' ? 'title' : property.type);
           head.append(el('span', 'database-rule-name', property.name));
@@ -408,7 +457,8 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
           if (ops.length > 1) head.append(select('Condition du filtre', ops.map(op => [op, (dated && dateLabels[op]) || operatorLabels[op]] as const), rule.op, op => { change({ op: op as FotionMark.Operator }); value.hidden = op.startsWith('is '); }));
           box.append(head);
           // Notion's « Et » / « Ou » between rules, once there are two.
-          if (filters().length > 1) box.append(select('Lien entre les filtres', [['and', 'Et : toutes les conditions'], ['or', 'Ou : au moins une']], join(), how => setFilters(filters(), how as 'and' | 'or')));
+          if (place.length === 1 && filters().length > 1) box.append(joinSelect('Lien entre les filtres', join(), how => setFilters(filters(), how)));
+          if (place.length === 2) { const back = el('button', 'kit-menu-item', '‹ Tout le groupe'); back.type = 'button'; back.addEventListener('click', () => groupMenu(chipAt(place[0]) ?? anchor, database, place[0])); box.prepend(back); }
           let value: HTMLElement;
           if (property.type === 'checkbox') value = select('Valeur du filtre', [['true', 'Coché'], ['false', 'Non coché']], rule.value ?? 'true', v => change({ value: v }));
           // A relation is filtered by one of the pages of its database, chosen by title, stored by id.
@@ -437,7 +487,7 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
           value.hidden = rule.op.startsWith('is ');
           box.append(value, el('div', 'popover-divider'));
           const remove = el('button', 'kit-menu-item database-menu-danger', 'Supprimer le filtre'); remove.type = 'button';
-          remove.addEventListener('click', () => { setFilters(filters().filter((_, i) => i !== index)); closePopover(); });
+          remove.addEventListener('click', () => { setRuleAt(place, undefined); closePopover(); });
           box.append(remove);
         });
       }
@@ -470,12 +520,10 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
         }
         rules.forEach((rule, index) => {
           if (index && join() === 'or') chips.append(el('span', 'database-chip-join', 'ou'));
-          const property = propertyOf(database, rule.property);
-          const chip = el('button', `database-chip database-filter-chip${rule.value || rule.op.startsWith('is ') ? ' active' : ''}`); chip.type = 'button';
-          const shownValue = property?.type === 'relation' ? host.pages().find(p => p.id === rule.value)?.title || 'Sans titre' : property?.type === 'checkbox' ? (rule.value === 'true' ? 'coché' : 'non coché') : relativeDateLabels.find(([id]) => id === rule.value)?.[1].toLocaleLowerCase() ?? rule.value;
-          const condition = rule.op.startsWith('is ') ? `: ${operatorLabels[rule.op].toLocaleLowerCase()}` : rule.value ? `: ${shownValue}` : '';
-          chip.textContent = `${property?.name ?? rule.property}${condition}`;
-          chip.addEventListener('click', () => filterMenu(chip, database, index)); chips.append(chip);
+          const group = FotionMark.isFilterGroup(rule), ready = group || !!rule.value || rule.op.startsWith('is ');
+          const chip = el('button', `database-chip database-filter-chip${ready ? ' active' : ''}`); chip.type = 'button';
+          chip.textContent = group ? rule.rules.map(inner => FotionMark.isFilterGroup(inner) ? '(…)' : ruleText(database, inner)).join(rule.join === 'or' ? ' ou ' : ' et ') : ruleText(database, rule);
+          chip.addEventListener('click', () => group ? groupMenu(chip, database, index) : filterMenu(chip, database, [index])); chips.append(chip);
         });
         const add = el('button', 'database-chip database-chip-add', '+ Filtre'); add.type = 'button';
         add.addEventListener('click', () => addFilterMenu(add, database)); chips.append(add);
@@ -484,8 +532,9 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
       /** A new row created under a filter gets the values it asks for, so it stays visible (Notion does the same). */
       // Under « Ou » no single value is required, so none is filled in.
       const filterValues = (database: Page) => join() === 'or' ? {} : Object.fromEntries(filters().flatMap(rule => {
+        if (FotionMark.isFilterGroup(rule)) return [];
         const property = propertyOf(database, rule.property);
-        if (!property || property.id === 'title' || property.type === 'created' || property.type === 'edited' || property.type === 'unique-id' || !rule.value) return [];
+        if (!property || property.id === 'title' || property.type === 'created' || property.type === 'edited' || property.type === 'unique-id' || FotionMark.isComputed(property) || !rule.value) return [];
         if (rule.op === '=' && property.type !== 'date') return [[property.id, FotionMark.writeCell(property, property.type === 'checkbox' ? rule.value === 'true' : rule.value)]];
         if (rule.op === 'contains' && property.type === 'multi-select') return [[property.id, [rule.value]]];
         return [];
@@ -1270,7 +1319,7 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
         }
         const content = el('div', 'database-content');
         const body = () => {
-          const shown = FotionMark.queryRows(rows, schemaOf(database), { filter: filters(), join: join(), sort: sorts(), search, order: FotionMark.rowOrder(database.database) });
+          const shown = FotionMark.queryRows(rows, schemaOf(database), { filter: filters(), join: join(), sort: sorts(), search, compute, order: FotionMark.rowOrder(database.database) });
           // Table, list and gallery load `limit` pages, then « Charger plus » adds as many again.
           const paged = layout[0] === 'table' || layout[0] === 'list' || layout[0] === 'gallery' || layout[0] === 'feed';
           const limit = Number(settings().limit) + extra, loaded = paged ? shown.slice(0, limit) : shown;

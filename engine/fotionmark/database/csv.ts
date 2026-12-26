@@ -1,5 +1,5 @@
 import { readCell, writeCell, formatUniqueId, type Property } from './properties.ts';
-import type { QueryRow } from './query.ts';
+import { isComputed, type QueryRow } from './query.ts';
 
 /** One CSV field (RFC 4180): quoted when it holds a comma, a quote or a line break; quotes doubled. */
 const field = (text: string) => /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
@@ -45,9 +45,10 @@ export function cellFromText(property: Property, text: string): unknown {
   return writeCell(property, value);
 }
 
-export function databaseCsv(properties: readonly Property[], rows: readonly QueryRow[], titleOf: (id: string) => string = id => id): string {
-  const columns = properties.filter(property => !['rollup', 'formula', 'created', 'edited'].includes(property.type));
-  const text = (property: Property, row: QueryRow) => cellText(property, row, titleOf);
+export function databaseCsv(properties: readonly Property[], rows: readonly QueryRow[], titleOf: (id: string) => string = id => id, computed?: (row: QueryRow, property: Property) => string): string {
+  // Formulas and rollups are exported as shown, when the caller can compute them.
+  const columns = properties.filter(property => !['created', 'edited'].includes(property.type) && (computed || !isComputed(property)));
+  const text = (property: Property, row: QueryRow) => computed && isComputed(property) ? computed(row, property) : cellText(property, row, titleOf);
   const lines = [['Nom', ...columns.map(property => property.name)], ...rows.map(row => [row.title, ...columns.map(property => text(property, row))])];
   return lines.map(line => line.map(field).join(',')).join('\r\n') + '\r\n';
 }
