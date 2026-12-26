@@ -358,12 +358,12 @@ Format FotionMark : FM-087 à FM-089.
 - [x] **FN-263** Ouvrir une page ou une URL depuis un bouton ([tests](../tests/unit/assign.test.ts), [scénarios navigateur](../tests/e2e/database.spec.ts)).
 - [x] **FN-264** Demander confirmation avant les actions configurées comme destructrices : une action « Demander confirmation » arrête les suivantes si on refuse ([tests](../tests/unit/assign.test.ts), [scénarios navigateur](../tests/e2e/database.spec.ts)).
 - [ ] **FN-265** [PARTIEL] Définir variables et expressions utilisées par les actions : jours relatifs, « Cette page » et `=formule` faits ; restent les variables nommées.
-- [ ] **FN-266** Déclencher une automation à la création ou modification d’une entrée.
-- [ ] **FN-267** Configurer conditions, périmètre et calendrier des déclencheurs disponibles.
-- [ ] **FN-268** Exécuter les actions dans l’ordre et montrer l’historique d’exécution.
-- [ ] **FN-269** Désactiver, dupliquer, modifier et tester une automation.
-- [ ] **FN-270** Prévenir les boucles et documenter les différences entre boutons, modèles et automations.
-- [ ] **FN-271** [PARTIEL] Afficher erreurs, droits manquants et actions partiellement exécutées : fait pour les boutons ; restent les automations.
+- [x] **FN-266** Déclencher une automation à la création ou modification d’une entrée : pour les changements faits dans Fotion, pas ceux des fichiers modifiés ailleurs ni les imports ([tests](../tests/unit/automation.test.ts), [scénarios navigateur](../tests/e2e/database.spec.ts)).
+- [ ] **FN-267** [PARTIEL] Conditions faites ; reste le calendrier. Configurer conditions, périmètre et calendrier des déclencheurs disponibles.
+- [x] **FN-268** Exécuter les actions dans l’ordre et montrer l’historique d’exécution : les 50 dernières exécutions, gardées dans ce navigateur ([tests](../tests/unit/automation.test.ts), [scénarios navigateur](../tests/e2e/database.spec.ts)).
+- [ ] **FN-269** [PARTIEL] Désactiver, dupliquer, modifier et tester une automation : reste le test à blanc.
+- [x] **FN-270** Prévenir les boucles et documenter les différences entre boutons, modèles et automations : ce qu’écrit une automation n’en déclenche aucune ; différences dans [FOTIONMARK.md](FOTIONMARK.md) ([tests](../tests/unit/automation.test.ts), [scénarios navigateur](../tests/e2e/database.spec.ts)).
+- [x] **FN-271** Afficher erreurs, droits manquants et actions partiellement exécutées, pour les boutons et les automations ([tests](../tests/unit/automation.test.ts), [scénarios navigateur](../tests/e2e/database.spec.ts)).
 - [ ] **FN-272** Appeler un webhook avec paramètres et résultat inspectable.
 - [ ] **FN-273** Notifications, e-mail et Slack — différés avec les intégrations/collaboration.
 - [ ] **FN-274** Créer un formulaire lié à une base et choisir les propriétés exposées.

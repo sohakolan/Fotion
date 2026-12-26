@@ -4,7 +4,7 @@ import type { Editor } from '@tiptap/core';
 import { PageTitle } from '../features/pages';
 import { PageIndex, normalizeSearch, coverImage, pageHref, findInDoc, unusedAttachments, resolveImportLink, readZip, withoutNotionId, FotionMark } from '../../engine';
 import { VersionHistory } from '../features/pages';
-import { DocumentEditor, PageProperties, upload, htmlToMarkdown, textToMarkdown, docxToMarkdown } from '../features/editor';
+import { DocumentEditor, loadAutomations, PageProperties, upload, htmlToMarkdown, textToMarkdown, docxToMarkdown } from '../features/editor';
 import type { Page, PageEdit } from '../../engine';
 import { byOrder, planPageMove, descendantIds, exportTree, writeZip, countWords, countCharacters, type PagePlacement } from '../../engine';
 import { Menu, MenuItem, MenuDivider, MenuFootnote, MenuLabel, Switch, EmojiPicker, isMac, modKey } from '../kit';
@@ -221,10 +221,29 @@ export default function App() {
     }
     // The other pages showing a synced block edited here change with it, in the same step.
     const synced = page && patch.content !== undefined ? FotionMark.syncedChanges(pages(), id, page.content, patch.content) : new Map<string, string>();
+    const before = page?.values ?? {}, after = patch.values ?? before;
+    const changed = after === before ? [] : [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(key => JSON.stringify(before[key]) !== JSON.stringify(after[key]));
     setPages(list => list.map(p => p.id === id ? { ...p, ...patch } : synced.has(p.id) ? { ...p, content: synced.get(p.id)! } : p));
     dirty.add(id); for (const other of synced.keys()) dirty.add(other);
     setStatus('pending'); remember();
     clearTimeout(timer); timer = setTimeout(() => void flush(), 550);
+    if (changed.length) automate(id, changed);
+  }
+  /** Runs what a database does when a page is created or its values change, one event after another. */
+  let automating = false, automations = Promise.resolve();
+  function automate(id: string, changed?: string[]) {
+    const row = pages().find(p => p.id === id), base = pages().find(p => p.id === row?.parent);
+    // What an automation writes starts no other, and neither does taking a change back.
+    if (automating || replaying || !base || row!.template || !FotionMark.automationsFor(base.database, changed).length) return;
+    const quietly = (run: () => void) => { automating = true; try { run(); } finally { automating = false; } };
+    automations = automations.then(async () => {
+      const { runAutomations } = await loadAutomations();
+      const problem = await runAutomations({
+        pageId: () => id, pages: visible, open: () => undefined, update: (page, patch) => quietly(() => update(patch, page)),
+        createRow: (parent, values, extra) => createSubpage('', { parent, ...(values ? { values } : {}), ...extra }, true),
+      }, base.id, changed);
+      if (problem) toast(`⚠ ${problem}`);
+    }).catch(e => setError((e as Error).message));
   }
   async function flush() {
     clearTimeout(timer);
@@ -359,11 +378,12 @@ export default function App() {
     finally { setBusy(false); }
   }
   /** Creates a sub-page of the current page without leaving it (Notion's « Nouvelle sous-page » in the @-menu). */
-  async function createSubpage(title: string, extra: Partial<PageEdit> = {}) {
+  async function createSubpage(title: string, extra: Partial<PageEdit> = {}, automated = false) {
     const parent = extra.parent ?? activeId();
     try {
       const page = await api<Page>('/api/pages', 'POST', { ...blank, title, ...extra, parent, order: Math.max(0, ...visible().filter(p => p.parent === parent).map(p => p.order ?? 0)) + 1024 });
       setPages(list => [...list, page]); setExpanded(s => new Set([...s, parent]));
+      if (!automated) automate(page.id);
       return page;
     } catch (e) { setError((e as Error).message); return undefined; }
   }

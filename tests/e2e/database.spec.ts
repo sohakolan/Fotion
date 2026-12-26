@@ -1646,3 +1646,63 @@ test('a dependency is drawn on the timeline and pushes the next tasks back', asy
   await expect.poll(() => dates(c.id)).toBe('2026-11-09');
   expect(await dates(b.id)).toBe('2026-11-07/2026-11-08');
 });
+
+test('an automation is set in the view, runs on an edit, starts no other and keeps a trace', async ({ page }) => {
+  const base = await post(page, { title: 'Commandes', database: { properties: [
+    { id: 'etat', name: 'État', type: 'status', options: [{ name: 'En cours', color: 'blue' }, { name: 'Livrée', color: 'green' }] },
+    { id: 'recue', name: 'Reçue', type: 'checkbox' }, { id: 'fois', name: 'Fois', type: 'number' }],
+    // Would loop if an automation could start another: it changes the value it watches.
+    automations: [{ id: 'compte', name: 'Compteur', on: 'edited', property: 'fois', do: '::edit-page{set="fois = \\"=prop(\\\\\\"Fois\\\\\\") + 1\\""}' }] } });
+  const one = await post(page, { title: 'Livre', parent: base.id, values: { etat: 'En cours', fois: 1 } });
+  await createDocument(page, `::database-view{src=${base.id}}`, 'Boutique');
+  const view = page.locator('.fm-database-view'), values = async (id: string) => (await stored(page)).find(p => p.id === id)!.values;
+  const list = page.locator('.automations-menu'), menu = page.locator('.automation-menu'), action = page.locator('.button-action-menu');
+  const pick = async (box: typeof menu, label: string, option: string) => { await box.getByRole('button', { name: label, exact: true }).click(); await box.getByRole('option', { name: option }).click(); };
+  await view.getByRole('button', { name: 'Options de la vue' }).click();
+  await page.locator('.view-menu').getByRole('button', { name: 'Automatisations (1)…' }).click();
+  await list.getByRole('button', { name: '+ Nouvelle automatisation' }).click();
+  await menu.getByLabel('Nom de l’automatisation').fill('Réception'); await menu.getByLabel('Nom de l’automatisation').press('Tab');
+  await pick(menu, 'Déclencheur', '« État » change');
+  await menu.getByRole('button', { name: '+ Ajouter une condition' }).click();
+  await pick(menu, 'Valeur de la condition', 'Livrée');
+  await menu.getByRole('button', { name: '+ Modifier des propriétés' }).click();
+  await action.getByRole('button', { name: '+ Ajouter une valeur' }).click();
+  await pick(action, 'Propriété à écrire', 'Reçue');
+  await action.getByRole('button', { name: '‹ Automatisation' }).click();
+  await expect(menu).toContainText('Modifier la page concernée, 1 valeur');
+  // Each setting saved redraws the view: the menu stays by it.
+  expect((await menu.boundingBox())!.x).toBeGreaterThan(400);
+  await page.screenshot({ path: test.info().outputPath('automation.png') });
+  await page.keyboard.press('Escape');
+
+  const state = async (from: string, to: string) => { await view.getByLabel('État de Livre').click(); await page.locator('.option-picker').getByRole('button', { name: to, exact: true }).first().click(); await page.keyboard.press('Escape'); };
+  await state('En cours', 'Livrée');
+  await expect.poll(async () => (await values(one.id))!.recue).toBe(true);
+  expect((await values(one.id))!.fois).toBe(1);
+  const times = view.getByLabel('Fois de Livre');
+  await times.fill('5'); await times.press('Enter');
+  await expect.poll(async () => (await values(one.id))!.fois).toBe(6);
+
+  await view.getByRole('button', { name: 'Options de la vue' }).click();
+  await page.locator('.view-menu').getByRole('button', { name: 'Automatisations (2)…' }).click();
+  await expect(list.locator('.automation-run')).toContainText(['Compteur · Livre : 1 page modifiée', 'Réception · Livre : 1 page modifiée']);
+  await list.getByLabel('Activer Compteur').uncheck();
+  await page.keyboard.press('Escape');
+  await times.fill('9'); await times.press('Enter');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  await expect.poll(async () => (await values(one.id))!.fois).toBe(9);
+});
+
+test('an automation fills a new page, and one that cannot run says why without touching anything', async ({ page }) => {
+  const base = await post(page, { title: 'Tickets', database: { properties: [{ id: 'due', name: 'Échéance', type: 'date' }, { id: 'n', name: 'Note', type: 'text' }], automations: [
+    { id: 'a', name: 'Délai', on: 'created', do: '::edit-page{set="due = 2026-12-31"}' },
+    { id: 'b', name: 'Cassée', on: 'edited', property: 'n', do: '::edit-page{set="absente = 1"}' }] } });
+  await createDocument(page, `::database-view{src=${base.id}}`, 'Support');
+  const view = page.locator('.fm-database-view'), row = async () => (await stored(page)).find(p => p.parent === base.id);
+  await view.getByRole('button', { name: '+ Nouvelle page' }).click();
+  await expect.poll(async () => (await row())?.values).toEqual({ due: '2026-12-31' });
+  const title = view.getByLabel('Nom de la ligne'); await title.fill('Panne'); await title.press('Enter');
+  const note = view.getByLabel('Note de Panne'); await note.fill('urgent'); await note.press('Enter');
+  await expect(page.getByText('⚠ Cassée : Étape 1 : propriété introuvable : absente. Rien n’a été fait.')).toBeVisible();
+  await expect.poll(async () => (await row())?.values).toEqual({ due: '2026-12-31', n: 'urgent' });
+});

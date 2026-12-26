@@ -60,6 +60,8 @@ let listening = false;
 // Escape first closes a dropdown open inside the menu, then the menu.
 const openDropdown = (target: EventTarget | null) => !!(target as Element | null)?.closest?.('.database-dropdown')?.querySelector(':scope > .database-dropdown-list:not([hidden])');
 export function openPopover(anchor: HTMLElement, className: string, build: (box: HTMLElement) => void) {
+  // A menu opened from another one whose view was redrawn since: its anchor is gone, it takes the other's place.
+  const replaced = anchor.isConnected ? undefined : popover?.getBoundingClientRect();
   closePopover();
   // Registered on first use, so the module also loads without a DOM (unit tests of the editor schema).
   if (!listening) {
@@ -73,9 +75,9 @@ export function openPopover(anchor: HTMLElement, className: string, build: (box:
   }
   const box = el('div', `database-menu popover kit-menu ${className}`);
   build(box);
-  const rect = anchor.getBoundingClientRect();
-  Object.assign(box.style, { position: 'fixed', left: `${Math.max(8, Math.min(rect.left, window.innerWidth - 268))}px`, top: `${Math.min(rect.bottom + 4, window.innerHeight - 320)}px` });
-  document.body.append(box); popover = box; popoverAnchor = { element: anchor, container: anchor.closest('.fm-database-view, .page-properties'), name: nameOf(anchor) };
+  const rect = anchor.getBoundingClientRect(), left = replaced?.left ?? rect.left, top = replaced?.top ?? rect.bottom + 4;
+  Object.assign(box.style, { position: 'fixed', left: `${Math.max(8, Math.min(left, window.innerWidth - 268))}px`, top: `${Math.min(top, window.innerHeight - 320)}px` });
+  document.body.append(box); popover = box; if (!replaced) popoverAnchor = { element: anchor, container: anchor.closest('.fm-database-view, .page-properties'), name: nameOf(anchor) };
   box.querySelector<HTMLElement>('input, button')?.focus();
   return box;
 }

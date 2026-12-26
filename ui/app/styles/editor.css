@@ -2036,7 +2036,7 @@ h3) {
   display: none;
 }
 
-.button-action-menu {
+.database-menu.button-action-menu {
   width: 320px;
 }
 
@@ -2052,6 +2052,29 @@ h3) {
   gap: 8px;
   padding: 6px 8px;
   font-size: var(--text-ui);
+}
+
+.database-menu.automations-menu,
+.database-menu.automation-menu {
+  width: 340px;
+}
+
+.automations-menu > *,
+.automation-menu > *,
+.button-action-menu > * {
+  flex-shrink: 0;
+}
+
+.automations-menu .database-rule .kit-menu-item,
+.automation-menu .database-rule .kit-menu-item {
+  flex: 1;
+  min-width: 0;
+}
+
+.automation-run {
+  padding: 2px 8px;
+  font-size: var(--text-sm);
+  color: var(--muted);
 }
 
 .button-confirm p {

@@ -57,7 +57,7 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
       async function duplicateDatabase(database: Page) {
         const raw = database.database ?? {};
         const properties = (Array.isArray(raw.properties) ? raw.properties : []).map(p => (p && typeof p === 'object' && 'reciprocal' in p && p.target !== database.id ? { ...p, reciprocal: '' } : p));
-        const copy = await host.createRow(database.parent ?? '', undefined, { parent: database.parent, title: `${database.title || 'Sans titre'} (copie)`, icon: database.icon, database: { ...raw, properties, order: [] } });
+        const copy = await host.createRow(database.parent ?? '', undefined, { parent: database.parent, title: `${database.title || 'Sans titre'} (copie)`, icon: database.icon, database: { ...raw, properties, order: [], automations: undefined } });
         if (!copy) return;
         const ids = new Map<string, string>();
         for (const row of host.pages().filter(p => p.parent === database.id && !p.trashed)) {
@@ -72,6 +72,9 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
           let text = JSON.stringify(row.values); for (const [from, to] of ids) text = text.split(from).join(to);
           if (text !== JSON.stringify(row.values)) host.update(made, { values: JSON.parse(text) });
         }
+        // Last, so that copying the rows starts none of them; what they say of this database is said of the copy.
+        const ready = host.pages().find(p => p.id === copy.id);
+        if (ready && raw.automations) host.update(copy.id, { database: { ...ready.database, automations: JSON.parse(JSON.stringify(raw.automations).split(database.id).join(copy.id)) } });
         const pos = getPos(); if (typeof pos !== 'number') return;
         // The copy's view keeps this view's settings, but not its default template (a page of the original).
         const { template: _, ...kept } = attributes();
@@ -145,6 +148,10 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
           });
           box.append(exportCsv, el('div', 'popover-divider'));
           if (editor.isEditable) {
+            const automations = FotionMark.readAutomations(database.database).filter(item => !item.off).length;
+            const auto = el('button', 'kit-menu-item', `Automatisations${automations ? ` (${automations})` : ''}…`); auto.type = 'button';
+            auto.addEventListener('click', () => void import('../lib/automations').then(module => module.automationsMenu(anchor, host, database.id)));
+            box.append(auto);
             for (const [kind, text] of [['subItems', 'Sous-éléments'], ['dependencies', 'Dépendances']] as const) {
               const on = !!FotionMark.projectLink(database.database, database.id, kind), button = el('button', 'kit-menu-item', text); button.type = 'button';
               button.setAttribute('role', 'menuitemcheckbox'); button.setAttribute('aria-checked', String(on)); button.append(el('span', 'database-menu-check', on ? '✓' : ''));
