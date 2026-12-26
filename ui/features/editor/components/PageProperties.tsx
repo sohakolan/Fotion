@@ -8,7 +8,7 @@ let cells: Promise<Cells> | undefined;
  * Notion's properties block under the title of a database row; nothing for an ordinary page. The cells module is
  * loaded for the first row opened, not for ordinary pages.
  */
-export default function PageProperties(props: { page: Page; pages: Page[]; onUpdate: (id: string, patch: Partial<PageEdit>) => void; onCreateRow: (database: string, values?: Record<string, unknown>, extra?: Partial<PageEdit>) => Promise<Page | undefined>; onOpen: (id: string) => void; readOnly?: boolean }) {
+export default function PageProperties(props: { page: Page; pages: Page[]; onUpdate: (id: string, patch: Partial<PageEdit>, quiet?: boolean) => void; onCreateRow: (database: string, values?: Record<string, unknown>, extra?: Partial<PageEdit>) => Promise<Page | undefined>; onOpen: (id: string) => void; readOnly?: boolean }) {
   let container!: HTMLDivElement, loaded: Cells | undefined;
   const host = { pageId: () => props.page.id, pages: () => props.pages, update: props.onUpdate, createRow: props.onCreateRow, open: props.onOpen };
   const isRow = () => !!FotionMark.readDatabase(props.pages.find(page => page.id === props.page.parent)?.database);

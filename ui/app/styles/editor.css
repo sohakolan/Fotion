@@ -2343,7 +2343,7 @@ h3) {
 .database-column-add { display: flex; align-items: center; height: 32px; padding: 0 8px; color: var(--muted); border-radius: var(--radius); text-align: left; }
 /* Menus */
 .database-menu { width: 260px; max-height: 360px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
-.database-menu-input { height: 28px; margin: 4px; padding: 0 8px; border-radius: var(--radius); border: 1px solid var(--line-strong); background: var(--hover); color: var(--text); font: inherit; outline: none; }
+.database-menu-input { flex-shrink: 0; height: 28px; margin: 4px; padding: 0 8px; border-radius: var(--radius); border: 1px solid var(--line-strong); background: var(--hover); color: var(--text); font: inherit; outline: none; }
 .database-formula-choices { max-height: 190px; flex-shrink: 0; overflow-y: auto; }
 .database-menu .database-formula-choice { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; text-align: left; height: auto; padding: 4px 8px; }
 .database-menu .database-formula-choice[aria-selected="true"] { background: var(--selected); }
@@ -2356,6 +2356,9 @@ h3) {
 .option-picker-field { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px 8px; margin: -4px -4px 4px; background: var(--hover); border-bottom: 1px solid var(--line); }
 .option-picker-input { flex: 1; min-width: 80px; border: 0; background: transparent; color: var(--text); font: inherit; outline: none; height: 22px; }
 .option-picker-create .database-tag { margin-left: 4px; }
+.option-picker-row { display: flex; align-items: center; }
+.option-picker-row .kit-menu-item { flex: 1; min-width: 0; }
+.option-color { width: 18px; height: 18px; padding: 0; }
 /* Properties under the title of a database row */
 .page-properties:empty { display: none; }
 .page-properties { max-width: 720px; margin: 4px auto 12px; padding: 0 0 12px; border-bottom: 1px solid var(--line); font-size: var(--text-ui); }

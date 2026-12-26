@@ -250,7 +250,7 @@ Format FotionMark : [écriture YAML de chaque type](FOTIONMARK_TODO.md#types-de-
 - [ ] **FN-183** [PARTIEL] Nombre et formats numériques, devise, pourcentage.
 - [ ] **FN-184** [PARTIEL] Affichage numérique en nombre, barre ou anneau selon la référence.
 - [ ] **FN-185** [PARTIEL] Sélection simple avec options ordonnées et colorées.
-- [ ] **FN-186** [PARTIEL] Sélection multiple avec création et fusion d’options.
+- [x] **FN-186** Sélection multiple avec création et fusion d’options : « ⋯ » à côté d’une option la renomme, la fusionne avec une autre, change sa couleur ou la supprime, dans toutes les pages de la base et sans déclencher d’automatisation ; les filtres et formules qui la citent sont signalés, pas réécrits ([tests](../tests/unit/fotionmark.test.ts), [scénario navigateur](../tests/e2e/database.spec.ts)).
 - [ ] **FN-187** [PARTIEL] Statut avec groupes et ordre des états.
 - [ ] **FN-188** [PARTIEL] Date simple, intervalle, heure, fuseau et rappel : intervalle `début/fin` avec ou sans heure, sur plusieurs jours du calendrier ([tests](../tests/unit/formula.test.ts), [scénario navigateur](../tests/e2e/database.spec.ts)) ; restent fuseau et rappel.
 - [ ] **FN-189** [PARTIEL] Case à cocher.

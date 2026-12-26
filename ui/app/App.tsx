@@ -211,9 +211,10 @@ export default function App() {
     toast(from === settingsPast ? 'Modification annulée' : 'Modification rétablie');
     return true;
   }
-  function update(patch: Partial<PageEdit>, id = activeId()) {
+  /** `quiet`: neither a step of ⌘Z nor the start of an automation. */
+  function update(patch: Partial<PageEdit>, id = activeId(), quiet = false) {
     const keys = Object.keys(patch), page = pages().find(p => p.id === id);
-    if (!replaying && page && keys.length && keys.every(key => undoableKeys.includes(key))) {
+    if (!quiet && !replaying && page && keys.length && keys.every(key => undoableKeys.includes(key))) {
       const last = settingsPast.at(-1), now = Date.now();
       if (last && last.id === id && last.keys === keys.join() && now - last.at < 800) last.at = now;
       else settingsPast.push({ id, keys: keys.join(), before: pick(page, keys), at: now });
@@ -227,7 +228,7 @@ export default function App() {
     dirty.add(id); for (const other of synced.keys()) dirty.add(other);
     setStatus('pending'); remember();
     clearTimeout(timer); timer = setTimeout(() => void flush(), 550);
-    if (changed.length) automate(id, changed);
+    if (changed.length && !quiet) automate(id, changed);
   }
   /** Runs what a database does when a page is created or its values change, one event after another. */
   let automating = false, automations = Promise.resolve();
@@ -887,9 +888,9 @@ export default function App() {
               <Show when={active()?.icon}><div class="page-icon-wrap"><button class="page-icon" aria-label="Changer l’icône de la page" disabled={readOnly()} onClick={e => openAppearance('icon', e.currentTarget)}>{active()?.icon}</button></div></Show>
               <Show when={!readOnly()}><div class="page-customize"><button onClick={e => openAppearance('icon', e.currentTarget)}><Smile size={14}/>{active()?.icon ? 'Changer l’icône' : 'Ajouter une icône'}</button><button onClick={e => openAppearance('cover', e.currentTarget)}><ImagePlus size={14}/>{active()?.cover ? 'Changer la couverture' : 'Ajouter une couverture'}</button></div></Show>
               <PageTitle inputRef={element => { titleInput = element; }} readOnly={readOnly()} value={active()?.title || ''} font={font()} onChange={title => update({ title })} onEnter={() => editor()?.commands.focus('start')}/>
-              <Show when={active()}>{page => <PageProperties page={page()} pages={visible()} onUpdate={(id, patch) => update(patch, id)} onCreateRow={(database, values, extra) => createSubpage('', { parent: database, ...(values ? { values } : {}), ...extra })} onOpen={id => void navigate(id)} readOnly={readOnly()}/>}</Show>
+              <Show when={active()}>{page => <PageProperties page={page()} pages={visible()} onUpdate={(id, patch, quiet) => update(patch, id, quiet)} onCreateRow={(database, values, extra) => createSubpage('', { parent: database, ...(values ? { values } : {}), ...extra })} onOpen={id => void navigate(id)} readOnly={readOnly()}/>}</Show>
               <Show when={incoming().length && backlinksMode() !== 'off'}><div class="backlinks"><Show when={backlinksMode() === 'popover'}><button class="backlinks-toggle" aria-expanded={backlinksOpen()} onClick={() => setBacklinksOpen(!backlinksOpen())}><ArrowDownLeft size={14}/>{incoming().length} lien{incoming().length > 1 ? 's' : ''} entrant{incoming().length > 1 ? 's' : ''}</button></Show><Show when={backlinksMode() === 'expanded' || backlinksOpen()}><div class="backlinks-list" classList={{ "kit-menu": backlinksMode() === 'popover', "backlinks-popover": backlinksMode() === 'popover' }} role="list" aria-label="Lié à cette page"><div class="backlinks-label">Lié à cette page</div><For each={incoming()}>{page => <button role="listitem" onClick={() => void navigate(page.id)}><ArrowDownLeft size={14} class="backlink-arrow"/><span>{page.icon || '📄'}</span><span class="backlink-title">{page.title || 'Sans titre'}</span><Show when={parentPath(page)}><span class="backlink-parent">{parentPath(page)}</span></Show></button>}</For></div></Show></div></Show>
-              <Show when={editorKey().id ? editorKey() : undefined} keyed>{key => <DocumentEditor content={pages().find(p => p.id === key.id)?.content || ''} onChange={content => update({ content }, key.id)} onReady={setEditor} onCreatePage={() => void create(key.id)} onCreateSubpage={createSubpage} onUpdatePage={(id, patch) => update(patch, id)} onMoveBlock={moveBlockTo} onError={setError} pageId={key.id} pages={visible()} onOpenPage={id => void navigate(id)} onPeekPage={setPeekId} editable={!readOnly()}/>}</Show>
+              <Show when={editorKey().id ? editorKey() : undefined} keyed>{key => <DocumentEditor content={pages().find(p => p.id === key.id)?.content || ''} onChange={content => update({ content }, key.id)} onReady={setEditor} onCreatePage={() => void create(key.id)} onCreateSubpage={createSubpage} onUpdatePage={(id, patch, quiet) => update(patch, id, quiet)} onMoveBlock={moveBlockTo} onError={setError} pageId={key.id} pages={visible()} onOpenPage={id => void navigate(id)} onPeekPage={setPeekId} editable={!readOnly()}/>}</Show>
               <Show when={children(activeId()).length || activeId() === 'bienvenue.md'}><div class="child-pages"><For each={activeId() === 'bienvenue.md' ? visible().filter(p => ['projets.md', 'notes.md', 'lectures.md'].includes(p.id)) : children(activeId())}>{page => <button onClick={() => void navigate(page.id)}><span>{page.icon}</span><span class="child-page-title">{page.title}</span><ArrowUpRight size={15}/></button>}</For></div></Show>
               <Show when={!active()?.trashed}><button class="new-subpage" onClick={() => void create(activeId())}><Plus size={15}/>Ajouter une sous-page</button></Show>
 
@@ -908,8 +909,8 @@ export default function App() {
         </div>
         <article class="document peek-document">
           <PageTitle inputRef={() => undefined} readOnly={!!peek()?.locked} value={peek()?.title || ''} font={peek()?.font || 'default'} onChange={title => update({ title }, id)} onEnter={() => undefined}/>
-          <PageProperties page={peek()!} pages={visible()} onUpdate={(id, patch) => update(patch, id)} onCreateRow={(database, values, extra) => createSubpage('', { parent: database, ...(values ? { values } : {}), ...extra })} onOpen={setPeekId} readOnly={!!peek()?.locked}/>
-          <DocumentEditor content={peek()?.content || ''} onChange={content => update({ content }, id)} onReady={() => undefined} onCreatePage={() => void create(id)} onCreateSubpage={(title, extra) => createSubpage(title, { parent: id, ...extra })} onUpdatePage={(id, patch) => update(patch, id)} onMoveBlock={moveBlockTo} onError={setError} pageId={id} pages={visible()} onOpenPage={id => { setPeekId(''); void navigate(id); }} onPeekPage={setPeekId} editable={!peek()?.locked}/>
+          <PageProperties page={peek()!} pages={visible()} onUpdate={(id, patch, quiet) => update(patch, id, quiet)} onCreateRow={(database, values, extra) => createSubpage('', { parent: database, ...(values ? { values } : {}), ...extra })} onOpen={setPeekId} readOnly={!!peek()?.locked}/>
+          <DocumentEditor content={peek()?.content || ''} onChange={content => update({ content }, id)} onReady={() => undefined} onCreatePage={() => void create(id)} onCreateSubpage={(title, extra) => createSubpage(title, { parent: id, ...extra })} onUpdatePage={(id, patch, quiet) => update(patch, id, quiet)} onMoveBlock={moveBlockTo} onError={setError} pageId={id} pages={visible()} onOpenPage={id => { setPeekId(''); void navigate(id); }} onPeekPage={setPeekId} editable={!peek()?.locked}/>
         </article>
       </aside>}</Show>
       <button class="help-button" aria-label="Afficher l’aide" onClick={() => setModal('help')}>?</button>

@@ -476,3 +476,17 @@ test('each block knows the line it opens on, nested ones and those after code fe
   const lines = (list: typeof nodes): unknown[] => list.flatMap(node => node.type === 'markdown' ? [] : [[node.name, node.line], ...(node.type === 'block' ? lines(node.children) : [])]);
   assert.deepEqual(lines(nodes), [['breadcrumb', 11], ['indent', 12], ['breadcrumb', 15], ['breadcrumb', 18]]);
 });
+
+test('an option is renamed, merged into another or removed, in the schema and in the values', async () => {
+  const { editOption, replaceOption } = await import('../../engine/fotionmark/index.ts');
+  const options = [{ name: 'Urgent', color: 'red' }, { name: 'urgence', color: 'blue' }];
+  assert.deepEqual(editOption(options, 'urgence', { name: 'Calme' }), [options[0], { name: 'Calme', color: 'blue' }]);
+  assert.deepEqual(editOption(options, 'urgence', { name: 'Urgent' }), [options[0]]);
+  assert.deepEqual(editOption(options, 'Urgent', { color: 'pink' })[0], { name: 'Urgent', color: 'pink' });
+  assert.deepEqual(editOption(options, 'Urgent'), [options[1]]);
+  assert.deepEqual(replaceOption(['Urgent', 'Client', 'urgence'], 'urgence', 'Urgent'), ['Urgent', 'Client']);
+  assert.equal(replaceOption(['urgence'], 'urgence'), undefined);
+  assert.equal(replaceOption('urgence', 'urgence', 'Urgent'), 'Urgent');
+  assert.equal(replaceOption('autre', 'urgence'), 'autre');
+  assert.equal(replaceOption(undefined, 'undefined', 'x'), undefined);
+});

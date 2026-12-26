@@ -1943,3 +1943,33 @@ test('renaming a property follows in the formulas of other databases, unless its
   await expect(result.getByLabel('B de Robe')).toContainText('introuvable');
   await expect.poll(async () => (await stored(page)).find(p => p.id === models.id)!.database!.properties.slice(1).map(p => p.formula)).toEqual([read('Neuf taille'), read(tone)]);
 });
+
+test('an option is renamed, recoloured, merged and removed in every row, without starting automations', async ({ page }) => {
+  const base = await post(page, { title: 'Demandes', database: { properties: [{ id: 'genre', name: 'Genre', type: 'multi-select', options: [{ name: 'Bug', color: 'red' }, { name: 'Bogue', color: 'blue' }, { name: 'Idée', color: 'green' }] }],
+    automations: [{ id: 'a', name: 'Copie', on: 'edited', do: '::edit-page{set="title = Touchée"}' }] } });
+  await post(page, { title: 'Une', parent: base.id, values: { genre: ['Bug', 'Bogue'] } }); await post(page, { title: 'Deux', parent: base.id, values: { genre: ['Bogue'] } }); await post(page, { title: 'Trois', parent: base.id, values: { genre: ['Idée'] } });
+  await createDocument(page, `::database-view{src=${base.id} sort="title:asc" filter="genre != Bogue"}\n\n::database-view{src=${base.id} sort="title:asc"}`, 'Support');
+  const view = page.locator('.fm-database-view').nth(1), menu = page.locator('.option-picker'), edit = (name: string) => menu.getByRole('button', { name: `Modifier l’option ${name}`, exact: true }).click();
+  const rows = async () => Object.fromEntries((await stored(page)).filter(p => p.parent === base.id).map(p => [p.title, p.values?.genre ?? null]));
+  await view.getByLabel('Genre de Trois').click(); await edit('Bogue');
+  await expect(menu).toContainText('cite « Bogue » dans « Support »');
+  // Taller than the list it replaces, the menu still fits above the bottom of the window.
+  expect(await menu.evaluate(box => box.getBoundingClientRect().bottom <= innerHeight)).toBe(true);
+  await page.screenshot({ path: test.info().outputPath('option-editor.png') });
+  await menu.getByLabel('Nom de l’option').fill('Bug');
+  await menu.getByRole('button', { name: 'Fusionner avec « Bug »' }).click();
+  await expect.poll(rows).toEqual({ Une: ['Bug'], Deux: ['Bug'], Trois: ['Idée'] });
+  await edit('Bug'); await menu.getByLabel('Nom de l’option').fill('Panne'); await menu.getByLabel('Nom de l’option').press('Enter');
+  await menu.getByRole('button', { name: 'Violet', exact: true }).click();
+  await expect(menu.getByRole('button', { name: 'Violet', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(view.getByLabel('Genre de Deux').locator('.database-tag')).toHaveAttribute('data-color', 'purple');
+  await menu.getByRole('button', { name: '‹ Toutes les options' }).click();
+  await edit('Idée'); await menu.getByRole('button', { name: 'Supprimer l’option' }).click();
+  await expect(menu).toContainText('sera retirée de 1 page.');
+  await menu.getByRole('button', { name: 'Supprimer « Idée »' }).click();
+  await expect.poll(rows).toEqual({ Une: ['Panne'], Deux: ['Panne'], Trois: null });
+  await expect.poll(async () => (await stored(page)).find(p => p.id === base.id)!.database!.properties[0].options).toEqual([{ name: 'Panne', color: 'purple' }]);
+  await page.reload();
+  await expect(view.getByLabel('Genre de Une')).toHaveText('Panne');
+  expect(Object.keys(await rows()).sort()).toEqual(['Deux', 'Trois', 'Une']);
+});

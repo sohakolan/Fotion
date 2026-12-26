@@ -1,4 +1,4 @@
-import { FotionMark, normalizeSearch, type Page, type PageEdit } from '../../../../engine';
+import { FotionMark, normalizeSearch, textColors, type Page, type PageEdit } from '../../../../engine';
 import { upload } from './upload';
 
 type Property = FotionMark.Property;
@@ -8,7 +8,8 @@ type PropertyType = FotionMark.PropertyType;
 export interface DatabaseHost {
   pageId: () => string;
   pages: () => Page[];
-  update: (id: string, patch: Partial<PageEdit>) => void;
+  /** `quiet`: a change of the schema carried to the rows; it starts no automation and is not a step of ⌘Z. */
+  update: (id: string, patch: Partial<PageEdit>, quiet?: boolean) => void;
   createRow: (database: string, values?: Record<string, unknown>, extra?: Partial<PageEdit>) => Promise<Page | undefined>;
   open: (id: string) => void;
 }
@@ -76,7 +77,8 @@ export function openPopover(anchor: HTMLElement, className: string, build: (box:
   const box = el('div', `database-menu popover kit-menu ${className}`);
   build(box);
   const rect = anchor.getBoundingClientRect(), left = replaced?.left ?? rect.left, top = replaced?.top ?? rect.bottom + 4;
-  Object.assign(box.style, { position: 'fixed', left: `${Math.max(8, Math.min(left, window.innerWidth - 268))}px`, top: `${Math.min(top, window.innerHeight - 320)}px` });
+  // 368: the tallest menu (`max-height` of .database-menu) and a margin.
+  Object.assign(box.style, { position: 'fixed', left: `${Math.max(8, Math.min(left, window.innerWidth - 268))}px`, top: `${Math.max(8, Math.min(top, window.innerHeight - 368))}px` });
   document.body.append(box); popover = box; if (!replaced) popoverAnchor = { element: anchor, container: anchor.closest('.fm-database-view, .page-properties'), name: nameOf(anchor) };
   box.querySelector<HTMLElement>('input, button')?.focus();
   return box;
@@ -143,6 +145,59 @@ export function pill(property: Property, name: string) {
   return tag;
 }
 
+/** Changes an option (or removes it, without `change`) in the schema and in every row using it. */
+function changeOption(target: Target, name: string, change?: Partial<FotionMark.PropertyOption>) {
+  const { database, property } = fresh(target); if (!database || !property) return;
+  target.host.update(database.id, { database: FotionMark.updateProperty(database.database, property.id, { options: FotionMark.editOption(property.options, name, change) }) });
+  if (change && change.name === undefined) return;
+  for (const row of rowsWith(target, name)) {
+    const values = { ...row.values }, next = FotionMark.replaceOption(values[property.id], name, change?.name);
+    if (next === undefined) delete values[property.id]; else values[property.id] = next;
+    target.host.update(row.id, { values }, true);
+  }
+}
+const rowsWith = (target: Target, name: string) => target.host.pages().filter(page => page.parent === target.database && FotionMark.optionNames(page.values?.[target.property]).includes(name));
+/** Pages whose views, buttons, automations or formulas name the option: they are text, and keep the name they were given. */
+const namedIn = (host: DatabaseHost, name: string) => host.pages().filter(page => {
+  const quoted = [name, encodeURIComponent(name)], says = (text: string) => quoted.some(part => text.includes(part));
+  return page.content.split('\n').some(line => /^\s*::+(database-view|add-page|edit-page)\b/.test(line) && says(line))
+    || FotionMark.readAutomations(page.database).some(item => says(`${item.filter ?? ''} ${item.do}`)) || schemaOf(page).some(p => says(`${p.formula ?? ''} ${p.do ?? ''}`));
+}).map(page => `« ${page.title || 'Sans titre'} »`);
+
+/** One option: its name (that of another one merges them), colour, group for a status, and deletion. */
+function optionEditor(box: HTMLElement, target: Target, name: string, back: () => void) {
+  const { property } = fresh(target), option = property?.options.find(o => o.name === name);
+  if (!property || !option) return back();
+  const again = (next = name) => optionEditor(box, target, next, back), rows = rowsWith(target, name).length, pages = `${rows} page${rows > 1 ? 's' : ''}`;
+  const input = el('input', 'database-menu-input'), merge = el('div'); input.value = name; input.setAttribute('aria-label', 'Nom de l’option');
+  const other = () => property.options.find(o => o.name === input.value.trim() && o.name !== name);
+  const rename = () => { const next = input.value.trim(); if (!next || next === name || other()) return; changeOption(target, name, { name: next }); again(next); };
+  input.addEventListener('input', () => {
+    const into = other(); merge.replaceChildren();
+    if (into) merge.append(el('p', 'database-menu-note', `« ${into.name} » existe déjà. Fusionner remplace « ${name} » dans ${pages}.`), item(`Fusionner avec « ${into.name} »`, () => { changeOption(target, name, { name: into.name }); back(); }));
+  });
+  // `change` comes on Enter or when leaving the field, not when the menu is redrawn or closed with Escape.
+  input.addEventListener('change', rename);
+  box.replaceChildren(item('‹ Toutes les options', back), input, merge);
+  const uses = namedIn(target.host, name);
+  if (uses.length) box.append(el('p', 'database-menu-note', `Une vue, un bouton, une automatisation ou une formule cite « ${name} » dans ${uses.slice(0, 3).join(', ')}${uses.length > 3 ? ` et ${uses.length - 3} autres` : ''} : à corriger à la main si le nom change.`));
+  const choices = (title: string, entries: readonly (readonly [string, string])[], current: string, change: (id: string) => Partial<FotionMark.PropertyOption>) => {
+    box.append(el('div', 'popover-heading', title));
+    for (const [id, label] of entries) {
+      const text = el('span', 'database-menu-label', label); if (title === 'Couleur') { const dot = el('span', 'database-tag option-color'); dot.dataset.color = id; text.prepend(dot); }
+      if (id === current) text.append(el('span', 'database-menu-check', '✓'));
+      const button = item(text, () => { changeOption(target, name, change(id)); again(); }); button.setAttribute('aria-label', label); button.setAttribute('aria-pressed', String(id === current)); box.append(button);
+    }
+  };
+  if (property.type === 'status') choices('Groupe', statusGroups, option.group ?? 'todo', group => ({ group: group as FotionMark.PropertyOption['group'] }));
+  choices('Couleur', textColors.map(color => [color.id, color.label] as const), option.color, color => ({ color }));
+  // A status always has a state: without any, the default ones would come back.
+  if (property.type === 'status' && property.options.length === 1) return;
+  box.append(item('Supprimer l’option', () => box.replaceChildren(
+    el('p', 'database-menu-note', rows ? `« ${name} » sera retirée de ${pages}. Les pages restent.` : `« ${name} » n’est utilisée par aucune page.`),
+    item(`Supprimer « ${name} »`, () => { changeOption(target, name); back(); }, 'database-menu-danger'), item('Annuler', () => again())), 'database-menu-danger'));
+}
+
 /** Notion's option menu: chosen options with ×, a search field that also creates, and the options by group for a status. */
 export function optionPicker(anchor: HTMLElement, target: Target) {
   openPopover(anchor, 'option-picker', box => {
@@ -170,7 +225,11 @@ export function optionPicker(anchor: HTMLElement, target: Target) {
       const groups = property.type === 'status' ? statusGroups.map(([id, label]) => [label, options.filter(o => (o.group ?? 'todo') === id)] as const) : [['', options] as const];
       for (const [label, entries] of groups) {
         if (label && entries.length) list.append(el('div', 'popover-heading', label));
-        for (const option of entries) list.append(item(pill(property, option.name), () => pick(option.name), 'option-picker-item'));
+        for (const option of entries) {
+          const row = el('div', 'option-picker-row'), edit = el('button', 'database-rule-remove', '⋯'); edit.type = 'button'; edit.setAttribute('aria-label', `Modifier l’option ${option.name}`);
+          edit.addEventListener('click', () => optionEditor(box, target, option.name, () => { box.replaceChildren(field, list); draw(); input.focus(); }));
+          row.append(item(pill(property, option.name), () => pick(option.name), 'option-picker-item'), edit); list.append(row);
+        }
       }
       if (query && !property.options.some(option => option.name === query)) {
         const create = el('span'); create.append('Créer ', pill({ ...property, options: [...property.options, { name: query, color: FotionMark.nextOptionColor(property.options) }] }, query));
@@ -586,7 +645,7 @@ function changeType(host: DatabaseHost, database: Page, property: Property, type
     if (converted === undefined) continue;
     FotionMark.optionNames(converted).forEach(name => names.add(name));
     const values = { ...row.values }; if (converted === null) delete values[property.id]; else values[property.id] = converted;
-    host.update(row.id, { values });
+    host.update(row.id, { values }, true);
   }
   const options = choice(type) ? [...property.options] : [];
   if (choice(type)) for (const name of names) if (!options.some(o => o.name === name)) options.push({ name, color: FotionMark.nextOptionColor(options) });

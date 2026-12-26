@@ -260,6 +260,26 @@ export function convertValue(value: unknown, to: PropertyType): unknown {
   }
 }
 
+/**
+ * A property's options once `name` is changed (its new name, colour or group), or removed without `change`. Taking the
+ * name of another option merges into it: that one stays as it is.
+ */
+export function editOption(options: readonly PropertyOption[], name: string, change?: Partial<PropertyOption>): PropertyOption[] {
+  const gone = !change || (change.name !== undefined && change.name !== name && options.some(option => option.name === change.name));
+  return gone ? options.filter(option => option.name !== name) : options.map(option => option.name === name ? { ...option, ...change } : option);
+}
+
+/** A stored value where the option `from` is now `to`, or is taken out; undefined when nothing is left. */
+export function replaceOption(value: unknown, from: string, to?: string): unknown {
+  if (Array.isArray(value)) {
+    if (!value.some(name => String(name) === from)) return value;
+    const names = value.flatMap(name => String(name) === from ? to === undefined ? [] : [to] : [name]);
+    const kept = names.filter((name, index) => names.findIndex(other => String(other) === String(name)) === index);
+    return kept.length ? kept : undefined;
+  }
+  return value === from ? to : value;
+}
+
 /** Option names a value uses, to add the missing ones to a select schema after a conversion. */
 export const optionNames = (value: unknown): string[] => Array.isArray(value) ? value.map(String) : typeof value === 'string' && value ? [value] : [];
 
