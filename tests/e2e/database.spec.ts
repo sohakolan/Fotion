@@ -1014,6 +1014,7 @@ test('the formula field completes names and functions, and a formula reads linke
   await expect(field).toHaveValue('prop("Liste")');
   await page.keyboard.type('.ma'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown');
   await expect(menu.getByRole('option', { selected: true })).toContainText('map(liste, calcul)');
+  await expect(menu.getByRole('option', { selected: true })).toHaveCSS('background-color', 'rgb(240, 239, 237)');
   await page.screenshot({ path: test.info().outputPath('formule.png') });
   await page.keyboard.press('Enter');
   await page.keyboard.type('current.prop("Heures")'); await page.keyboard.press('ArrowRight'); await page.keyboard.type('.sum()');
