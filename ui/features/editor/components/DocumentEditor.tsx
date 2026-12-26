@@ -18,7 +18,7 @@ import { WikiLinks } from '../extensions/wiki-links';
 import { FindInPage, findKey, type FindState } from '../extensions/find-in-page';
 import MediaDialog, { upload, mediaKindOf, type MediaKind, type MediaResult } from './MediaDialog';
 import { Menu, MenuItem, MenuDivider, MenuSearch, EmojiPicker, Switch, modKey } from '../../../kit';
-import { blockAt, moveBlockTransaction, isListItem, caretPosition, BlockSelection, blockRange, removeColumn, removeBlock, columnAt, looksLikeMarkdown, readSources, writeWithSources, wikiTarget, type SourceMap, type Block } from '../../../../engine';
+import { moveInTable, blockAt, moveBlockTransaction, isListItem, caretPosition, BlockSelection, blockRange, removeColumn, removeBlock, columnAt, looksLikeMarkdown, readSources, writeWithSources, wikiTarget, type SourceMap, type Block } from '../../../../engine';
 import { RefreshCw, ChevronUp, Bold, Italic, Underline, Strikethrough, Code, Link, ChevronDown, ChevronRight, Trash2, Copy, Type, Search, Check, Plus, ImagePlus, X, Repeat2, PaintRoller, AtSign, Smile, CalendarDays, AlarmClock, CornerUpRight, ArrowUpRight, Video, Music, FileType, Paperclip, Bookmark, Globe, ChevronsRight, MousePointerClick, Sigma, Radical, Heading1, Heading2, Heading3, List, ListOrdered, SquareCheckBig, ListCollapse, FileText, MessageSquareText, Quote, Table, Minus, Image as ImageIcon, CodeXml, TableOfContents, Columns2, Columns3, Columns4 , Database as DatabaseIcon, SquareKanban, LayoutGrid, Calendar, ChartColumn } from 'lucide-solid';
 
 
@@ -295,9 +295,11 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
     if (range?.blockPos !== undefined) {
       const node = editor.state.doc.nodeAt(range.blockPos);
       if (node?.type.name === 'callout') editor.view.dispatch(closeHistory(editor.state.tr).setNodeMarkup(range.blockPos, undefined, { ...node.attrs, [kind]: value }));
-      setColorMenu(undefined); editor.commands.focus(); return;
+      setColorMenu(undefined); editor.view.focus(); return;
     }
-    const chain = editor.chain().focus();
+    // Given at once: Tiptap's own `focus()` comes a frame later and would put this selection back over a newer one.
+    editor.view.focus();
+    const chain = editor.chain();
     if (range) chain.setTextSelection({ from: range.from, to: range.to });
     chain.setMark('textColor', { [kind]: value }).run();
     lastColor = { kind, value };
@@ -383,7 +385,7 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
   function closeFind(select: boolean) {
     const range = findInfo().ranges[findInfo().current];
     setFind({ query: '', current: 0 }); setFinding(false);
-    if (select && range) editor.chain().focus().setTextSelection(range).run(); else editor.commands.focus();
+    if (select && range) editor.chain().focus().setTextSelection(range).run(); else editor.view.focus();
   }
   function updateMenus() {
     setRevision(n => n + 1);
@@ -406,7 +408,7 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
       setSlash({ from: start, to: from, query: command.query, above, x: Math.max(8, Math.min(coords.left, window.innerWidth - 332)), y: above ? window.innerHeight - coords.top + 8 : coords.bottom + 8 });
     } else setSlash(undefined);
     // A double click in the blank after a line selects only the line break: nothing to format.
-    if (!empty && (editor.state.selection instanceof TextSelection || editor.state.selection instanceof AllSelection) && editor.state.doc.textBetween(from, to, '', ' ')) {
+    if (!empty && editor.isEditable && (editor.state.selection instanceof TextSelection || editor.state.selection instanceof AllSelection) && editor.state.doc.textBetween(from, to, '', ' ')) {
       const start = editor.view.coordsAtPos(from), end = editor.view.coordsAtPos(to);
       setSelection({ x: Math.max(12, Math.min((start.left + end.left) / 2 - 140, window.innerWidth - 460)), y: Math.max(8, start.top - 45) });
     } else setSelection(undefined);
@@ -477,13 +479,13 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
       const last = blockMenu()!.blocks?.at(-1) ?? pos, tr = editor.state.tr;
       if (wrapSynced(tr, pos === last ? pos : blockMenu()!.blocks![0], last + editor.state.doc.nodeAt(last)!.nodeSize)) editor.view.dispatch(tr);
       else props.onError('Un bloc synchronisé ne peut pas en contenir un autre.');
-      closeBlockMenu(); editor.commands.focus(); return;
+      closeBlockMenu(); editor.view.focus(); return;
     }
     const target = conversionTarget(label);
     if (target) {
       const tr = convertToggle(editor.state, pos, target);
       if (!tr) return;
-      editor.view.dispatch(tr); editor.commands.focus();
+      editor.view.dispatch(tr); editor.view.focus();
     } else if (blockMenu()?.blocks) {
       // Several blocks: a text selection from the first to the last, converted in one command (lists join, as in Notion).
       const blocks = blockMenu()!.blocks!, last = blocks[blocks.length - 1], end = last + editor.state.doc.nodeAt(last)!.nodeSize;
@@ -538,7 +540,7 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
     const tr = moveBlockTransaction(editor.state, { pos, node }, { pos: targetPos, node: next }, direction === 1);
     if (tr) editor.view.dispatch(tr);
     closeBlockMenu();
-    editor.commands.focus();
+    editor.view.focus();
   }
   // Notion's page preview: a mention or a link to a page, hovered a moment, shows the page's icon, title and first lines.
   const [hoverCard, setHoverCard] = createSignal<{ page: Page; x: number; y: number; above?: boolean }>();
@@ -735,7 +737,7 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
     props.onReady(editor);
     const close = (event: MouseEvent) => { if (!(event.target as HTMLElement).closest('.editor, .mention-menu')) setMention(undefined); if (!(event.target as HTMLElement).closest('.block-menu, .block-controls, .block-submenu')) closeBlockMenu(); };
     const scroll = (e: Event) => { if ((e.target as HTMLElement)?.closest?.('.popover')) return; setSelection(undefined); setSlash(undefined); setMention(undefined); setColorMenu(undefined); closeBlockMenu(); };
-    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') { setMention(undefined); if (blockMenu()) { closeBlockMenu(); editor.commands.focus(); } if (emojiAt()) { setEmojiAt(undefined); editor.commands.focus(); } if (dateEdit()) { setDateEdit(undefined); editor.commands.focus(); } if (pagePicker()) { setPagePicker(undefined); editor.commands.focus(); } setLinkDraft(undefined); setMediaDraft(undefined); if (colorMenu()) { setColorMenu(undefined); editor.commands.focus(); } } };
+    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') { setMention(undefined); if (blockMenu()) { closeBlockMenu(); editor.view.focus(); } if (emojiAt()) { setEmojiAt(undefined); editor.view.focus(); } if (dateEdit()) { setDateEdit(undefined); editor.view.focus(); } if (pagePicker()) { setPagePicker(undefined); editor.view.focus(); } setLinkDraft(undefined); setMediaDraft(undefined); if (colorMenu()) { setColorMenu(undefined); editor.view.focus(); } } };
     window.addEventListener('keydown', escape);
     document.addEventListener('pointerdown', close);
     window.addEventListener('scroll', scroll, true);
@@ -814,7 +816,7 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
       <button aria-label="Couleur du texte et du fond" aria-haspopup="menu" aria-expanded={!!colorMenu()} onClick={openColors}><span class="color-letter">A</span><ChevronDown size={12}/></button>
       <button aria-label="Effacer la mise en forme" title="Effacer la mise en forme" onClick={() => editor.chain().focus().unsetAllMarks().run()}>Tₓ</button>
     </div>}</Show>
-    <Show when={colorMenu()}>{position => <><div class="dismiss-layer" onClick={() => { setColorMenu(undefined); editor.commands.focus(); }}/><div class="color-menu popover" role="menu" aria-label="Couleurs" style={{ left: `${position().x}px`, top: `${position().y}px` }} onKeyDown={e => {
+    <Show when={colorMenu()}>{position => <><div class="dismiss-layer" onClick={() => { setColorMenu(undefined); editor.view.focus(); }}/><div class="color-menu popover" role="menu" aria-label="Couleurs" style={{ left: `${position().x}px`, top: `${position().y}px` }} onKeyDown={e => {
       if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
       const buttons = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('button')];
       const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
@@ -849,7 +851,7 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
         </div>}</For>
         <Show when={!options().length}><p class="slash-empty">Aucun résultat</p></Show>
       </div>
-      <button class="slash-footer" onClick={() => { dismissedSlash = slash()!.from; setSlash(undefined); editor.commands.focus(); }}><span>Fermer le menu</span><kbd>échap</kbd></button>
+      <button class="slash-footer" onClick={() => { dismissedSlash = slash()!.from; setSlash(undefined); editor.view.focus(); }}><span>Fermer le menu</span><kbd>échap</kbd></button>
       <Show when={options()[choice()]}>{item => <div class="slash-preview" classList={{ left: position().x + 324 + 236 > window.innerWidth }} aria-hidden="true"><span class="slash-preview-icon">{item().icon()}</span><strong>{item().label}</strong><p>{item().description}</p><Show when={item().shortcut}><small>Raccourci : <kbd>{item().shortcut}</kbd> puis espace</small></Show></div>}</Show>
     </div>}</Show>
     <Show when={menuTarget()}>{rect => <div class="block-menu-target" style={{ left: `${rect().left}px`, top: `${rect().top}px`, width: `${rect().width}px`, height: `${rect().height}px` }}/>}</Show>
@@ -860,11 +862,11 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
         <MenuDivider/>
         <div class="transform-options"><For each={filteredBlocks().filter(b => !['Séparateur', 'Tableau', 'Table des matières', 'Image'].includes(b.label) && !b.id.startsWith('columns'))}>{item => <MenuItem icon={item.icon()} disabled={!canTransform(item.label)} title={!canTransform(item.label) ? cannotTransform(item.label) : undefined} onClick={() => transformBlock(item.label, item.action)}>{item.label}</MenuItem>}</For></div>
       </>}>
-        <MenuItem icon={<Trash2 size={16}/>} onClick={() => { const tr = removeBlock(editor.state, position().pos); if (tr) { editor.view.dispatch(tr); editor.commands.focus(); } closeBlockMenu(); }}>Supprimer</MenuItem>
+        <MenuItem icon={<Trash2 size={16}/>} onClick={() => { const tr = removeBlock(editor.state, position().pos); if (tr) { editor.view.dispatch(tr); editor.view.focus(); } closeBlockMenu(); }}>Supprimer</MenuItem>
         {/* A block of a column (or a whole row): one item per column of its row, named by its first words. */}
         <Show when={editor.state.doc.nodeAt(position().pos)?.type.name === 'columns' ? { pos: position().pos, node: editor.state.doc.nodeAt(position().pos)! } : columnAt(editor.state, position().pos + 1)?.row}>{row => {
           const starts: number[] = []; row().node.forEach((_, offset) => starts.push(row().pos + 1 + offset));
-          return <For each={starts}>{(start, index) => <MenuItem icon={<Columns2 size={16}/>} title={editor.state.doc.nodeAt(start)?.textContent.slice(0, 60)} onClick={() => { const tr = removeColumn(editor.state, start + 1); if (tr) editor.view.dispatch(tr); closeBlockMenu(); editor.commands.focus(); }}>{`Supprimer la colonne ${index() + 1}`}</MenuItem>}</For>;
+          return <For each={starts}>{(start, index) => <MenuItem icon={<Columns2 size={16}/>} title={editor.state.doc.nodeAt(start)?.textContent.slice(0, 60)} onClick={() => { const tr = removeColumn(editor.state, start + 1); if (tr) editor.view.dispatch(tr); closeBlockMenu(); editor.view.focus(); }}>{`Supprimer la colonne ${index() + 1}`}</MenuItem>}</For>;
         }}</Show>
         <MenuItem icon={<Copy size={16}/>} shortcut={`${modKey}+D`} onClick={() => { duplicateBlock(position().pos); closeBlockMenu(); }}>Dupliquer</MenuItem>
         <MenuItem icon={<Repeat2 size={16}/>} submenu onClick={() => setTransform(true)}>Transformer en</MenuItem>
@@ -889,25 +891,27 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
         <button type="button" onClick={() => { setLinkDraft({ ...draft(), value: '' }); saveLink(); }}>Supprimer le lien</button>
       </Show>
     </form></>}</Show>
-    <Show when={dateEdit() && dateNode()}><div class="dismiss-layer" onClick={() => { setDateEdit(undefined); editor.commands.focus(); }}/><Menu label="Modifier la date" class="date-popover" style={{ position: 'fixed', left: `${dateEdit()!.x}px`, top: `${dateEdit()!.y}px` }}>
+    <Show when={dateEdit() && dateNode()}><div class="dismiss-layer" onClick={() => { setDateEdit(undefined); editor.view.focus(); }}/><Menu label="Modifier la date" class="date-popover" style={{ position: 'fixed', left: `${dateEdit()!.x}px`, top: `${dateEdit()!.y}px` }}>
       <label class="date-field"><CalendarDays size={16}/><input type="date" aria-label="Date" value={(dateNode()!.attrs.date as string).slice(0, 10)} onInput={e => e.currentTarget.value && updateDate({ day: e.currentTarget.value })}/></label>
       <Show when={dateNode()!.attrs.reminder}><label class="date-field"><AlarmClock size={16}/><input type="time" aria-label="Heure du rappel" value={(dateNode()!.attrs.date as string).slice(11, 16)} onInput={e => e.currentTarget.value && updateDate({ time: e.currentTarget.value })}/></label></Show>
       <MenuDivider/>
       <Switch checked={!!dateNode()!.attrs.reminder} onChange={reminder => updateDate({ reminder })}>Rappel</Switch>
       <MenuItem icon={<Trash2 size={16}/>} onClick={() => { const edit = dateEdit()!; editor.chain().focus().deleteRange({ from: edit.pos, to: edit.pos + 1 }).run(); setDateEdit(undefined); }}>Supprimer</MenuItem>
     </Menu></Show>
-    <Show when={pagePicker()}>{picker => <><div class="dismiss-layer" onClick={() => { setPagePicker(undefined); editor.commands.focus(); }}/><Menu label={({ link: 'Lien vers une page', move: 'Déplacer vers', view: 'Vue liée de base de données' })[picker().purpose]} class="page-picker" style={{ position: 'fixed', left: `${picker().x}px`, top: `${picker().y}px` }} onKeyDown={e => { if (e.key !== 'Enter') return; if (pickerPages()[0]) { e.preventDefault(); void pickPage(pickerPages()[0]); } else if (picker().purpose === 'move') { e.preventDefault(); void moveToNewPage(); } }}>
+    <Show when={pagePicker()}>{picker => <><div class="dismiss-layer" onClick={() => { setPagePicker(undefined); editor.view.focus(); }}/><Menu label={({ link: 'Lien vers une page', move: 'Déplacer vers', view: 'Vue liée de base de données' })[picker().purpose]} class="page-picker" style={{ position: 'fixed', left: `${picker().x}px`, top: `${picker().y}px` }} onKeyDown={e => { if (e.key !== 'Enter') return; if (pickerPages()[0]) { e.preventDefault(); void pickPage(pickerPages()[0]); } else if (picker().purpose === 'move') { e.preventDefault(); void moveToNewPage(); } }}>
       <MenuSearch autofocus label="Rechercher une page" placeholder={({ link: 'Lien vers une page…', move: 'Déplacer le bloc vers…', view: 'Choisir une base de données…' })[picker().purpose]} value={picker().query} onInput={query => setPagePicker({ ...picker(), query })}/>
       <For each={pickerPages()}>{page => <MenuItem icon={<span>{page.icon || '📄'}</span>} onClick={() => void pickPage(page)}>{page.title || 'Sans titre'}</MenuItem>}</For>
       <Show when={!pickerPages().length && picker().purpose !== 'move'}><p class="empty-message">Aucune page trouvée.</p></Show>
       {/* A new sub-page of this one, named by the search, receives the block (Notion's « Nouvelle page » in Move to). */}
       <Show when={picker().purpose === 'move'}><MenuItem icon={<Plus size={16}/>} onClick={() => void moveToNewPage()}>{picker().query.trim() ? `Nouvelle page « ${picker().query.trim()} »` : 'Nouvelle page'}</MenuItem></Show>
     </Menu></>}</Show>
-    <Show when={emojiAt()}>{position => <><div class="dismiss-layer" onClick={() => { setEmojiAt(undefined); editor.commands.focus(); }}/><EmojiPicker label="Insérer un emoji" style={{ position: 'fixed', left: `${position().x}px`, top: `${position().y}px` }} onPick={emoji => { setEmojiAt(undefined); editor.chain().focus().insertContent(emoji).run(); }}/></>}</Show>
-    <Show when={mediaDraft()}>{draft => <MediaDialog kind={draft().kind} onClose={() => { setMediaDraft(undefined); editor.commands.focus(); }} onSubmit={result => { const { kind, pos, replace } = draft(); setMediaDraft(undefined); insertMedia(kind, pos, result, replace); }}/>}</Show>
-    <Show when={ready() && (revision(), editor?.isActive('table'))}><div class="table-tools" role="toolbar" aria-label="Modifier le tableau">
+    <Show when={emojiAt()}>{position => <><div class="dismiss-layer" onClick={() => { setEmojiAt(undefined); editor.view.focus(); }}/><EmojiPicker label="Insérer un emoji" style={{ position: 'fixed', left: `${position().x}px`, top: `${position().y}px` }} onPick={emoji => { setEmojiAt(undefined); editor.chain().focus().insertContent(emoji).run(); }}/></>}</Show>
+    <Show when={mediaDraft()}>{draft => <MediaDialog kind={draft().kind} onClose={() => { setMediaDraft(undefined); editor.view.focus(); }} onSubmit={result => { const { kind, pos, replace } = draft(); setMediaDraft(undefined); insertMedia(kind, pos, result, replace); }}/>}</Show>
+    <Show when={ready() && props.editable && (revision(), editor?.isActive('table'))}><div class="table-tools" role="toolbar" aria-label="Modifier le tableau">
       <button onMouseDown={e => e.preventDefault()} onClick={() => editor.chain().focus().addRowAfter().run()}><Plus size={13}/>Ligne</button>
       <button onMouseDown={e => e.preventDefault()} onClick={() => editor.chain().focus().addColumnAfter().run()}><Plus size={13}/>Colonne</button>
+      <For each={[['row', -1, '↑', 'Monter la ligne'], ['row', 1, '↓', 'Descendre la ligne'], ['column', -1, '←', 'Déplacer la colonne à gauche'], ['column', 1, '→', 'Déplacer la colonne à droite']] as const}>{([axis, direction, arrow, label]) =>
+        <button aria-label={label} title={label} onMouseDown={e => e.preventDefault()} onClick={() => { const tr = moveInTable(editor.state, axis, direction); if (tr) editor.view.dispatch(tr); editor.view.focus(); }}>{arrow}</button>}</For>
       <button onMouseDown={e => e.preventDefault()} onClick={() => editor.chain().focus().toggleHeaderRow().run()}>Ligne d’en-tête</button>
       <button onMouseDown={e => e.preventDefault()} onClick={() => editor.chain().focus().toggleHeaderColumn().run()}>Colonne d’en-tête</button>
       <button onMouseDown={e => e.preventDefault()} onClick={() => editor.chain().focus().deleteRow().run()}>Supprimer la ligne</button>

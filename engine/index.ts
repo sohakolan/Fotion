@@ -35,6 +35,7 @@ export { PageMention, mentionQuery } from './document/page-mention';
 export { Toggle, ToggleSummary } from './document/blocks';
 export { TableOfContents } from './document/table-of-contents';
 export { tableExtension } from './document/table';
+export { moveInTable } from './operations/table-move';
 export { imageExtension } from './document/image';
 export { TextColor, textColors, colorId, type ColorId } from './document/colors';
 export { readZip, writeZip, withoutNotionId } from './pages/zip';

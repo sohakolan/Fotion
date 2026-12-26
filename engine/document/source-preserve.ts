@@ -19,14 +19,18 @@ export function readSources(editor: Editor, markdown: string): SourceMap {
   if (!manager) return map;
   let tokens: Token[];
   try { tokens = manager.createLexer().lex(markdown); } catch { return map; }
-  const doc = editor.state.doc, blocks: { token: Token; after: string }[] = [];
+  const doc = editor.state.doc, blocks: { token: Token; raw: string; after: string }[] = [];
   for (const token of tokens) {
     if (token.type === 'space') { if (blocks.length) blocks[blocks.length - 1].after += token.raw; continue; }
-    blocks.push({ token, after: '' });
+    // Some tokens (task lists) take the blank lines above them: those belong to the separator, or changing the block
+    // above would write them twice.
+    const lead = blocks.length ? /^\n*/.exec(token.raw)![0] : '';
+    if (lead) blocks[blocks.length - 1].after += lead;
+    blocks.push({ token, raw: token.raw.slice(lead.length), after: '' });
   }
   // Walk the document alongside the tokens: blank lines in the file may have become empty paragraphs, skipped here.
   let at = 0, previous: Source | undefined;
-  for (const [position, { token, after }] of blocks.entries()) {
+  for (const [position, { token, raw, after }] of blocks.entries()) {
     let parsed: unknown[];
     try { parsed = manager.parseTokens([token], true); } catch { previous = undefined; continue; }
     // Read alone, a heading or a list gets an empty paragraph after it (room to type): not part of the block.
@@ -42,7 +46,7 @@ export function readSources(editor: Editor, markdown: string): SourceMap {
     } catch { /* not a node of this schema */ }
     if (!node) { previous = undefined; continue; }
     // marked keeps a block's own line ending in its raw; it belongs with the separator.
-    const text = token.raw.replace(/\s+$/, ''), source: Source = { text, after: token.raw.slice(text.length) + after, last: position === blocks.length - 1, ...(group.length ? { group } : {}) };
+    const text = raw.replace(/\s+$/, ''), source: Source = { text, after: raw.slice(text.length) + after, last: position === blocks.length - 1, ...(group.length ? { group } : {}) };
     if (previous) previous.next = node;
     map.set(node, source); previous = source;
     for (const covered of group) map.set(covered, { text: '', after: '', last: false, coveredBy: node });

@@ -3133,3 +3133,106 @@ test('the alternative text of an image is written in its Markdown (FN-117)', asy
   await image.hover(); await open.click(); await field.fill('Abandonné'); await page.keyboard.press('Escape');
   await expect(field).toBeHidden(); await expect(image).toHaveAttribute('alt', 'Drapeau vert');
 });
+
+const gripOf = async (page: Page, block: ReturnType<Page['locator']>) => { await block.hover(); const box = (await page.getByRole('button', { name: 'Déplacer ou modifier le bloc', exact: true }).boundingBox())!; return { x: box.x + box.width / 2, y: box.y + box.height / 2 }; };
+
+test('the handle follows the block under the pointer, a click opens its menu, a drag starts after a few pixels and Escape cancels it (FN-089 to FN-092, FN-097)', async ({ page }) => {
+  await createDocument(page, 'Premier\n\nDeuxième\n\nTroisième');
+  const lines = page.locator('.prose > p'), controls = page.locator('.block-controls'), preview = page.locator('.block-drag-preview'), marker = page.locator('.block-drop-line'), menu = page.locator('.block-menu');
+  const resting = await lines.nth(1).boundingBox();
+  for (const n of [0, 1, 2]) {
+    const grip = await gripOf(page, lines.nth(n)), box = (await lines.nth(n).boundingBox())!;
+    await expect(controls).toHaveCount(1); expect(grip.y).toBeGreaterThan(box.y - 4); expect(grip.y).toBeLessThan(box.y + box.height + 4); expect(grip.x).toBeLessThan(box.x);
+  }
+  expect(await lines.nth(1).boundingBox()).toEqual(resting);
+  // Two pixels are a click.
+  let grip = await gripOf(page, lines.first());
+  await page.mouse.move(grip.x, grip.y); await page.mouse.down(); await page.mouse.move(grip.x + 2, grip.y + 2); await expect(preview).toHaveCount(0); await page.mouse.up();
+  await expect(menu).toBeVisible(); await page.keyboard.press('Escape'); await expect(menu).toHaveCount(0);
+  const order = async (...expected: string[]) => { await expect(lines).toHaveText(expected); await expect(preview).toHaveCount(0); await expect(marker).toHaveCount(0); };
+  const hold = async (from: number, to: number, bottom: boolean) => {
+    grip = await gripOf(page, lines.nth(from)); const box = (await lines.nth(to).boundingBox())!;
+    await page.mouse.move(grip.x, grip.y); await page.mouse.down(); await page.mouse.move(box.x + 60, bottom ? box.y + box.height - 3 : box.y + 3, { steps: 8 });
+    const line = (await marker.boundingBox())!, edge = bottom ? box.y + box.height : box.y;
+    expect(Math.abs(line.y - edge)).toBeLessThan(8); expect(Math.abs(line.x - box.x)).toBeLessThan(4);
+  };
+  await hold(0, 2, true); await expect(preview).toContainText('Premier'); expect((await preview.boundingBox())!.height).toBeLessThan(60);
+  await page.keyboard.press('Escape'); await order('Premier', 'Deuxième', 'Troisième'); await page.mouse.up(); await order('Premier', 'Deuxième', 'Troisième'); await expect(menu).toHaveCount(0);
+  for (const type of ['blur', 'pointercancel']) { await hold(0, 2, true); await page.evaluate(name => window.dispatchEvent(new Event(name)), type); await page.mouse.up(); await order('Premier', 'Deuxième', 'Troisième'); }
+  await hold(2, 0, false); await page.mouse.up(); await order('Troisième', 'Premier', 'Deuxième');
+  await hold(0, 1, true); await page.mouse.up(); await order('Premier', 'Troisième', 'Deuxième');
+});
+
+test('one item leaves its list for another one, with its content, by pointer and by keyboard (FN-093, FN-094, FN-112)', async ({ page }) => {
+  await createDocument(page, '- un\n- **deux**\n  - dedans\n- trois\n\nEntre\n\n- [x] faite\n- [ ] à faire');
+  const items = page.locator('.prose li'), drop = async (from: ReturnType<Page['locator']>, to: ReturnType<Page['locator']>) => {
+    const grip = await gripOf(page, from), box = (await to.boundingBox())!;
+    await page.mouse.move(grip.x, grip.y); await page.mouse.down(); await page.mouse.move(box.x + 40, box.y + box.height - 3, { steps: 10 }); await page.mouse.up();
+  };
+  await drop(items.filter({ hasText: 'un' }).first().locator('p').first(), items.filter({ hasText: 'trois' }).locator('p').first());
+  await expect.poll(() => contentOf(page)).toBe('- **deux**\n  - dedans\n- trois\n- un\n\nEntre\n\n- [x] faite\n- [ ] à faire');
+  await drop(items.filter({ hasText: 'faite' }).locator('p').first(), items.filter({ hasText: 'à faire' }).locator('p').first());
+  await expect.poll(() => contentOf(page)).toBe('- **deux**\n  - dedans\n- trois\n- un\n\nEntre\n\n- [ ] à faire\n- [x] faite');
+  await drop(items.filter({ hasText: 'deux' }).first().locator('p').first(), items.filter({ hasText: 'faite' }).locator('p').first());
+  await expect.poll(() => contentOf(page)).toMatch(/^- trois\n- un\n\nEntre\n\n- \[ \] à faire\n- \[x\] faite\n(- \[ \]|\n?-) \*\*deux\*\*\n  - dedans$/);
+  await items.filter({ hasText: 'trois' }).locator('p').click({ position: { x: 4, y: 12 } }); await page.waitForTimeout(150); await press(page, 'ControlOrMeta+Shift+ArrowDown');
+  await expect.poll(() => contentOf(page)).toMatch(/^- un\n- trois\n\nEntre/);
+  await press(page, 'ControlOrMeta+Shift+ArrowUp'); await expect.poll(() => contentOf(page)).toMatch(/^- trois\n- un\n\nEntre/);
+  await page.locator('.prose > p', { hasText: 'Entre' }).click({ position: { x: 4, y: 12 } }); await page.waitForTimeout(150); await press(page, 'ControlOrMeta+Shift+ArrowUp');
+  await expect.poll(() => contentOf(page)).toMatch(/Entre\n\n- (trois\n- )?un/);
+});
+
+test('a block held near an edge scrolls the page, and is dropped where the page stopped (FN-098)', async ({ page }) => {
+  await createDocument(page, Array.from({ length: 80 }, (_, i) => `Ligne ${i + 1}`).join('\n\n'));
+  const lines = page.locator('.prose > p'), scroller = page.locator('.main-scroll'), top = () => scroller.evaluate(node => node.scrollTop);
+  const grip = await gripOf(page, lines.first()), box = (await scroller.boundingBox())!;
+  await page.mouse.move(grip.x, grip.y); await page.mouse.down(); await page.mouse.move(600, box.y + box.height - 8, { steps: 8 });
+  await expect.poll(top).toBeGreaterThan(400);
+  await page.mouse.move(600, box.y + box.height / 2); await page.waitForTimeout(100);
+  const stopped = await top(); await page.waitForTimeout(300); expect(await top()).toBe(stopped);
+  await page.mouse.up();
+  await expect(lines.first()).toHaveText('Ligne 2'); await expect(lines.filter({ hasText: /^Ligne 1$/ })).toBeInViewport(); await expect(lines).toHaveCount(80);
+});
+
+test('a simple table: rows and columns added, moved and removed, headers staying first, a range of cells emptied (FN-074)', async ({ page }) => {
+  await createDocument(page, 'Avant.\n\n| Nom | Prix |\n| --- | --- |\n| Pain | **2** |\n| Lait | 1 |\n\nFin.');
+  const table = page.locator('.prose table'), bar = page.getByRole('toolbar', { name: 'Modifier le tableau' }), tool = (name: string) => bar.getByRole('button', { name, exact: true }), cell = (text: string) => table.locator('th, td').filter({ hasText: text }).first();
+  const markdown = async () => (await contentOf(page)).replace(/ +\|/g, ' |').replace(/-+/g, '-').replace('Avant.\n\n', '');
+  await expect(bar).toHaveCount(0);
+  await cell('Pain').click(); await expect(bar).toBeVisible(); await tool('Descendre la ligne').click();
+  await expect.poll(markdown).toBe('| Nom | Prix |\n| - | - |\n| Lait | 1 |\n| Pain | **2** |\n\nFin.');
+  // The caret followed its cell; at the edge nothing moves.
+  await tool('Descendre la ligne').click(); await page.keyboard.press('End'); await page.waitForTimeout(100); await page.keyboard.type(' complet');
+  await tool('Déplacer la colonne à droite').click();
+  await expect.poll(markdown).toBe('| Prix | Nom |\n| - | - |\n| 1 | Lait |\n| **2** | Pain complet |\n\nFin.');
+  // A row moved above the header row becomes the header row.
+  await cell('Lait').click(); await page.waitForTimeout(100); await tool('Monter la ligne').click();
+  await expect(table.locator('th')).toHaveText(['1', 'Lait']); await expect.poll(markdown).toBe('| 1 | Lait |\n| - | - |\n| Prix | Nom |\n| **2** | Pain complet |\n\nFin.');
+  await page.keyboard.press('ControlOrMeta+z'); await expect(table.locator('th')).toHaveText(['Prix', 'Nom']);
+  await page.screenshot({ path: test.info().outputPath('table-tools.png') });
+  await cell('Pain').click(); await page.waitForTimeout(100); await tool('Ligne').click(); await expect(table.locator('tr')).toHaveCount(4);
+  await tool('Colonne').click(); await expect(table.locator('tr').first().locator('th')).toHaveCount(3);
+  await page.waitForTimeout(100); await tool('Supprimer la ligne').click(); await expect(table.locator('tr')).toHaveCount(3);
+  // Tab walks the cells; a range drawn with the mouse is emptied at once, the table staying whole.
+  await cell('Prix').click(); await page.waitForTimeout(100); await page.keyboard.press('Tab'); await page.keyboard.type('Article'); await expect(cell('Article')).toBeVisible();
+  const from = (await cell('Lait').boundingBox())!, to = (await table.locator('td').first().boundingBox())!;
+  await page.mouse.move(from.x + 10, from.y + 10); await page.mouse.down(); await page.mouse.move(to.x + 10, to.y + 10, { steps: 6 }); await page.mouse.up();
+  await expect(table.locator('.selectedCell')).toHaveCount(2); await page.keyboard.press('Backspace');
+  await expect(table).not.toContainText('Lait'); await expect(table.locator('tr')).toHaveCount(3);
+});
+
+test('changing a block above a task list keeps one blank line between them', async ({ page }) => {
+  await createDocument(page, 'Avant\n\n- [ ] tâche\n\nEntre\n\n- puce\n\n\nFin');
+  await page.locator('.prose > p').first().click(); await press(page, 'End'); await page.keyboard.type(' !');
+  await expect.poll(() => contentOf(page)).toBe('Avant !\n\n- [ ] tâche\n\nEntre\n\n- puce\n\n\nFin');
+});
+
+test('a locked page offers no tool that changes it, by selection or in a table', async ({ page }) => {
+  const made = await makePage(page, { title: 'Page verrouillée', content: 'Premier mot\n\n| A | B |\n| --- | --- |\n| 1 | 2 |', locked: true });
+  await page.goto('/#' + made.id); await page.locator('.prose td').first().click(); await page.waitForTimeout(200);
+  await expect(page.getByRole('toolbar', { name: 'Modifier le tableau' })).toHaveCount(0);
+  await page.locator('.prose > p').first().dblclick({ position: { x: 12, y: 12 } }); await page.waitForTimeout(200);
+  await expect.poll(() => page.evaluate(() => getSelection()!.toString().trim())).toBe('Premier');
+  await expect(page.getByRole('toolbar', { name: 'Mise en forme' })).toHaveCount(0);
+  await press(page, 'ControlOrMeta+b', 'x', 'Backspace'); await page.waitForTimeout(700); expect(await contentOf(page)).toBe(made.content);
+});

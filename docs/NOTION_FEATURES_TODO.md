@@ -102,7 +102,7 @@ Format FotionMark : [vocabulaire v1](FOTIONMARK_TODO.md#06-vocabulaire-v1-exista
 - [x] **FN-071** Titres dépliants H1/H2/H3.
 - [ ] **FN-072** [PARTIEL] Blocs de code : compléter langues, coloration syntaxique, copie et retour à la ligne.
 - [x] **FN-073** Équations mathématiques en bloc et en ligne avec édition et erreurs lisibles.
-- [ ] **FN-074** [PARTIEL] Tableaux simples : compléter en-têtes, déplacements et sélection des cellules.
+- [x] **FN-074** Tableaux simples : compléter en-têtes, déplacements et sélection des cellules : lignes et colonnes ajoutées, supprimées et déplacées d’un cran, les en-têtes gardant leur place ; une plage de cellules tirée à la souris se vide d’un coup ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [ ] **FN-075** [PARTIEL] Colonnes de contenu avec création par dépôt latéral.
 - [ ] **FN-076** [PARTIEL] Redimensionnement, réorganisation et suppression des colonnes.
 - [x] **FN-077** Table des matières liée aux titres et mise à jour après renommage.
@@ -122,16 +122,16 @@ Format FotionMark : [vocabulaire v1](FOTIONMARK_TODO.md#06-vocabulaire-v1-exista
 
 Références : [S01](NOTION_REFERENCE.md#s01), [S04](NOTION_REFERENCE.md#s04), [S02](NOTION_REFERENCE.md#s02).
 
-- [ ] **FN-089** [PARTIEL] Afficher + et poignée uniquement sur le bloc visé, sans déplacer le contenu.
-- [ ] **FN-090** [PARTIEL] Distinguer clic sur poignée et début de déplacement par un seuil de mouvement.
-- [ ] **FN-091** [PARTIEL] Afficher un aperçu compact du bloc et un repère d’insertion précis.
-- [ ] **FN-092** [PARTIEL] Déposer un bloc avant ou après un autre bloc.
-- [ ] **FN-093** [PARTIEL] Déplacer une ligne de liste sans déplacer toute la liste.
-- [ ] **FN-094** [PARTIEL] Transférer un élément entre listes et préserver son contenu.
+- [x] **FN-089** Afficher + et poignée uniquement sur le bloc visé, sans déplacer le contenu ([scénario navigateur](../tests/e2e/editor.spec.ts)).
+- [x] **FN-090** Distinguer clic sur poignée et début de déplacement par un seuil de mouvement : 6 pixels ([scénario navigateur](../tests/e2e/editor.spec.ts)).
+- [x] **FN-091** Afficher un aperçu compact du bloc et un repère d’insertion précis ([scénario navigateur](../tests/e2e/editor.spec.ts)).
+- [x] **FN-092** Déposer un bloc avant ou après un autre bloc ([scénario navigateur](../tests/e2e/editor.spec.ts)).
+- [x] **FN-093** Déplacer une ligne de liste sans déplacer toute la liste ([scénario navigateur](../tests/e2e/editor.spec.ts)).
+- [x] **FN-094** Transférer un élément entre listes et préserver son contenu : gras, sous-éléments et état coché compris ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [x] **FN-095** Conserver les marques de texte et l’état coché lors des déplacements testés.
 - [x] **FN-096** Faire d’un déplacement une seule étape d’annulation.
-- [ ] **FN-097** [PARTIEL] Annuler un déplacement avec Échap, perte de focus et annulation de pointeur.
-- [ ] **FN-098** [PARTIEL] Défiler automatiquement à l’approche des bords.
+- [x] **FN-097** Annuler un déplacement avec Échap, perte de focus et annulation de pointeur ([scénario navigateur](../tests/e2e/editor.spec.ts)).
+- [x] **FN-098** Défiler automatiquement à l’approche des bords ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [x] **FN-099** Déplacer une sélection de plusieurs blocs dans l’ordre initial : glisser ⋮⋮ d’un bloc sélectionné emporte toute la sélection, déposée avant ou après un autre bloc, dans son ordre, et reste sélectionnée (`moveSelectionTo`, test unitaire ; [scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [ ] **FN-100** [PARTIEL] Déposer à l’intérieur d’une liste dépliante, citation, encadré ou colonne : le milieu d’un encadré, d’une citation ou d’une liste dépliante (hors quart haut et bas) est surligné et prend le bloc à la fin de son contenu (`dropInside`, test unitaire ; [scénario navigateur](../tests/e2e/editor.spec.ts)) ; au-dessus d’une colonne, le bloc va à la fin de cette colonne (le bord extérieur de la rangée ajoute toujours une colonne) ; reste le choix de la position exacte à l’intérieur.
 - [x] **FN-101** Ouvrir automatiquement une cible repliée après un survol prolongé : pendant le glisser d’une page dans la barre latérale, une page repliée qui a des sous-pages, survolée en son milieu 0,7 s, se déplie ; on peut alors déposer parmi ses sous-pages ([scénario navigateur](../tests/e2e/editor.spec.ts)). Le même comportement pour les blocs repliés de l’éditeur reste à faire.
@@ -140,12 +140,12 @@ Références : [S01](NOTION_REFERENCE.md#s01), [S04](NOTION_REFERENCE.md#s04), [
 - [x] **FN-104** Déplacer/copier des blocs entre pages via la barre latérale : un bloc glissé par ⋮⋮ sur une page de la barre latérale (rangée surlignée) part à la fin de cette page ; il ne quitte la page d’origine qu’une fois la destination enregistrée ([scénario navigateur](../tests/e2e/editor.spec.ts)). ⌥/Alt maintenu au relâchement copie le bloc au lieu de le déplacer ; une sélection de plusieurs blocs part entière, dans son ordre.
 - [x] **FN-105** Faire glisser une pièce jointe depuis le système de fichiers.
 - [x] **FN-106** Déposer une image du presse-papiers ou d’un autre navigateur.
-- [ ] **FN-107** [PARTIEL] Réordonner et imbriquer des pages dans la barre latérale.
+- [x] **FN-107** Réordonner et imbriquer des pages dans la barre latérale ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [x] **FN-108** Gérer le dépôt sur les favoris et la corbeille avec un résultat explicite : une page de l’arborescence déposée sur « Corbeille » y part (notification « « Titre » déplacée dans la corbeille » avec « Annuler ») ; déposée sur l’en-tête Favoris, elle y est ajoutée (« ajoutée aux favoris », ou « déjà dans les favoris ») ; la cible survolée est surlignée ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [ ] **FN-109** Vérifier souris, pavé tactile, stylet et interactions tactiles.
 - [ ] **FN-110** Gérer zoom navigateur, redimensionnement et défilement imbriqué pendant le déplacement.
 - [x] **FN-111** Empêcher les pertes de contenu en cas de modification concurrente du document pendant un drag : chaque dépôt (avant/après, sélection, imbrication, colonnes) vérifie que le bloc tenu et la cible sont toujours ceux du document ; si le document a changé entre-temps, rien ne bouge — `dropIntoColumns` ne vérifiait que les positions et pouvait déplacer un autre bloc ([test unitaire](../tests/unit/columns.test.ts)).
-- [ ] **FN-112** [PARTIEL] Fournir des commandes clavier de déplacement équivalentes.
+- [x] **FN-112** Fournir des commandes clavier de déplacement équivalentes : ⌘/Ctrl+Maj+↑/↓ pour un bloc, un élément de liste ou une sélection de blocs ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 
 ## 06. Médias et pièces jointes — P1
 
