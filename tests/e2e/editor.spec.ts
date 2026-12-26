@@ -1419,14 +1419,14 @@ test('a block dropped in the middle of a callout goes inside it', async ({ page 
   expect(content.trim()).toBe('> [!NOTE]\n> Première ligne\n>\n> Deuxième ligne\n>\n> Troisième ligne\n>\n> À ranger');
 });
 
-test('a block dropped over a column goes to the end of that column', async ({ page }) => {
+test('a block dropped on the lower half of a block of a column goes below it', async ({ page }) => {
   const created = await createDocument(page, '::::columns\n:::column\nGauche\n:::\n:::column\nDroite\n:::\n::::\n\nMobile');
   await page.locator('.prose > p', { hasText: 'Mobile' }).hover();
   const grip = (await page.getByRole('button', { name: 'Déplacer ou modifier le bloc', exact: true }).boundingBox())!;
   const left = (await page.locator('.prose .fm-column').first().boundingBox())!;
   await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2); await page.mouse.down();
-  await page.mouse.move(left.x + left.width / 2, left.y + left.height / 2, { steps: 12 });
-  await expect(page.locator('.block-drop-line.inside')).toBeVisible();
+  await page.mouse.move(left.x + left.width / 2, left.y + left.height * 0.7, { steps: 12 });
+  await expect(page.locator('.block-drop-line')).toBeVisible();
   await page.mouse.up();
   await expect(page.locator('.prose .fm-column').first().locator('p')).toHaveText(['Gauche', 'Mobile']);
   await expect(page.locator('.save-status')).toHaveText('Enregistré');
@@ -3285,4 +3285,60 @@ test('a file whose name has spaces is imported as a block that shows it', async 
   await expect(page.locator('.prose .fm-pdf .media-download')).toHaveText('Télécharger Mon-rapport-100-1.pdf');
   await expect.poll(() => contentOf(page)).toMatch(/^::pdf\{src=attachments\/[a-f0-9]{12}-Mon-rapport-100-1\.pdf\}$/);
   await page.reload(); await expect(page.locator('.prose .fm-pdf iframe')).toHaveCount(1);
+});
+
+test('blocks go to an exact place in a column, columns change places by dragging and by the menu (FN-075, FN-076, FN-100)', async ({ page }) => {
+  await createDocument(page, '::::columns\n:::column\nUn\n\nDeux\n:::\n:::column\nTrois\n:::\n::::\n\nMobile\n\nFin');
+  const text = (value: string) => page.locator('.prose').getByText(value, { exact: true }), row = (...cells: string[]) => `::::columns\n${cells.map(cell => `:::column\n${cell}\n:::`).join('\n')}\n::::`;
+  const drag = async (from: string, x: number, y: number, marker: string) => {
+    const grip = await gripOf(page, text(from)); await page.mouse.move(grip.x, grip.y); await page.mouse.down(); await page.mouse.move(x, y, { steps: 12 });
+    await expect(page.locator(marker)).toBeVisible(); await page.screenshot({ path: test.info().outputPath(`${from}.png`) }); await page.mouse.up();
+  };
+  let box = (await text('Deux').boundingBox())!;
+  await drag('Mobile', box.x + 60, box.y + 5, '.block-drop-line:not(.vertical):not(.inside)');
+  await expect.poll(() => contentOf(page)).toBe(`${row('Un\n\nMobile\n\nDeux', 'Trois')}\n\nFin`);
+  // Out of the row again, then into the gap: a third column in the middle.
+  box = (await text('Trois').boundingBox())!;
+  await drag('Mobile', box.x - 23, box.y + 10, '.block-drop-line.vertical');
+  await expect.poll(() => contentOf(page)).toBe(`${row('Un\n\nDeux', 'Mobile', 'Trois')}\n\nFin`);
+  // The empty part of a short column takes the block at its end; the column left empty goes.
+  box = (await text('Trois').boundingBox())!; const tall = (await text('Deux').boundingBox())!;
+  await drag('Mobile', box.x + 40, tall.y + tall.height - 4, '.block-drop-line.inside');
+  await expect.poll(() => contentOf(page)).toBe(`${row('Un\n\nDeux', 'Trois\n\nMobile')}\n\nFin`);
+  await gripOf(page, text('Trois')); await page.getByRole('button', { name: 'Déplacer ou modifier le bloc', exact: true }).click();
+  const menu = page.locator('.block-menu'); await expect(menu.getByRole('menuitem', { name: 'Déplacer la colonne à droite' })).toHaveCount(0);
+  await menu.getByRole('menuitem', { name: 'Déplacer la colonne à gauche' }).click();
+  await expect.poll(() => contentOf(page)).toBe(`${row('Trois\n\nMobile', 'Un\n\nDeux')}\n\nFin`);
+  await press(page, 'ControlOrMeta+z'); await expect.poll(() => contentOf(page)).toBe(`${row('Un\n\nDeux', 'Trois\n\nMobile')}\n\nFin`);
+});
+
+test('the edge between two columns: a click writes nothing, Escape cancels', async ({ page }) => {
+  const source = '::::columns\n:::column\nGauche\n:::\n:::column\nDroite\n:::\n::::'; await createDocument(page, source);
+  const first = page.locator('.prose .fm-column').first(), box = (await first.boundingBox())!, x = box.x + box.width + 23, y = box.y + box.height / 2;
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.up();
+  await page.mouse.down(); await page.mouse.move(x + 100, y, { steps: 5 }); expect((await first.boundingBox())!.width).toBeGreaterThan(box.width + 60);
+  await page.keyboard.press('Escape'); expect(Math.round((await first.boundingBox())!.width)).toBe(Math.round(box.width)); await page.mouse.up();
+  await page.waitForTimeout(700); expect(await contentOf(page)).toBe(source);
+});
+
+test('an image is resized under the pointer, in the page and in a column, and aligned (FN-116)', async ({ page }) => {
+  await page.route('https://exemple.fr/**', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600"><rect width="1200" height="600" fill="#0b6e4f"/></svg>' }));
+  await createDocument(page, 'Avant\n\n![Page](https://exemple.fr/a.svg)\n\n::::columns\n:::column\n![Colonne](https://exemple.fr/b.svg)\n:::\n:::column\nTexte\n:::\n::::');
+  for (const alt of ['Page', 'Colonne']) {
+    const image = page.locator(`.prose img[alt="${alt}"]`), figure = page.locator('.prose .image-block').filter({ has: page.locator(`img[alt="${alt}"]`) }), edge = figure.locator('.image-resize-right');
+    await image.scrollIntoViewIfNeeded(); await expect.poll(async () => (await image.boundingBox())!.height).toBeGreaterThan(50);
+    const before = (await image.boundingBox())!; await image.hover();
+    const grip = (await edge.boundingBox())!, x = grip.x + grip.width / 2, y = grip.y + grip.height / 2;
+    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(100); expect(Math.round((await image.boundingBox())!.width)).toBe(Math.round(before.width));
+    await page.mouse.down(); await page.mouse.move(x - before.width / 8, y, { steps: 6 });
+    // Centred: both sides come in, the edge stays under the pointer.
+    const during = (await edge.boundingBox())!; expect(Math.abs(during.x + during.width / 2 - (x - before.width / 8))).toBeLessThan(4);
+    await page.keyboard.press('Escape'); expect(Math.round((await image.boundingBox())!.width)).toBe(Math.round(before.width)); await page.mouse.up();
+    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x - before.width / 8, y, { steps: 6 }); await page.mouse.up();
+    await expect.poll(async () => Math.round((await image.boundingBox())!.width / before.width * 100)).toBeGreaterThan(72); expect((await image.boundingBox())!.width / before.width).toBeLessThan(0.78);
+    await image.hover(); await figure.getByRole('button', { name: 'Aligner l’image' }).click(); await expect(figure).toHaveClass(/image-align-left/); await expect.poll(async () => Math.abs((await image.boundingBox())!.x - before.x)).toBeLessThan(3);
+    await figure.getByRole('button', { name: 'Aligner l’image' }).click(); await expect(figure).toHaveClass(/image-align-right/);
+  }
+  await expect(page.locator('.save-status')).toHaveText('Enregistré'); await page.reload();
+  await expect(page.locator('.prose .image-block.image-align-right')).toHaveCount(2);
 });

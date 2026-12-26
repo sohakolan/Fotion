@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { getSchema } from '@tiptap/core';
 import { EditorState } from '@tiptap/pm/state';
 import { documentExtensions } from '../../engine';
-import { removeColumn, removeBlock, columnAt, dropIntoColumns } from '../../engine/operations/columns';
+import { removeColumn, moveColumn, removeBlock, columnAt, dropIntoColumns } from '../../engine/operations/columns';
 const schema = getSchema(documentExtensions());
 const p = (text: string) => schema.nodes.paragraph.create(null, schema.text(text));
 const column = (...texts: string[]) => schema.nodes.column.create(null, texts.map(p));
@@ -101,4 +101,39 @@ test('deleting a block takes an emptied list or column with it, and nothing more
   const item = (text: string) => s.doc.resolve(inside(s, text)).before(s.doc.resolve(inside(s, text)).depth - 1);
   assert.deepEqual(texts(s.apply(removeBlock(s, item('Seule'))!)), ['Avant', 'UnDeux', 'Après']);
   assert.deepEqual(texts(s.apply(removeBlock(s, item('Un'))!)), ['Avant', 'Seule', 'Deux', 'Après']);
+});
+
+test('columns change places with their widths, and a block leaving a column alone takes the column with it', async () => {
+  const { moveBlockTransaction, dropInside } = await import('../../engine/operations/block-move');
+  const cells = (s: EditorState, index = 1) => { const out: string[] = []; s.doc.child(index).forEach(node => out.push(node.textContent)); return out; };
+  const held = (s: EditorState, text: string) => { const pos = s.doc.resolve(inside(s, text)).before(); return { pos, node: s.doc.nodeAt(pos)! }; };
+  const row = (s: EditorState) => ({ pos: s.doc.child(0).nodeSize, node: s.doc.child(1) });
+  const wide = schema.nodes.column.create({ attributes: { width: '60%' } }, [p('A')]);
+  let s = state(wide, column('B'), column('C'));
+  const moved = s.apply(moveColumn(s, inside(s, 'A'), 2)!);
+  assert.deepEqual(cells(moved), ['B', 'C', 'A']); assert.equal(moved.doc.child(1).child(2).attrs.attributes.width, '60%');
+  assert.equal(moveColumn(s, inside(s, 'A'), 0), null); assert.equal(moveColumn(s, inside(s, 'C'), 3), null); assert.equal(moveColumn(s, inside(s, 'Avant'), 1), null);
+  // The only block of a column, dropped in a gap or at an end of its own row: the column moves.
+  assert.deepEqual(cells(s.apply(dropIntoColumns(s, held(s, 'A'), row(s), 2)!)), ['B', 'A', 'C']);
+  assert.equal(dropIntoColumns(s, held(s, 'A'), row(s), 1), null);
+  assert.deepEqual(cells(s.apply(dropIntoColumns(s, held(s, 'Avant'), row(s), 1)!), 0), ['A', 'Avant', 'B', 'C']);
+  // One block among others of a column makes a column of its own.
+  s = state(column('A1', 'A2'), column('B'));
+  assert.deepEqual(cells(s.apply(dropIntoColumns(s, held(s, 'A1'), row(s), 'right')!)), ['A2', 'B', 'A1']);
+  // Leaving a column empties it: it goes, and the other one takes the whole width.
+  const after = s.apply(moveBlockTransaction(s, held(s, 'B'), held(s, 'A1'), true)!);
+  assert.deepEqual(texts(after), ['Avant', 'A1', 'B', 'A2', 'Après']); assert.equal(after.selection.$from.nodeAfter?.textContent, 'B');
+  assert.deepEqual(texts(s.apply(moveBlockTransaction(s, held(s, 'B'), held(s, 'Avant'), false)!)), ['B', 'Avant', 'A1', 'A2', 'Après']);
+  const a = s.doc.child(1).child(0);
+  assert.deepEqual(texts(s.apply(dropInside(s, held(s, 'B'), { pos: row(s).pos + 1, node: a })!)), ['Avant', 'A1', 'A2', 'B', 'Après']);
+  assert.equal(dropInside(s, held(s, 'A2'), { pos: row(s).pos + 1, node: a }), null, 'already at the end');
+  // A list item set aside keeps its list; the block it leaves behind stays whole.
+  const list = schema.nodes.bulletList.create(null, ['Un', 'Deux'].map(text => schema.nodes.listItem.create(null, p(text))));
+  s = EditorState.create({ schema, doc: schema.nodes.doc.create(null, [list, p('Fin')]) });
+  const itemPos = s.doc.resolve(inside(s, 'Deux')).before(2), item = { pos: itemPos, node: s.doc.nodeAt(itemPos)! };
+  const split = s.apply(dropIntoColumns(s, item, { pos: list.nodeSize, node: s.doc.child(1) }, 'right')!);
+  assert.deepEqual(cells(split), ['Fin', 'Deux']); assert.equal(split.doc.child(1).child(1).firstChild!.type.name, 'bulletList'); assert.equal(split.doc.child(0).textContent, 'Un');
+  const beside = s.apply(dropIntoColumns(s, item, { pos: 0, node: list }, 'right')!);
+  assert.deepEqual(cells(beside, 0), ['Un', 'Deux']);
+  for (const next of [moved, after, split, beside]) next.doc.check();
 });

@@ -58,7 +58,7 @@ export const ImageView = imageExtension().extend({
       const controls = document.createElement('div'); controls.className = 'image-controls'; controls.contentEditable = 'false';
       controls.setAttribute('role', 'toolbar'); controls.setAttribute('aria-label', 'Contrôles de l’image');
       const setNodeAttrs = (attrs: Record<string, unknown>) => {
-        const pos = getPos(); if (typeof pos !== 'number') return;
+        const pos = getPos(); if (typeof pos !== 'number' || !editor.isEditable) return;
         const live = editor.state.doc.nodeAt(pos); if (live?.type.name !== 'image') return;
         editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...live.attrs, ...attrs }));
       };
@@ -143,25 +143,28 @@ export const ImageView = imageExtension().extend({
       refresh();
       // Reference resizing: black guides on the left and right edges, width follows the dragged side.
       let dragging: { startX: number; startPx: number; side: 'left' | 'right'; width: number } | undefined;
+      /** The room the image has: the page, or the column, callout… it stands in. */
+      const available = () => { const parent = dom.parentElement; if (!parent) return 720; const style = getComputedStyle(parent); return parent.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) || 720; };
+      const cancelResize = () => { if (!dragging) return; dragging = undefined; dom.classList.remove('image-resizing'); applyWidth(); };
+      const onKey = (event: KeyboardEvent) => { if (dragging && event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cancelResize(); } };
       const onMove = (event: PointerEvent) => {
         if (!dragging) return;
-        const contentWidth = (dom.closest('.prose') as HTMLElement | null)?.clientWidth || 720;
-        const delta = (event.clientX - dragging.startX) * (dragging.side === 'right' ? 1 : -1);
+        // A centred image grows on both sides: twice the way, so that the edge stays under the pointer.
+        const contentWidth = available(), centred = !['left', 'right'].includes(current.attrs.align as string);
+        const delta = (event.clientX - dragging.startX) * (dragging.side === 'right' ? 1 : -1) * (centred ? 2 : 1);
         const width = Math.max(100, Math.min(dragging.startPx + delta, contentWidth));
         dragging.width = width;
         dom.style.width = `${width}px`;
       };
       const onUp = () => {
         if (!dragging) return;
-        const { width } = dragging;
+        const { width, startPx } = dragging;
         dragging = undefined;
         dom.classList.remove('image-resizing');
         applyWidth();
-        const pos = getPos(); if (typeof pos !== 'number') return;
-        const live = editor.state.doc.nodeAt(pos); if (live?.type.name !== 'image') return;
-        const columnWidth = (dom.closest('.prose') as HTMLElement | null)?.clientWidth || 720;
-        const percent = Math.max(15, Math.min(100, Math.round((width / columnWidth) * 100)));
-        editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...live.attrs, width: percent === 100 ? null : percent }));
+        if (Math.abs(width - startPx) < 1) return; // a click on the edge changes nothing
+        const percent = Math.max(15, Math.min(100, Math.round((width / available()) * 100)));
+        setNodeAttrs({ width: percent === 100 ? null : percent });
       };
       for (const side of ['left', 'right'] as const) {
         const edge = document.createElement('button');
@@ -220,8 +223,9 @@ export const ImageView = imageExtension().extend({
       const syncOverlay = () => { const selected = dom.classList.contains('ProseMirror-selectednode') || dom.classList.contains('image-selected'); overlay.hidden = !selected; };
       window.addEventListener('pointermove', onMove);
       window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', cancelResize); window.addEventListener('keydown', onKey, true);
       // Notion flips the strip below the image when there is no room above, near the topbar or the title.
-      const placeControls = () => { if (dom.matches(':hover')) dom.classList.toggle('image-controls-below', dom.getBoundingClientRect().top < 120); };
+      const placeControls = () => { for (const control of [...controls.querySelectorAll('button'), ...dom.querySelectorAll<HTMLButtonElement>('.image-resize')]) control.disabled = !editor.isEditable; if (dom.matches(':hover')) dom.classList.toggle('image-controls-below', dom.getBoundingClientRect().top < 120); };
       dom.addEventListener('pointerenter', placeControls);
       window.addEventListener('scroll', placeControls, true);
       return {
@@ -230,7 +234,7 @@ export const ImageView = imageExtension().extend({
         stopEvent: event => event.target instanceof Node && (image.contains(event.target) || overlay.contains(event.target) || controls.contains(event.target) || dom.classList.contains('image-resizing')),
         // Only the caption stays live: any other mutation comes from this view itself and must not rebuild it.
         ignoreMutation: mutation => !caption.contains(mutation.target as Node) || mutation.target !== caption,
-        destroy() { overlayWatcher?.disconnect(); window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('scroll', placeControls, true); dom.removeEventListener('pointerenter', placeControls); },
+        destroy() { overlayWatcher?.disconnect(); window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', cancelResize); window.removeEventListener('keydown', onKey, true); window.removeEventListener('scroll', placeControls, true); dom.removeEventListener('pointerenter', placeControls); },
       };
     };
   },

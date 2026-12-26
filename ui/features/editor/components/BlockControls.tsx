@@ -11,7 +11,7 @@ export default function BlockControls(props: { editor: Editor; onMenu: (block: B
   /** The drop marker: a horizontal line between blocks, or a vertical one (`height`) beside a block for columns. */
   const [line, setLine] = createSignal<{ x: number; y: number; width: number; height?: number; inside?: boolean }>();
   let source: PositionedBlock | undefined;
-  let target: { block: Block; after: boolean; side?: 'left' | 'right'; inside?: boolean } | undefined;
+  let target: { block: Block; after: boolean; side?: 'left' | 'right' | number; inside?: boolean } | undefined;
   let startX = 0, startY = 0, pointerX = 0, pointerY = 0;
   let dragging = false, suppressClick = false;
   /** The sidebar page row under the pointer while dragging, if any. */
@@ -62,16 +62,26 @@ export default function BlockControls(props: { editor: Editor; onMenu: (block: B
       if (closest) block = findBlock(closest, true);
     }
     if (!block || !source) return;
-    const rect = block.element.getBoundingClientRect();
-    const row = block.node.type.name === 'columns';
-    // Over a column of a row, the block goes to the end of that column; the row's outer edges still add a column.
-    const columnElement = row && hit?.closest<HTMLElement>('.fm-column');
-    if (!selected && columnElement && x < rect.right - 24 && x > rect.left) {
-      const column = columnAt(props.editor.state, props.editor.view.posAtDOM(columnElement, 0));
-      if (column && dropInside(props.editor.state, source, { pos: column.pos, node: column.node })) {
-        const box = columnElement.getBoundingClientRect();
-        target = { block: { pos: column.pos, node: column.node }, after: false, inside: true };
-        setLine({ x: box.left, y: box.top, width: box.width, height: box.height, inside: true });
+    let rect = block.element.getBoundingClientRect(), row = block.node.type.name === 'columns';
+    // Over a row of columns: the middle of a gap adds a column there, a column takes the block at the place shown,
+    // below its last block when the pointer is under it; the row's outer edges add a column (side drop, below).
+    if (!selected && row && x < rect.right - 24 && x > rect.left - 12 && y > rect.top && y < rect.bottom) {
+      const columns = [...block.element.querySelectorAll<HTMLElement>(':scope > .fm-column')], boxes = columns.map(column => column.getBoundingClientRect());
+      const gap = boxes.findIndex((box, index) => index > 0 && x > box.left - 31 && x < box.left - 15 && box.left > boxes[index - 1].right);
+      if (gap > 0) {
+        if (dropIntoColumns(props.editor.state, source, block, gap)) { target = { block, after: false, side: gap }; setLine({ x: boxes[gap].left - 24, y: rect.top, width: 3, height: rect.height }); }
+        else { target = undefined; setLine(undefined); }
+        return;
+      }
+      // Side by side, or one under the other on a narrow screen.
+      const at = Math.max(0, boxes.findLastIndex(box => x >= box.left - 15 && y >= box.top)), box = boxes[at];
+      const over = document.elementFromPoint(Math.max(box.left + 5, Math.min(x, box.right - 5)), y) as HTMLElement | null;
+      const inner = over && over !== columns[at] && columns[at].contains(over) ? findBlock(over) : undefined;
+      if (inner) { block = inner; rect = inner.element.getBoundingClientRect(); row = false; }
+      else {
+        const column = columnAt(props.editor.state, props.editor.view.posAtDOM(columns[at], 0)), held = column && { pos: column.pos, node: column.node };
+        if (held && dropInside(props.editor.state, source, held)) { target = { block: held, after: false, inside: true }; setLine({ x: box.left, y: box.top, width: box.width, height: box.height, inside: true }); }
+        else { target = undefined; setLine(undefined); }
         return;
       }
     }
@@ -128,9 +138,14 @@ export default function BlockControls(props: { editor: Editor; onMenu: (block: B
       const bounds = root().getBoundingClientRect();
       if (event.clientX < bounds.left - 55 || event.clientX > bounds.right + 10) { setHovered(undefined); return; }
       let hit = document.elementFromPoint(Math.max(bounds.left + 5, event.clientX), event.clientY);
-      // In the gap between columns (where a column's handles sit), the blocks are those of the column on the right.
+      const beside = hit?.closest<HTMLElement>('.fm-column');
+      // The edge itself is drawn by the column on its left.
+      if (beside && event.clientX > beside.getBoundingClientRect().right) hit = beside.parentElement;
+      // In the gap between columns, the handles of the column on the right stay when coming from it; from elsewhere
+      // they would cover the edge that resizes the columns.
       if (hit instanceof HTMLElement && hit.matches('.fm-columns')) {
         const next = [...hit.querySelectorAll<HTMLElement>(':scope > .fm-column')].find(column => column.getBoundingClientRect().left > event.clientX);
+        if (next && !next.contains(hovered()?.element ?? null)) { setHovered(undefined); return; }
         if (next) hit = document.elementFromPoint(next.getBoundingClientRect().left + 5, event.clientY);
       }
       if (hit instanceof HTMLElement && root().contains(hit)) setHovered(findBlock(hit));
@@ -162,7 +177,7 @@ export default function BlockControls(props: { editor: Editor; onMenu: (block: B
         // A block of a multi-block selection carries the whole selection along, in its order. The selection
         // seen when the drag started is set back first: the editor may have lost it with its focus.
         if (selected) props.editor.view.dispatch(props.editor.state.tr.setSelection(selected));
-        const tr = target.inside ? dropInside(props.editor.state, source, target.block) : target.side ? dropIntoColumns(props.editor.state, source, target.block, target.side) : selected ? moveSelectionTo(props.editor.state, target.block, target.after) : moveBlockTransaction(props.editor.state, source, target.block, target.after);
+        const tr = target.inside ? dropInside(props.editor.state, source, target.block) : target.side !== undefined ? dropIntoColumns(props.editor.state, source, target.block, target.side) : selected ? moveSelectionTo(props.editor.state, target.block, target.after) : moveBlockTransaction(props.editor.state, source, target.block, target.after);
         if (tr) props.editor.view.dispatch(tr);
       }
       // Keep the hovered block for a simple click; a drag must never open the block menu.

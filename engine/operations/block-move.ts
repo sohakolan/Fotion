@@ -1,6 +1,7 @@
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Fragment } from '@tiptap/pm/model';
 import { NodeSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
+import { columnAt, standalone, takeBlock } from './columns';
 
 export type Block = { pos: number; node: ProseMirrorNode };
 export const isListItem = (node: ProseMirrorNode) => ['listItem', 'taskItem'].includes(node.type.name);
@@ -41,6 +42,16 @@ export function moveBlockTransaction(state: EditorState, source: Block, target: 
     }
   }
   if (destination >= from && destination <= to) return null;
+  // The last block of a column takes the column with it (Notion): put down first, then taken from its old place.
+  const column = columnAt(state, from);
+  if (column?.node.childCount === 1 && column.pos === from - 1) {
+    const $to = state.doc.resolve(destination);
+    if (!$to.parent.canReplace($to.index(), $to.index(), inserted)) return null;
+    const tr = state.tr.insert(destination, inserted);
+    takeBlock(tr, tr.mapping.map(source.pos));
+    let landed = -1; tr.doc.descendants((node, pos) => { if (landed < 0 && node === inserted.firstChild) landed = pos; return landed < 0; });
+    return landed < 0 ? tr : tr.setSelection(NodeSelection.create(tr.doc, landed));
+  }
   const tr = state.tr.delete(from, to);
   destination = tr.mapping.map(destination, -1);
   const resolved = tr.doc.resolve(destination);
@@ -55,7 +66,7 @@ export function moveBlockTransaction(state: EditorState, source: Block, target: 
 export const dropContainers = ['callout', 'blockquote', 'toggle', 'column', 'synced'];
 
 /**
- * Drops a top-level block at the end of a container block (callout, quote, toggle), as one undo step.
+ * Drops a block at the end of a container block (callout, quote, toggle), as one undo step.
  * Returns null when the target holds no blocks or the schema refuses the block there.
  */
 export function dropInside(state: EditorState, source: Block, target: Block): Transaction | null {
@@ -63,9 +74,8 @@ export function dropInside(state: EditorState, source: Block, target: Block): Tr
   if (!dropContainers.includes(target.node.type.name) || source.pos === target.pos) return null;
   if (target.pos > source.pos && target.pos < source.pos + source.node.nodeSize) return null;
   const end = target.pos + target.node.nodeSize - 1;
-  if (!target.node.type.validContent(target.node.content.append(Fragment.from(source.node)))) return null;
-  const tr = state.tr;
-  if (source.pos > target.pos) tr.delete(source.pos, source.pos + source.node.nodeSize).insert(end, source.node);
-  else tr.insert(end, source.node).delete(source.pos, source.pos + source.node.nodeSize);
-  return tr;
+  const block = standalone(state, source);
+  if (target.node.lastChild === source.node || !target.node.type.validContent(target.node.content.append(Fragment.from(block)))) return null;
+  const tr = state.tr.insert(end, block);
+  return takeBlock(tr, tr.mapping.map(source.pos));
 }

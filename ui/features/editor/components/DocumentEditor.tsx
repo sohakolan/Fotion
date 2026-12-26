@@ -18,7 +18,7 @@ import { WikiLinks } from '../extensions/wiki-links';
 import { FindInPage, findKey, type FindState } from '../extensions/find-in-page';
 import MediaDialog, { upload, mediaKindOf, type MediaKind, type MediaResult } from './MediaDialog';
 import { Menu, MenuItem, MenuDivider, MenuSearch, EmojiPicker, Switch, modKey } from '../../../kit';
-import { moveInTable, blockAt, moveBlockTransaction, isListItem, caretPosition, BlockSelection, blockRange, removeColumn, removeBlock, columnAt, looksLikeMarkdown, readSources, writeWithSources, wikiTarget, type SourceMap, type Block } from '../../../../engine';
+import { moveInTable, blockAt, moveBlockTransaction, isListItem, caretPosition, BlockSelection, blockRange, removeColumn, moveColumn, removeBlock, columnAt, looksLikeMarkdown, readSources, writeWithSources, wikiTarget, type SourceMap, type Block } from '../../../../engine';
 import { RefreshCw, ChevronUp, Bold, Italic, Underline, Strikethrough, Code, Link, ChevronDown, ChevronRight, Trash2, Copy, Type, Search, Check, Plus, ImagePlus, X, Repeat2, PaintRoller, AtSign, Smile, CalendarDays, AlarmClock, CornerUpRight, ArrowUpRight, Video, Music, FileType, Paperclip, Bookmark, Globe, ChevronsRight, MousePointerClick, Sigma, Radical, Heading1, Heading2, Heading3, List, ListOrdered, SquareCheckBig, ListCollapse, FileText, MessageSquareText, Quote, Table, Minus, Image as ImageIcon, CodeXml, TableOfContents, Columns2, Columns3, Columns4 , Database as DatabaseIcon, SquareKanban, LayoutGrid, Calendar, ChartColumn } from 'lucide-solid';
 
 
@@ -868,6 +868,8 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
           const starts: number[] = []; row().node.forEach((_, offset) => starts.push(row().pos + 1 + offset));
           return <For each={starts}>{(start, index) => <MenuItem icon={<Columns2 size={16}/>} title={editor.state.doc.nodeAt(start)?.textContent.slice(0, 60)} onClick={() => { const tr = removeColumn(editor.state, start + 1); if (tr) editor.view.dispatch(tr); closeBlockMenu(); editor.view.focus(); }}>{`Supprimer la colonne ${index() + 1}`}</MenuItem>}</For>;
         }}</Show>
+        <Show when={columnAt(editor.state, position().pos)}>{column => <For each={[['Déplacer la colonne à gauche', -1], ['Déplacer la colonne à droite', 1]] as const}>{([label, step]) =>
+          <Show when={column().row.node.maybeChild(column().index + step)}><MenuItem icon={<Columns2 size={16}/>} onClick={() => { const tr = moveColumn(editor.state, position().pos, column().index + step); if (tr) editor.view.dispatch(tr); closeBlockMenu(); editor.view.focus(); }}>{label}</MenuItem></Show>}</For>}</Show>
         <MenuItem icon={<Copy size={16}/>} shortcut={`${modKey}+D`} onClick={() => { duplicateBlock(position().pos); closeBlockMenu(); }}>Dupliquer</MenuItem>
         <MenuItem icon={<Repeat2 size={16}/>} submenu onClick={() => setTransform(true)}>Transformer en</MenuItem>
         <Show when={linkedPage(position().pos)}>{linked => {
