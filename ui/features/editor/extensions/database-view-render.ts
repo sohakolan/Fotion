@@ -2,7 +2,7 @@ import type { NodeView } from '@tiptap/pm/view';
 import type { NodeViewRendererProps } from '@tiptap/core';
 import { FotionMark, previewText, coverImage, viewTabs, addView, removeView, moveView, type Page } from '../../../../engine';
 import type { Transaction } from '@tiptap/pm/state';
-import { el, select, freeze, schemaOf, calcLabels, calcText, rollupText, formulaText, computedCell, typeIcons, pill, valueEditor, propertyMenu, addPropertyMenu, openPopover, closePopover, store, formatDay, formatDateTime, localToday, monthNames, stepMonth, monthDays, dayInWeek, weekdays, type DatabaseHost } from '../lib/database-cells';
+import { el, select, freeze, schemaOf, calcLabels, calcText, rollupText, formulaText, computedCell, typeIcons, pill, valueEditor, propertyMenu, addPropertyMenu, openPopover, closePopover, store, mirror, formatDay, formatDateTime, localToday, monthNames, stepMonth, monthDays, dayInWeek, weekdays, type DatabaseHost } from '../lib/database-cells';
 
 type Property = FotionMark.Property;
 const layouts = [['table', 'Tableau', '⊞'], ['board', 'Kanban', '▥'], ['list', 'Liste', '☰'], ['gallery', 'Galerie', '▦'], ['calendar', 'Calendrier', '▤'], ['timeline', 'Chronologie', '▬'], ['chart', 'Graphique', '▮'], ['feed', 'Flux', '≣'], ['form', 'Formulaire', '✎']] as const;
@@ -33,6 +33,10 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
       let extra = 0;
       /** « Ajouter une description » shows an empty description field until it loses focus. */
       let describing = false;
+      /** Rows whose sub-items are folded; not saved, like the search. */
+      const folded = new Set<string>();
+      /** Where each row stands among its parents, when the database has sub-items. */
+      let nesting = new Map<string, { depth: number; children: number }>();
       /** The form's last message survives the re-render its own page creation causes. */
       let formNotice = '';
       /** Answers being filled in: the view re-renders when focus leaves it, the answers must not go with it. */
@@ -52,7 +56,7 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
        */
       async function duplicateDatabase(database: Page) {
         const raw = database.database ?? {};
-        const properties = (Array.isArray(raw.properties) ? raw.properties : []).map(p => (p && typeof p === 'object' && 'reciprocal' in p ? { ...p, reciprocal: '' } : p));
+        const properties = (Array.isArray(raw.properties) ? raw.properties : []).map(p => (p && typeof p === 'object' && 'reciprocal' in p && p.target !== database.id ? { ...p, reciprocal: '' } : p));
         const copy = await host.createRow(database.parent ?? '', undefined, { parent: database.parent, title: `${database.title || 'Sans titre'} (copie)`, icon: database.icon, database: { ...raw, properties, order: [] } });
         if (!copy) return;
         const ids = new Map<string, string>();
@@ -61,7 +65,7 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
           if (made) ids.set(row.id, made.id);
         }
         const fresh = host.pages().find(p => p.id === copy.id);
-        if (fresh) host.update(copy.id, { database: { ...fresh.database, order: FotionMark.rowOrder(raw).flatMap(id => ids.get(id) ?? []) } });
+        if (fresh) host.update(copy.id, { database: { ...FotionMark.relinkCopy(fresh.database, database.id, copy.id), order: FotionMark.rowOrder(raw).flatMap(id => ids.get(id) ?? []) } });
         // A relation from a copied row to another row of the same database leads to that row's copy (ids are UUIDs).
         for (const made of ids.values()) {
           const row = host.pages().find(p => p.id === made); if (!row?.values) continue;
@@ -140,6 +144,15 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
             link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000);
           });
           box.append(exportCsv, el('div', 'popover-divider'));
+          if (editor.isEditable) {
+            for (const [kind, text] of [['subItems', 'Sous-éléments'], ['dependencies', 'Dépendances']] as const) {
+              const on = !!FotionMark.projectLink(database.database, database.id, kind), button = el('button', 'kit-menu-item', text); button.type = 'button';
+              button.setAttribute('role', 'menuitemcheckbox'); button.setAttribute('aria-checked', String(on)); button.append(el('span', 'database-menu-check', on ? '✓' : ''));
+              button.addEventListener('click', () => { closePopover(); host.update(database.id, { database: on ? FotionMark.turnOffLink(database.database, kind) : FotionMark.turnOnLink(database.database, database.id, kind, dateProperty(database)?.id) }); });
+              box.append(button);
+            }
+            box.append(el('div', 'popover-divider'));
+          }
           box.append(el('div', 'popover-heading', 'Disposition'));
           for (const [id, label, icon] of layouts) {
             const button = el('button', 'kit-menu-item'); button.type = 'button';
@@ -551,6 +564,24 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
         if (created) place(database, created.id);
         if (created) requestAnimationFrame(() => dom.querySelector<HTMLInputElement>(`[data-row="${CSS.escape(created.id)}"] .database-title-input`)?.focus());
       };
+      const newSubItem = async (database: Page, parent: Page) => {
+        const link = FotionMark.projectLink(database.database, database.id, 'subItems'); if (!link) return;
+        folded.delete(parent.id);
+        await newRow(database, { [link.id]: [parent.id] });
+        mirror(host, database.id, link.id);
+      };
+      /** ▾ folds and unfolds a row's sub-items; the space stays on rows without any, so titles line up. */
+      const foldButton = (row: Page) => {
+        const at = nesting.get(row.id), open = !folded.has(row.id);
+        const button = el('button', 'database-fold', at?.children ? open ? '▾' : '▸' : ''); button.type = 'button';
+        if (!at?.children) { button.disabled = true; button.setAttribute('aria-hidden', 'true'); return button; }
+        button.setAttribute('aria-expanded', String(open)); button.setAttribute('aria-label', `Sous-éléments de ${row.title || 'Sans titre'}`);
+        button.addEventListener('click', () => {
+          if (open) folded.add(row.id); else folded.delete(row.id);
+          render(); dom.querySelector<HTMLElement>(`[data-row="${CSS.escape(row.id)}"] .database-fold`)?.focus();
+        });
+        return button;
+      };
       const titleInput = (row: Page) => {
         const title = (settings().wrap === true ? el('textarea', 'database-input database-title-input database-wrap') : el('input', 'database-input database-title-input')) as HTMLInputElement; title.value = row.title; title.placeholder = 'Sans titre'; title.setAttribute('aria-label', 'Nom de la ligne');
         title.addEventListener('change', () => host.update(row.id, { title: title.value }));
@@ -649,6 +680,7 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
           const item = (label: string, action: () => void, className = '') => { const b = el('button', `kit-menu-item ${className}`, label); b.type = 'button'; b.addEventListener('click', () => { closePopover(); action(); }); box.append(b); };
           item('Ouvrir', () => host.open(row.id));
           item('Dupliquer', () => void duplicate(database, row));
+          if (FotionMark.projectLink(database.database, database.id, 'subItems') && !row.template) item('Ajouter un sous-élément', () => void newSubItem(database, row));
           // FN-246: a template applied to a page still empty fills it — content, then icon, cover and values it lacks.
           const templates = host.pages().filter(page => page.parent === database.id && page.template && !page.trashed);
           if (!row.template && !row.content.trim()) for (const template of templates) item(`Appliquer le modèle « ${template.title || 'Sans titre'} »`, () => {
@@ -767,6 +799,7 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
           }
           if (editor.isEditable) titleCell.append(tick(row.id, `Sélectionner ${row.title || 'Sans titre'}`, selected.has(row.id), on => on ? selected.add(row.id) : selected.delete(row.id)));
           tr.classList.toggle('selected', selected.has(row.id));
+          if (nesting.size) { titleCell.classList.add('database-nested'); titleCell.style.setProperty('--depth', String(nesting.get(row.id)?.depth ?? 0)); titleCell.append(foldButton(row)); }
           titleCell.append(titleInput(row), actions); tr.append(titleCell);
           for (const property of properties) { const td = el('td', `database-cell database-cell-${property.type}`); td.append(valueEditor(host, database, row, property, { wrap: settings().wrap === true })); tr.append(td); }
           tr.append(el('td', 'database-cell')); body.append(tr);
@@ -935,6 +968,7 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
             else if (!cover && choice !== 'page-cover') preview.textContent = previewText(row.content ?? '');
             item.append(preview);
           }
+          if (kind === 'list' && nesting.size) { item.classList.add('database-nested'); item.style.setProperty('--depth', String(nesting.get(row.id)?.depth ?? 0)); item.append(foldButton(row)); }
           item.append(title, values); wrap.append(item);
         }
         const button = el('button', 'database-new-row', '+ Nouvelle page'); button.type = 'button';
@@ -1136,6 +1170,23 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
         grid.append(header);
         const placed = rows.map(row => ({ row, value: valueOf(row) })).filter(entry => entry.value)
           .filter(({ value }) => { const { start, end } = FotionMark.dateEnds(value); return start.slice(0, 10) <= days[count - 1] && end.slice(0, 10) >= first; });
+        const blockedBy = FotionMark.projectLink(database.database, database.id, 'dependencies'), spans = new Map<string, [number, number]>();
+        const arrows = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); arrows.classList.add('database-timeline-links'); arrows.setAttribute('aria-hidden', 'true'); arrows.setAttribute('preserveAspectRatio', 'none');
+        /** A line from the end of each bar to the start of those it blocks; across in days, so it follows the width. */
+        const connect = () => {
+          if (!blockedBy) return;
+          const middle = (id: string) => { const bar = grid.querySelector<HTMLElement>(`[data-row="${CSS.escape(id)}"]`), line = bar?.parentElement; return line && !line.hidden ? line.offsetTop + line.offsetHeight / 2 : undefined; };
+          arrows.setAttribute('viewBox', `0 0 ${count} ${grid.clientHeight || 1}`);
+          arrows.replaceChildren(...placed.flatMap(({ row }) => {
+            const blockers = FotionMark.readCell(blockedBy, row.values?.[blockedBy.id]), to = spans.get(row.id), y = middle(row.id);
+            return !to || y === undefined || !Array.isArray(blockers) ? [] : (blockers as string[]).flatMap(id => {
+              const from = spans.get(id), start = middle(id); if (!from || start === undefined) return [];
+              const path = document.createElementNS('http://www.w3.org/2000/svg', 'path'), bend = Math.max(from[1], to[0]) - .15;
+              path.dataset.from = id; path.dataset.to = row.id; path.classList.toggle('late', to[0] < from[1]);
+              path.setAttribute('d', `M ${from[1]} ${start} H ${bend} V ${y} H ${to[0]}`); return [path];
+            });
+          }));
+        };
         for (const { row, value } of placed) {
           const line = el('div', 'database-timeline-row'), bar = el('div', 'database-timeline-bar'); bar.dataset.row = row.id; withRowMenu(bar, database, row);
           const place = (shown: string) => {
@@ -1143,6 +1194,7 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
             line.hidden = to < first || from > days[count - 1];
             bar.style.gridColumn = `${from < first ? 1 : days.indexOf(from) + 1} / ${to > days[count - 1] ? count + 1 : days.indexOf(to) + 2}`;
             // A bar cut by the edge of the period shows it goes on.
+            spans.set(row.id, [Math.max(0, days.indexOf(from)), to > days[count - 1] ? count : days.indexOf(to) + 1]);
             bar.classList.toggle('from-before', from < first); bar.classList.toggle('goes-on', to > days[count - 1]);
             title.setAttribute('aria-label', `${row.title || 'Sans titre'}, ${FotionMark.formatDateValue(shown)}`);
           };
@@ -1168,11 +1220,11 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
               const move = (e: PointerEvent) => {
                 if (!dragged && Math.abs(e.clientX - from) < 5) return;
                 if (!dragged) { dragged = true; bar.setPointerCapture(event.pointerId); }
-                next = change(value, Math.round((e.clientX - from) / width), endOnly); place(next);
+                next = change(value, Math.round((e.clientX - from) / width), endOnly); place(next); connect();
               };
               const stop = (e: Event) => {
                 window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', stop); window.removeEventListener('pointercancel', stop); window.removeEventListener('keydown', cancel);
-                if (e.type === 'pointerup' && dragged) save(row, next); else place(value);
+                if (e.type === 'pointerup' && dragged) save(row, next); else { place(value); connect(); }
               };
               const cancel = (e: KeyboardEvent) => { if (e.key === 'Escape') stop(e); };
               window.addEventListener('pointermove', move); window.addEventListener('pointerup', stop); window.addEventListener('pointercancel', stop); window.addEventListener('keydown', cancel);
@@ -1180,6 +1232,7 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
           }
           place(value); line.append(bar); grid.append(line);
         }
+        if (blockedBy) { grid.append(arrows); requestAnimationFrame(connect); }
         if (!placed.length) grid.append(el('div', 'database-timeline-empty', 'Aucune page sur cette période.'));
         const add = el('button', 'database-new-row', '+ Nouvelle page'); add.type = 'button';
         add.addEventListener('click', () => void newRow(database, { [date.id]: days.includes(today) ? today : first }));
@@ -1294,11 +1347,15 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
         }
         const content = el('div', 'database-content');
         const body = () => {
-          const shown = FotionMark.queryRows(rows, schemaOf(database), { filter: filters(), join: join(), sort: sorts(), search, compute, order: FotionMark.rowOrder(database.database) });
+          const found = FotionMark.queryRows(rows, schemaOf(database), { filter: filters(), join: join(), sort: sorts(), search, compute, order: FotionMark.rowOrder(database.database) });
+          const parent = layout[0] === 'table' || layout[0] === 'list' ? FotionMark.projectLink(database.database, database.id, 'subItems') : undefined;
+          const nested = parent ? FotionMark.nestRows(found, parent, folded) : [];
+          nesting = new Map(nested.map(({ row, depth, children }) => [row.id, { depth, children }]));
+          const shown = parent ? nested.map(({ row }) => row) : found;
           // Table, list and gallery load `limit` pages, then « Charger plus » adds as many again.
           const paged = layout[0] === 'table' || layout[0] === 'list' || layout[0] === 'gallery' || layout[0] === 'feed';
           const limit = Number(settings().limit) + extra, loaded = paged ? shown.slice(0, limit) : shown;
-          content.replaceChildren(layout[0] === 'board' ? board(database, properties, shown) : layout[0] === 'table' ? table(database, properties, loaded, shown) : layout[0] === 'calendar' ? calendar(database, properties, shown) : layout[0] === 'timeline' ? timeline(database, properties, shown) : layout[0] === 'chart' ? chart(database, shown) : layout[0] === 'feed' ? feed(database, properties, loaded) : layout[0] === 'form' ? form(database, properties) : pages(database, properties, loaded, layout[0]));
+          content.replaceChildren(layout[0] === 'board' ? board(database, properties, shown) : layout[0] === 'table' ? table(database, properties, loaded, found) : layout[0] === 'calendar' ? calendar(database, properties, shown) : layout[0] === 'timeline' ? timeline(database, properties, shown) : layout[0] === 'chart' ? chart(database, shown) : layout[0] === 'feed' ? feed(database, properties, loaded) : layout[0] === 'form' ? form(database, properties) : pages(database, properties, loaded, layout[0]));
           if (loaded.length < shown.length) {
             const more = el('button', 'database-load-more', `Charger plus (${shown.length - loaded.length} restantes)`); more.type = 'button';
             more.addEventListener('click', () => { extra += Number(settings().limit); body(); });

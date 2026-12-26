@@ -1592,3 +1592,57 @@ test('a button that cannot do everything does nothing and says why; it opens the
   await page.getByRole('button', { name: 'Ouvre', exact: true }).click();
   await expect(page.locator('.peek').getByLabel('Titre de la page')).toHaveValue('Née du bouton');
 });
+
+test('sub-items nest in a table and a list, fold, and are added from their parent', async ({ page }) => {
+  const base = await post(page, { title: 'Déménagement', database: { properties: [{ id: 'jour', name: 'Jour', type: 'date' }] } });
+  const parent = await post(page, { title: 'Cartons', parent: base.id });
+  await post(page, { title: 'Camion', parent: base.id });
+  await createDocument(page, `::database-view{src=${base.id}}`, 'Projet emménager');
+  const view = page.locator('.fm-database-view'), titles = () => view.getByLabel('Nom de la ligne').evaluateAll(nodes => nodes.map(node => (node as HTMLInputElement).value));
+  await view.getByRole('button', { name: 'Options de la vue' }).click();
+  await page.locator('.view-menu').getByRole('menuitemcheckbox', { name: 'Sous-éléments' }).click();
+  await expect(view.locator('th')).toContainText(['Nom', 'Jour', 'Élément parent', 'Sous-éléments']);
+  for (const name of ['Cuisine', 'Salon']) {
+    await view.locator(`tr[data-row="${parent.id}"]`).hover();
+    await view.getByRole('button', { name: 'Actions de Cartons' }).click();
+    await page.locator('.row-menu').getByRole('button', { name: 'Ajouter un sous-élément' }).click();
+    const fresh = view.getByLabel('Nom de la ligne').and(page.locator(':focus'));
+    await expect(fresh).toHaveValue(''); await fresh.fill(name); await fresh.press('Enter');
+    await expect.poll(titles).toContain(name);
+  }
+  // « Camion » is before or after: nothing orders these two.
+  const beside = async () => (await titles()).filter(title => title !== 'Camion');
+  await expect.poll(beside).toEqual(['Cartons', 'Cuisine', 'Salon']);
+  await page.screenshot({ path: test.info().outputPath('sub-items.png') });
+  await expect.poll(async () => ((await stored(page)).find(p => p.id === parent.id)!.values?.['sous-elements'] as string[])?.length).toBe(2);
+  const fold = view.getByRole('button', { name: 'Sous-éléments de Cartons', exact: true });
+  await fold.click();
+  await expect.poll(beside).toEqual(['Cartons']);
+  await expect(fold).toHaveAttribute('aria-expanded', 'false'); await expect(fold).toBeFocused();
+  await fold.press('Enter');
+  await expect.poll(titles).toHaveLength(4);
+  await view.getByRole('button', { name: 'Options de la vue' }).click();
+  await page.locator('.view-menu').getByRole('button', { name: 'Liste' }).click();
+  await expect(view.locator('.database-list-item .database-card-title')).toContainText(['Cartons', 'Cuisine', 'Salon']);
+  await expect(view.locator('.database-list-item', { has: page.locator('.database-card-title', { hasText: 'Cuisine' }) })).toHaveCSS('padding-left', '24px');
+});
+
+test('a dependency is drawn on the timeline and pushes the next tasks back', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-10T10:00:00'));
+  const base = await post(page, { title: 'Ravalement', database: { properties: [{ id: 'dates', name: 'Dates', type: 'date' }] } });
+  const task = (title: string, dates: string, by: string[] = []) => post(page, { title, parent: base.id, values: { dates, ...(by.length ? { 'bloque-par': by } : {}) } });
+  const a = await task('Échafaudage', '2026-11-02/2026-11-04'), b = await task('Enduit', '2026-11-06/2026-11-07', [a.id]), c = await task('Peindre', '2026-11-08', [b.id]);
+  await createDocument(page, `::database-view{src=${base.id} layout=timeline}`, 'Façade');
+  const view = page.locator('.fm-database-view'), dates = async (id: string) => (await stored(page)).find(p => p.id === id)!.values!.dates;
+  await view.getByRole('button', { name: 'Options de la vue' }).click();
+  await page.locator('.view-menu').getByRole('menuitemcheckbox', { name: 'Dépendances' }).click();
+  await expect(view.locator('.database-timeline-links path')).toHaveCount(2);
+  await page.screenshot({ path: test.info().outputPath('dependencies.png') });
+  const title = view.locator(`[data-row="${a.id}"] .database-card-title`);
+  await title.press('Shift+ArrowRight');
+  await expect.poll(() => dates(a.id)).toBe('2026-11-02/2026-11-05');
+  expect(await dates(b.id)).toBe('2026-11-06/2026-11-07');
+  await title.press('Shift+ArrowRight');
+  await expect.poll(() => dates(c.id)).toBe('2026-11-09');
+  expect(await dates(b.id)).toBe('2026-11-07/2026-11-08');
+});

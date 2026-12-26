@@ -280,7 +280,7 @@ Format FotionMark : [directive `::database-view`](FOTIONMARK_TODO.md#vues), FM-0
 - [ ] **FN-206** [PARTIEL] Vue Kanban : groupes, sous-groupes, colonnes vides et déplacement des cartes.
 - [ ] **FN-207** [PARTIEL] Vue galerie : aperçu, taille des cartes, cadrage et propriétés.
 - [ ] **FN-208** [PARTIEL] Vue calendrier : mois/semaine selon référence, création et déplacement d’événements.
-- [ ] **FN-209** [PARTIEL] Vue chronologie : plages, échelles, regroupement et déplacement de dates : disposition `timeline`, barres du début à la fin, sur un mois ou deux semaines, déplacées et étirées à la souris ou au clavier ([scénario navigateur](../tests/e2e/database.spec.ts)). Reste : regroupement, autres échelles, dépendances.
+- [ ] **FN-209** [PARTIEL] Vue chronologie : plages, échelles, regroupement et déplacement de dates : disposition `timeline`, barres du début à la fin, sur un mois ou deux semaines, déplacées et étirées à la souris ou au clavier ([scénario navigateur](../tests/e2e/database.spec.ts)). Reste : regroupement, autres échelles.
 - [ ] **FN-210** [PARTIEL] Vue graphique : barres, lignes, anneaux et variantes documentées.
 - [ ] **FN-211** Graphiques : axes, agrégations, couleurs, légendes et export selon référence.
 - [ ] **FN-212** [PARTIEL] Vue formulaire : construction et collecte des réponses.
@@ -316,8 +316,8 @@ Format FotionMark : FM-066 (relations, rollups) et [formules](FOTIONMARK_TODO.md
 - [ ] **FN-235** Variables, fonctions de composition et formatage autorisés par le langage cible.
 - [ ] **FN-236** Recalcul incrémental avec dépendances et détection de cycles.
 - [ ] **FN-237** Compatibilité des résultats avec le langage Notion : corpus d’exemples à établir.
-- [ ] **FN-238** Sous-éléments avec parent et enfants dans une base.
-- [ ] **FN-239** Dépendances entre tâches et déplacement cohérent des échéances.
+- [x] **FN-238** Sous-éléments avec parent et enfants dans une base : activés dans les options de la vue, imbriqués et repliables en tableau et en liste ([tests](../tests/unit/project.test.ts), [scénarios navigateur](../tests/e2e/database.spec.ts)).
+- [x] **FN-239** Dépendances entre tâches et déplacement cohérent des échéances : flèches sur la chronologie ; une tâche décalée repousse en chaîne celles qu’elle chevauche ([tests](../tests/unit/project.test.ts), [scénarios navigateur](../tests/e2e/database.spec.ts)).
 - [ ] **FN-240** Projets et tâches : statut, responsable, dates et progression.
 - [ ] **FN-241** Sprints et vues de travail associées lorsqu’activés.
 - [ ] **FN-242** Conserver l’intégrité des relations pendant un import/export.

@@ -2569,7 +2569,7 @@ textarea.database-wrap { display: block; resize: none; height: auto; min-height:
 .date-picker-day.between { background: var(--hover); }
 /* Timeline: one line per page, a bar over its days */
 .database-timeline { padding: 8px 0; }
-.database-timeline-grid { overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); }
+.database-timeline-grid { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); }
 .database-timeline-row { display: grid; grid-template-columns: repeat(var(--days), minmax(0, 1fr)); min-height: 38px; align-items: center; }
 .database-timeline-row[hidden] { display: grid; visibility: hidden; }
 .database-timeline-row + .database-timeline-row { border-top: 1px solid var(--line); }
@@ -2581,6 +2581,15 @@ textarea.database-wrap { display: block; resize: none; height: auto; min-height:
 .database-timeline-bar.from-before { border-left-style: dotted; }
 .database-timeline-bar.goes-on { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .database-timeline-end { position: absolute; inset: 0 0 0 auto; width: 8px; cursor: ew-resize; }
+.database-timeline-links { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.database-timeline-links path { fill: none; stroke: var(--muted); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.database-timeline-links path.late { stroke: var(--tag-red-text); stroke-dasharray: 4 3; }
+.database-fold { flex: none; width: 20px; height: 20px; border-radius: var(--radius-sm); color: var(--muted); font-size: 16px; line-height: 1; }
+.database-cell-title.database-nested:not(:hover) .database-title-input { padding-right: 4px; }
+.database-cell-title.database-nested .database-fold { position: absolute; left: calc(26px + var(--depth) * 20px); top: 50%; translate: 0 -50%; }
+.database-cell-title.database-nested .database-title-input { padding-left: calc(48px + var(--depth) * 20px); }
+.database-list-item.database-nested { padding-left: calc(4px + var(--depth) * 20px); }
+.database-fold:not(:disabled):hover { background: var(--hover); }
 .database-timeline-empty { padding: 14px; color: var(--muted); font-size: 13px; text-align: center; }
 .database-view-add { align-self: center; width: 26px; height: 26px; border-radius: var(--radius); color: var(--muted); font-size: 16px; }
 .database-view-add:hover { background: var(--hover); color: var(--text); }

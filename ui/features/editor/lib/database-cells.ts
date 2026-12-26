@@ -122,6 +122,11 @@ export function store(host: DatabaseHost, database: Page, row: Page, property: P
   if (JSON.stringify(values) === JSON.stringify(row.values ?? {})) return;
   addOptions(host, database, property, FotionMark.optionNames(stored));
   host.update(row.id, { values });
+  // Dependencies: the rows this one blocks are pushed back when they would overlap it.
+  const blockedBy = property.type === 'date' ? FotionMark.projectLink(database.database, database.id, 'dependencies') : undefined;
+  if (!blockedBy || property.id !== (database.database?.dependencyDate ?? schemaOf(database).find(p => p.type === 'date')?.id)) return;
+  const rows = host.pages().filter(page => page.parent === database.id && !page.trashed && !page.template);
+  for (const [id, value] of FotionMark.reschedule(rows, blockedBy, property, row.id)) host.update(id, { values: { ...rows.find(page => page.id === id)!.values, [property.id]: value } });
 }
 function addOptions(host: DatabaseHost, database: Page, property: Property, names: string[]) {
   if (!choice(property.type)) return;
