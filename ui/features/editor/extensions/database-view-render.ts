@@ -31,6 +31,8 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
       const shiftDay = (iso: string, days: number) => { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10); };
       /** Pages loaded beyond the view's limit with « Charger plus »; not saved, like Notion. */
       let extra = 0;
+      /** The same for each board column. */
+      const extraCards = new Map<string, number>();
       /** « Ajouter une description » shows an empty description field until it loses focus. */
       let describing = false;
       /** Rows whose sub-items are folded; not saved, like the search. */
@@ -208,12 +210,12 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
             icons.addEventListener('click', () => { closePopover(); setAttributes({ icons: on ? 'false' : undefined }); });
             box.append(el('div', 'popover-divider'), icons);
           }
-          if (['table', 'list', 'gallery', 'feed'].includes(settings().layout as string)) {
-            box.append(el('div', 'popover-heading', 'Limite de chargement'));
+          if (['table', 'board', 'list', 'gallery', 'feed'].includes(settings().layout as string)) {
+            box.append(el('div', 'popover-heading', settings().layout === 'board' ? 'Limite de chargement par colonne' : 'Limite de chargement'));
             for (const n of ['10', '25', '50', '100']) {
               const button = el('button', 'kit-menu-item', `${n} pages`); button.type = 'button';
               if (settings().limit === n) button.append(el('span', 'database-menu-check', '✓'));
-              button.addEventListener('click', () => { closePopover(); extra = 0; setAttributes({ limit: n }); });
+              button.addEventListener('click', () => { closePopover(); extra = 0; extraCards.clear(); setAttributes({ limit: n }); });
               box.append(button);
             }
           }
@@ -961,7 +963,7 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
             hide.addEventListener('click', () => setHidden([...hidden, name])); header.append(hide);
           }
           column.append(header);
-          for (const row of cards) {
+          const cardOf = (row: Page) => {
             const card = el('div', 'database-card'); card.draggable = editor.isEditable; card.dataset.row = row.id; withRowMenu(card, database, row);
             const title = el('button', 'database-card-title', row.title || 'Sans titre'); title.type = 'button';
             if (row.icon && settings().icons !== false) title.prepend(el('span', 'database-card-icon', row.icon));
@@ -979,7 +981,19 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
               if (lane) joinGroup(database, moved.id, lane);
               if (!sorts().length) place(database, moved.id, row.id);
             });
-            column.append(card);
+            return card;
+          };
+          // Each column loads `limit` cards, then « Charger plus » adds as many again below, without redrawing the board.
+          const key = `${lane?.name ?? ''}\n${name}`, step = Number(settings().limit);
+          let loaded = step + (extraCards.get(key) ?? 0);
+          column.append(...cards.slice(0, loaded).map(cardOf));
+          if (cards.length > loaded) {
+            const more = el('button', 'database-load-more'), count = () => { more.textContent = `Charger plus (${cards.length - loaded} restantes)`; }; more.type = 'button'; count();
+            more.addEventListener('click', () => {
+              more.before(...cards.slice(loaded, loaded + step).map(cardOf)); loaded += step; extraCards.set(key, loaded - step);
+              if (cards.length > loaded) count(); else more.remove();
+            });
+            column.append(more);
           }
           column.addEventListener('dragover', event => { if (event.dataTransfer?.types.includes('application/x-fotion-row')) { event.preventDefault(); column.classList.add('drop-target'); } });
           column.addEventListener('dragleave', () => column.classList.remove('drop-target'));

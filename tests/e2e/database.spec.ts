@@ -2034,3 +2034,23 @@ test('a field reached right after closing a menu keeps the focus', async ({ page
   await expect(page.locator('.view-menu')).toHaveCount(0);
   expect(focused).toBe(true);
 });
+
+test('each board column loads its limit of cards, then more on demand, and keeps them through a redraw', async ({ page }) => {
+  const base = await post(page, { title: 'Courses', database: { properties: [{ id: 'rayon', name: 'Rayon', type: 'select', options: [{ name: 'Frais', color: 'blue' }, { name: 'Sec', color: 'red' }] }] } });
+  for (let n = 1; n <= 23; n++) await post(page, { title: `Produit ${String(n).padStart(2, '0')}`, parent: base.id, values: { rayon: n <= 21 ? 'Frais' : 'Sec' } });
+  await createDocument(page, `::database-view{src=${base.id} layout=board groupBy=rayon sort=title:asc limit=10}`, 'Marché');
+  const view = page.locator('.fm-database-view'), fresh = view.locator('.database-column[data-group="Frais"]'), cards = fresh.locator('.database-card');
+  await expect(cards).toHaveCount(10);
+  await expect(fresh.locator('.database-count')).toHaveText('21');
+  await expect(view.locator('.database-column[data-group="Sec"] .database-load-more')).toHaveCount(0);
+  await fresh.getByRole('button', { name: 'Charger plus (11 restantes)' }).click();
+  await expect(cards).toHaveCount(20);
+  // A change made elsewhere redraws the board: what was loaded stays.
+  await view.getByLabel('Nom de la base de données').fill('Courses du mois'); await view.getByLabel('Nom de la base de données').press('Tab');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  await expect(cards).toHaveCount(20);
+  await fresh.getByRole('button', { name: 'Charger plus (1 restantes)' }).click();
+  await expect(cards).toHaveCount(21);
+  await expect(cards.last()).toContainText('Produit 21');
+  await expect(fresh.locator('.database-load-more')).toHaveCount(0);
+});

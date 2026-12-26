@@ -296,7 +296,7 @@ Format FotionMark : [directive `::database-view`](FOTIONMARK_TODO.md#vues), FM-0
 - [x] **FN-222** Conserver les paramètres propres à chaque vue : chaque vue garde ses attributs dans sa propre directive ([scénario navigateur](../tests/e2e/database.spec.ts)).
 - [x] **FN-223** Préremplir les valeurs d’une nouvelle entrée selon les filtres/groupes applicables : une ligne créée sous un filtre « = » ou « contient » (en mode « et ») prend sa valeur ; « + Nouvelle page » d’une colonne de tableau Kanban prend la valeur du groupe ([scénarios navigateur](../tests/e2e/database.spec.ts)).
 - [ ] **FN-224** [PARTIEL] Afficher comptages, sommes, moyennes et agrégations compatibles.
-- [ ] **FN-225** [PARTIEL] Gérer pagination/virtualisation et chargement des grandes bases.
+- [ ] **FN-225** [PARTIEL] Gérer pagination/virtualisation et chargement des grandes bases : tableau, liste, galerie, flux et chaque colonne du Kanban chargent `limit` pages puis « Charger plus » ; avec 1 500 lignes, ouverture en moins de 0,5 s et environ 40 ms par frappe (mesuré le 26 décembre 2026) ([scénarios navigateur](../tests/e2e/database.spec.ts)). Reste : la chronologie et le calendrier dessinent toutes leurs pages.
 
 ## 12. Relations, formules et projets — P1/P2
 
@@ -749,7 +749,7 @@ Colonnes redimensionnables (21 novembre 2026) : le bord droit d’un en-tête de
 
 Filtres Et/Ou (21 novembre 2026) : dès deux règles, le menu d’une règle propose « Lien entre les filtres » : Et (toutes les conditions) ou Ou (au moins une) ; « ou » s’affiche entre les pastilles, l’expression s’écrit `a or b`. Sous « Ou », une nouvelle ligne ne reçoit aucune valeur imposée et une règle encore vide est ignorée. Restent les groupes imbriqués (FN-217 partiel). Preuves : tests unitaires FotionMark, [scénario navigateur](../tests/e2e/database.spec.ts).
 
-Limite de chargement (21 novembre 2026) : tableau, liste et galerie affichent les 50 premières pages (Options de la vue → « Limite de chargement » 10, 25, 50 ou 100, écrit dans `limit`), puis « Charger plus (N restantes) » en ajoute autant, sans l’enregistrer. Le pied de tableau compte toutes les lignes filtrées, chargées ou non. Restent la virtualisation et le Kanban par groupe (FN-225 partiel). Preuve : [scénario navigateur](../tests/e2e/database.spec.ts).
+Limite de chargement (21 novembre 2026) : tableau, liste et galerie affichent les 50 premières pages (Options de la vue → « Limite de chargement » 10, 25, 50 ou 100, écrit dans `limit`), puis « Charger plus (N restantes) » en ajoute autant, sans l’enregistrer. Le pied de tableau compte toutes les lignes filtrées, chargées ou non. Le Kanban charge de même, colonne par colonne (26 décembre 2026). Preuve : [scénario navigateur](../tests/e2e/database.spec.ts).
 
 Retour à la ligne (21 novembre 2026) : Options de la vue → « Retour à la ligne » (tableau) : les titres et les propriétés Texte passent sur plusieurs lignes et la ligne du tableau grandit ; Entrée valide toujours sans insérer de saut de ligne ; écrit `wrap=true`. Reste le retour à la ligne par colonne (FN-204 partiel). Preuve : [scénario navigateur](../tests/e2e/database.spec.ts).
 
