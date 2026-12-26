@@ -2015,3 +2015,22 @@ test('databases exported in an archive import back with their values, relations 
   expect([newJob.values, newAcme.values]).toEqual([{ client: [newAcme.id] }, { ville: 'Lyon' }]);
   await expect(page.locator('.fm-database-view').getByLabel('Client de Refonte archive', { exact: true })).toContainText('Acme archive');
 });
+
+test('a field reached right after closing a menu keeps the focus', async ({ page }) => {
+  const base = await post(page, { title: 'Focus', database: { properties: [{ id: 'n', name: 'Nombre', type: 'number' }] } });
+  await post(page, { title: 'Ligne focus', parent: base.id });
+  await createDocument(page, `::database-view{src=${base.id}}`, 'Page focus');
+  const view = page.locator('.fm-database-view');
+  await view.getByRole('button', { name: 'Options de la vue' }).click();
+  await expect(page.locator('.view-menu')).toBeVisible();
+  // In the same task as Escape, so before the frame in which the menu gives the focus back.
+  const focused = await page.evaluate(async () => {
+    (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    // Found here and not before: the view may redraw in between, replacing its fields.
+    const field = document.querySelector<HTMLElement>('[aria-label="Nombre de Ligne focus"]')!; field.focus();
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return document.activeElement === field;
+  });
+  await expect(page.locator('.view-menu')).toHaveCount(0);
+  expect(focused).toBe(true);
+});

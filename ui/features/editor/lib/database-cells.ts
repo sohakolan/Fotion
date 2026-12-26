@@ -52,6 +52,8 @@ function focusAnchor() {
   const { element, container, name } = popoverAnchor;
   // A frame later: a view that lost the focus to the menu redraws on the next frame, replacing the anchor.
   requestAnimationFrame(() => {
+    // A field reached meanwhile keeps the focus: taking it back would lose what is typed there.
+    if (document.activeElement && document.activeElement !== document.body) return;
     const twin = element.isConnected ? element : [...(container?.querySelectorAll<HTMLElement>('button, input') ?? [])].find(other => nameOf(other) === name);
     twin?.focus();
   });
