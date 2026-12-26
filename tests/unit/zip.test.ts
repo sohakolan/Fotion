@@ -118,3 +118,30 @@ test('readZip stops a decompression bomb: limits counted while decompressing, wh
   const many = zip(Array.from({ length: 30 }, (_, i) => ({ path: `f${i}.txt`, data: Buffer.from('x'), deflate: false })));
   await assert.rejects(readZip(many, { maxFiles: 20 }), /plus de 20 fichiers/);
 });
+
+test('exportTree keeps databases, properties and settings, pages being named by their path in the archive', async () => {
+  const { exportTree, mapPageRefs } = await import('../../engine/pages/page-move');
+  const { parse } = await import('yaml');
+  const base = { parent: null, trashed: false, icon: '', content: '' };
+  const pages = [
+    { ...base, id: 'c1.md', title: "Clients d'été", content: '::database-view{src=c1.md filter="projets contains p2.md"}\n\nLe fichier p2.md.\n\n```\n::database-view{src=c1.md}\n```', cover: 'attachments/abc-c.png', database: { properties: [{ id: 'projets', name: 'Projets', type: 'relation', target: 'p1.md' }, { id: 'note', name: 'Note', type: 'text' }], order: ['c2.md', 'absent.md'] } },
+    { ...base, id: 'c2.md', title: 'Acme', parent: 'c1.md', values: { projets: ['p2.md', 'ailleurs.md'], note: 'p2.md', 'date vue': '2026-12-26' } },
+    { ...base, id: 'p1.md', title: 'Projets', database: { properties: [], automations: [{ id: 'a', do: '::add-page{to=c1.md set="projets = p2.md"}' }] } },
+    { ...base, id: 'p2.md', title: 'Site (v2)', parent: 'p1.md', template: true, content: '::link-to-page{page=c2.md}\n\n::video{src=attachments/abc-v.mp4}\n\nhttps://exemple.fr/attachments/non.png' },
+  ];
+  const { files, attachments } = exportTree(pages, ['c1.md', 'p1.md']);
+  const read = (path: string) => { const [, head, content] = files.find(f => f.path === path)!.text.match(/^---\n([\s\S]*?)---\n\n([\s\S]*)$/)!; return { ...parse(head), content }; };
+  const clients = read("Clients d'été.md"), acme = read("Clients d'été/Acme.md"), projects = read('Projets.md'), site = read('Projets/Site (v2).md');
+  const clientsId = 'Clients%20d%27%C3%A9t%C3%A9.md', siteId = 'Projets/Site%20%28v2%29.md';
+  assert.equal(clients.content, `::database-view{src=${clientsId} filter="projets contains ${siteId}"}\n\nLe fichier p2.md.\n\n\`\`\`\n::database-view{src=c1.md}\n\`\`\``);
+  assert.deepEqual([clients.cover, clients.database.properties[0].target, clients.database.order], ['attachments/abc-c.png', 'Projets.md', ['Clients%20d%27%C3%A9t%C3%A9/Acme.md', 'absent.md']]);
+  assert.deepEqual([acme.projets, acme.note, acme['date vue']], [[siteId, 'ailleurs.md'], 'p2.md', '2026-12-26']);
+  assert.equal(projects.database.automations[0].do, `::add-page{to=${clientsId} set="projets = ${siteId}"}`);
+  assert.equal(site.template, true);
+  assert.deepEqual(attachments, ['attachments/abc-c.png', 'attachments/abc-v.mp4']);
+  // Read back with the paths leading to pages, every reference is what it was.
+  const ids = new Map([["Clients d'été.md", 'c1.md'], ["Clients d'été/Acme.md", 'c2.md'], ['Projets.md', 'p1.md'], ['Projets/Site (v2).md', 'p2.md']]);
+  const back = mapPageRefs({ content: clients.content, database: clients.database }, undefined, id => ids.get(decodeURIComponent(id)));
+  assert.deepEqual(back, { content: pages[0].content, database: pages[0].database });
+  assert.deepEqual(mapPageRefs({ content: '', values: { projets: acme.projets, note: 'p2.md' } }, pages[0].database, id => ids.get(decodeURIComponent(id))).values, { projets: ['p2.md', 'ailleurs.md'], note: 'p2.md' });
+});

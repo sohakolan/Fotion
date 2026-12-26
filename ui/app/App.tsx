@@ -6,7 +6,7 @@ import { PageIndex, normalizeSearch, coverImage, pageHref, findInDoc, unusedAtta
 import { VersionHistory } from '../features/pages';
 import { DocumentEditor, loadAutomations, PageProperties, upload, htmlToMarkdown, textToMarkdown, docxToMarkdown } from '../features/editor';
 import type { Page, PageEdit } from '../../engine';
-import { byOrder, planPageMove, descendantIds, exportTree, writeZip, countWords, countCharacters, type PagePlacement } from '../../engine';
+import { byOrder, planPageMove, descendantIds, exportTree, mapPageRefs, writeZip, countWords, countCharacters, type PagePlacement } from '../../engine';
 import { Menu, MenuItem, MenuDivider, MenuFootnote, MenuLabel, Switch, EmojiPicker, isMac, modKey } from '../kit';
 import { SidebarSection, defaultSectionPrefs, type SectionPrefs } from '../features/sidebar';
 import { Home } from '../features/home';
@@ -638,14 +638,18 @@ export default function App() {
     }
     // Each relative link, read from its own file's folder, leads to the imported page or attachment it named.
     for (const [from, page] of imported) {
-      const before = pages().find(p => p.id === page.id)?.content ?? '';
-      const content = before.replace(/\]\(([^)\n]+)\)/g, (whole, written: string) => {
+      const before = pages().find(p => p.id === page.id); if (!before) continue;
+      // An archive names pages by their path from its top (or from the folder it was unpacked in): relations, views…
+      const named = (id: string) => { try { const path = clean(decodeURIComponent(id)); return (imported.get(path) ?? imported.get(`${from.split('/')[0]}/${path}`))?.id; } catch { return undefined; } };
+      const refs = mapPageRefs(before, pages().find(p => p.id === before.parent)?.database, named);
+      const content = refs.content.replace(/\]\(([^)\n]+)\)/g, (whole, written: string) => {
         // A link may carry a title (`(b.md "Titre")`) and, written by hand, spaces.
         const resolved = resolveImportLink(from, written.replace(/\s+"[^"]*"$/, '').trim()), target = resolved && clean(resolved);
         const pageTarget = target && imported.get(target), asset = target && assets.get(target);
         return pageTarget ? `](${pageHref(pageTarget.id)})` : asset ? `](${asset})` : whole;
       });
-      if (content !== before) update({ content }, page.id);
+      const patch = { ...refs, content };
+      if (Object.entries(patch).some(([key, value]) => JSON.stringify(value) !== JSON.stringify(before[key as keyof Page]))) update(patch, page.id, true);
     }
     // A folder import opens its top page; loose files open the first one.
     const tops = [...folders.keys()].filter(dir => !dir.includes('/'));

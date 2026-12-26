@@ -39,13 +39,53 @@ export function descendantIds(pages: readonly Pick<Page, 'id' | 'parent'>[], id:
 const fileName = (title: string) => title.replace(/[/\\:*?"<>|\x00-\x1f]/g, '-').trim().replace(/^[.\s]+|[.\s]+$/g, '') || 'Sans titre';
 const encodePath = (path: string) => path.split('/').map(part => encodeURIComponent(part)).join('/');
 
+/** A page of an archive as other pages name it: its path from the top, as an id names a file of the vault; encoded, it holds no space nor quote. */
+const archiveId = (path: string) => encodePath(path).replace(/[!'()*]/g, sign => `%${sign.charCodeAt(0).toString(16).toUpperCase()}`);
+
+type Refs = Pick<Page, 'content' | 'database' | 'values'>;
+/**
+ * A page whose references to other pages, written as ids, are changed by `to` (undefined: left as it is): directives
+ * (database views, page links, synced blocks, buttons), a database's relations, order and actions, and the relations of
+ * a row, read with the schema of its database. Texts that merely look like an id, and code, are not touched.
+ */
+export function mapPageRefs(page: Refs, base: Page['database'], to: (id: string) => string | undefined): Refs {
+  const exact = (value: unknown): unknown => typeof value === 'string' ? to(value) ?? value : Array.isArray(value) ? value.map(exact) : value;
+  const words = (text: string) => text.replace(/[^\s"',={}()[\]\\#]+\.md(?=$|[\s"',={}()[\]\\#])/g, id => to(id) ?? id);
+  // A quoted id may hold spaces; other quoted texts (a filter) hold ids among their words.
+  const inText = (text: string) => text.split(/("[^"\\\n]+\.md")/).map((part, i) => { const id = i % 2 ? to(part.slice(1, -1)) : undefined; return id ? `"${id}"` : words(part); }).join('');
+  let fence = '';
+  const content = page.content.split('\n').map(line => {
+    const mark = line.match(/^\s*(`{3,}|~{3,})/)?.[1];
+    if (mark) { if (!fence) fence = mark; else if (mark.startsWith(fence)) fence = ''; return line; }
+    return !fence && /^\s*:{2,}[a-z]/.test(line) ? inText(line) : line;
+  }).join('\n');
+  const walk = (value: unknown, key = ''): unknown => key === 'target' || key === 'order' ? exact(value)
+    : (key === 'do' || key === 'filter') && typeof value === 'string' ? inText(value)
+    : Array.isArray(value) ? value.map(item => walk(item)) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([name, item]) => [name, walk(item, name)])) : value;
+  const properties = Array.isArray(base?.properties) ? base.properties as ({ id?: unknown; type?: unknown } | null)[] : [];
+  const relations = new Set(properties.filter(property => property?.type === 'relation').map(property => property!.id));
+  return {
+    content,
+    ...(page.database ? { database: walk(page.database) as Refs['database'] } : {}),
+    ...(page.values ? { values: Object.fromEntries(Object.entries(page.values).map(([key, value]) => [key, relations.has(key) ? exact(value) : value])) } : {}),
+  };
+}
+
+/** Front matter of an exported page: all the vault keeps but its place, given by the folders. JSON is valid YAML. */
+function frontMatter(page: Pick<Page, 'title' | 'icon'> & Partial<Page>) {
+  const { title, icon, favorite, cover, coverPosition, order, fullWidth, smallText, font, locked, backlinks, template, created, database, values } = page;
+  const set = { title, icon, order, created, coverPosition, database, favorite: favorite || undefined, cover: cover || undefined, fullWidth: fullWidth || undefined, smallText: smallText || undefined, locked: locked || undefined, template: template || undefined, font: font === 'default' ? undefined : font, backlinks: backlinks === 'popover' ? undefined : backlinks, ...values };
+  return Object.entries(set).filter(([, value]) => value !== undefined).map(([key, value]) => `${/^[A-Za-z_][\w-]*$/.test(key) ? key : JSON.stringify(key)}: ${JSON.stringify(value)}\n`).join('');
+}
+
 /**
  * A page and its sub-pages as files to archive (Notion-like): `Titre.md`, sub-pages in a folder `Titre/`,
  * attachments under `attachments/` at the root. Links between exported pages and to attachments become relative
- * paths; other links stay as they are. Trashed pages are left out. Returns the files and the attachments to add.
+ * paths; other links stay as they are. Everything else the vault keeps (properties, databases, covers…) is written in
+ * the front matter, with the ids of exported pages as paths in the archive. Trashed pages are left out. Returns the files and the attachments to add.
  * With several roots (every top-level page), the whole workspace is exported the same way.
  */
-export function exportTree(pages: readonly Pick<Page, 'id' | 'title' | 'icon' | 'parent' | 'content' | 'trashed' | 'order'>[], rootIds: string | readonly string[]) {
+export function exportTree(pages: readonly (Pick<Page, 'id' | 'title' | 'icon' | 'parent' | 'content' | 'trashed' | 'order'> & Partial<Page>)[], rootIds: string | readonly string[]) {
   // A fixed order (sidebar order, then id) makes two exports of the same vault the same archive, byte for byte.
   const sorted = (list: readonly (typeof pages)[number][]) => [...list].sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
   // Several roots (a whole workspace) share the top folder, with distinct names and links between them.
@@ -62,7 +102,11 @@ export function exportTree(pages: readonly Pick<Page, 'id' | 'title' | 'icon' | 
   for (const each of roots) place(each, '');
   const attachments = new Set<string>();
   const files = order.map(id => {
-    const page = pages.find(p => p.id === id)!, path = paths.get(id)!, up = '../'.repeat(path.split('/').length - 1);
+    const source = pages.find(p => p.id === id)!, base = pages.find(p => p.id === source.parent)?.database;
+    const page = { ...source, ...mapPageRefs(source, base, target => paths.has(target) ? archiveId(paths.get(target)!) : undefined) };
+    // Files shown other than by a link (a video, a cover, a Files property) keep their path from the top of the archive.
+    for (const [link] of `${page.content}\n${page.cover ?? ''}\n${JSON.stringify(page.values ?? {})}`.matchAll(/(?<![/\w])attachments\/[^/\s"\\)}\]]+/g)) attachments.add(link);
+    const path = paths.get(id)!, up = '../'.repeat(path.split('/').length - 1);
     const content = page.content.replace(/\]\(([^)\s]+)\)/g, (whole, link: string) => {
       const target = pageIdFromHref(link);
       if (target && paths.has(target)) {
@@ -73,7 +117,7 @@ export function exportTree(pages: readonly Pick<Page, 'id' | 'title' | 'icon' | 
       if (/^attachments\/[^/\s]+$/.test(link)) { attachments.add(link); return `](${up}${link})`; }
       return whole;
     });
-    return { path, text: `---\ntitle: ${JSON.stringify(page.title)}\nicon: ${JSON.stringify(page.icon)}\n---\n\n${content}` };
+    return { path, text: `---\n${frontMatter(page)}---\n\n${content}` };
   });
   return { files, attachments: [...attachments].sort() };
 }

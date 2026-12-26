@@ -1989,3 +1989,29 @@ test('the states of a status are ordered and change group from the option menu, 
   await expect(menu.getByRole('button', { name: 'En cours', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(async () => (await stored(page)).find(p => p.id === base.id)!.database!.properties[0].options).toEqual([{ name: 'Prêt', color: 'blue', group: 'doing' }, { name: 'Idée', color: 'gray', group: 'todo' }, { name: 'Fini', color: 'green', group: 'done' }]);
 });
+
+test('databases exported in an archive import back with their values, relations and views linked to each other', async ({ page }) => {
+  const root = await post(page, { title: 'Dossier archive' });
+  const clients = await post(page, { title: 'Clients archive', parent: root.id, database: { properties: [{ id: 'ville', name: 'Ville', type: 'select', options: [{ name: 'Lyon', color: 'blue' }] }] } });
+  const jobs = await post(page, { title: 'Missions archive', parent: root.id, database: { properties: [{ id: 'client', name: 'Client', type: 'relation', target: clients.id }], automations: [{ id: 'a', name: 'Non', on: 'edited', do: '::edit-page{set="title = Touchée"}' }] } });
+  const acme = await post(page, { title: 'Acme archive', parent: clients.id, values: { ville: 'Lyon' } });
+  await post(page, { title: 'Refonte archive', parent: jobs.id, values: { client: [acme.id] } });
+  await page.request.put(`/api/pages/${encodeURIComponent(root.id)}`, { data: { ...root, content: `::database-view{src=${jobs.id}}` } });
+  await page.addInitScript(id => { if (!localStorage.getItem('fotion-active')) localStorage.setItem('fotion-active', id); }, root.id);
+  await page.goto('/');
+  await expect(page.locator('.fm-database-view').getByLabel('Client de Refonte archive', { exact: true })).toContainText('Acme archive');
+  await page.getByRole('button', { name: 'Options de la page' }).click();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Exporter avec les sous-pages (.zip)' }).click()]);
+  const buffer = await (await import('node:fs/promises')).readFile((await download.path())!);
+  await page.locator('input[type=file][accept*=".zip"]').setInputFiles({ name: 'Archive.zip', mimeType: 'application/zip', buffer });
+  const copy = async (title: string, not: string) => (await stored(page)).find(p => p.title === title && p.id !== not);
+  await expect.poll(async () => (await copy('Refonte archive', (await stored(page)).find(p => p.title === 'Refonte archive' && p.parent === jobs.id)!.id))?.values?.client).toEqual([expect.not.stringContaining('/')]);
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  const newRoot = (await copy('Dossier archive', root.id))!, newClients = (await copy('Clients archive', clients.id))!, newJobs = (await copy('Missions archive', jobs.id))!, newAcme = (await copy('Acme archive', acme.id))!;
+  const newJob = (await stored(page)).find(p => p.title === 'Refonte archive' && p.parent === newJobs.id)!;
+  expect(newRoot.content.trim()).toBe(`::database-view{src=${newJobs.id}}`);
+  expect([newClients.parent, newJobs.parent, newAcme.parent]).toEqual([newRoot.id, newRoot.id, newClients.id]);
+  expect((newJobs.database!.properties[0] as unknown as { target: string }).target).toBe(newClients.id);
+  expect([newJob.values, newAcme.values]).toEqual([{ client: [newAcme.id] }, { ville: 'Lyon' }]);
+  await expect(page.locator('.fm-database-view').getByLabel('Client de Refonte archive', { exact: true })).toContainText('Acme archive');
+});
