@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { queryRows, parseFilter, writeFilter, filterJoin, parseSort, readCell, writeCell, calculate, formatDateValue, shiftDateValue, databaseFromCsv, newPropertyId, formulaValue, formulaProblem, renameInFormula, readDatabase, databaseCsv, type Property } from '../../engine/fotionmark/index.ts';
+import { queryRows, parseFilter, writeFilter, filterJoin, parseSort, readCell, writeCell, calculate, formatDateValue, shiftDateValue, databaseFromCsv, newPropertyId, formulaValue, formulaProblem, renameInFormula, formulaHelp, formulaFunctions, completeFormula, type FormulaContext, readDatabase, databaseCsv, type Property } from '../../engine/fotionmark/index.ts';
 
 const property = (id: string, name: string, type: Property['type'], extra: Partial<Property> = {}): Property => ({ id, name, type, options: [], ...extra });
 const properties = [property('prix', 'Prix', 'number'), property('qte', 'Quantité', 'number'), property('fait', 'Fait', 'checkbox'), property('due', 'Échéance', 'date'), property('tags', 'Étiquettes', 'multi-select')];
@@ -99,4 +99,61 @@ test('rows are filtered, sorted, searched and totalled on a computed value, work
   const dated = queryRows(rows, [total], { today: '2026-11-10', filter: parseFilter('t < today'), compute: row => row.title === 'A' ? '2026-11-01' : '2026-12-01' });
   assert.deepEqual(dated.map(row => row.title), ['A']);
   assert.equal(databaseCsv([total], [rows[0]], undefined, () => '10'), 'Nom,Total\r\nA,10\r\n');
+});
+
+test('the functions and forms of Notion give the results Notion documents', () => {
+  for (const [formula, expected] of [
+    ['[1, 2, 3].map(current * 2)', [2, 4, 6]], ['map(["a", "b"], current + index)', ['a0', 'b1']], ['[1, 2, 3].filter(current > 1).sum()', 5], ['[[1, 2], [3]].map(current.map(current + 1).sum())', [5, 4]],
+    ['[3, 1, 2].sort()', [1, 2, 3]], ['["bbb", "a", "cc"].sort(length(current)).reverse()', ['bbb', 'cc', 'a']], ['[1, 1, 2].unique()', [1, 2]], ['[[1, 2], [3]].flat()', [1, 2, 3]], ['concat([1], [2, 3])', [1, 2, 3]],
+    ['["a", "b"].find(current == "b")', 'b'], ['["a", "b"].findIndex(current == "z")', -1], ['[1, 2].some(current == 2)', true], ['[1, 2].every(current == 2)', false], ['[1, 2, 3].count(current > 1)', 2], ['count([1, 2])', 2], ['["a", "b"].includes("b")', true],
+    ['[1, 2, 3].at(1)', 2], ['[1, 2, 3].first() + [1, 2, 3].last()', 4], ['[1, 2, 3].slice(1)', [2, 3]], ['[1, 2, 3].slice(0, -1)', [1, 2]], ['prop("Étiquettes").join(" / ")', 'a / b'], ['"a,b".split(",").length()', 2],
+    ['let(prix, prop("Prix") * 2, prix + prix)', 50], ['lets(a, 2, b, a * 3, a + b)', 8], ['let(été, "chaud", été.upper())', 'CHAUD'], ['let(n, 10, [1, 2].map(current * n))', [10, 20]],
+    ['ifs(false, 1, true, 2, 3)', 2], ['ifs(false, 1, 3)', 3], ['!prop("Fait") && true || false', true], ['equal(1, 1) and unequal(1, 2)', true],
+    ['"Fotion".substring(0, 3).lower()', 'fot'], ['repeat("ab", 3)', 'ababab'], ['"a.b.a".replaceAll(".", "-")', 'a-b-a'], ['"aa".replace("a", "b")', 'ba'], ['"  x ".trim()', 'x'], ['toNumber("1 250,5")', 1250.5], ['toNumber("abc")', null],
+    ['mean(1, 2, 6)', 3], ['median([4, 1, 3])', 3], ['mod(7, 4) + pow(2, 3) + divide(6, 3)', 13], ['sqrt(9) + cbrt(8) + sign(-4)', 4], ['log10(1000).round()', 3], ['pi().round(2)', 3.14], ['3.7.floor()', 3], ['-3.abs()', -3],
+    ['prop("Échéance").formatDate("D MMMM YYYY [à] HH:mm")', '31 janvier 2026 à 00:00'], ['prop("Échéance").day()', 6], ['week(parseDate("2027-01-01"))', 53], ['year(now()) + month(now())', 2038], ['dateSubtract(parseDate("2026-03-31"), 1, "month").date()', 28],
+    ['dateBetween(dateRange(parseDate("2026-01-01"), parseDate("2026-01-05")).dateEnd(), parseDate("2026-01-01"), "days")', 4],
+  ] as const) assert.deepEqual(run(formula), expected, formula);
+  for (const [formula, message] of [['[1].map(curent)', /inconnu/], ['current', /inconnu/], ['let(prop, 1, 2)', /variable/], ['[1, 2].prop("Prix")', /page par page/], ['"a".prop("Prix")', /Page attendue/], ['[1, 2', /« ] » attendu/], ['"a".', /Fonction attendue/], ['parseDate("hier")', /pas une date/]] as const)
+    assert.throws(() => run(formula), message, formula);
+});
+
+test('a formula reads linked pages, follows them, and stops at a cycle', () => {
+  const tasks = [property('h', 'Heures', 'number'), property('p', 'Projet', 'relation'), property('d', 'Double', 'formula', { formula: 'prop("Heures") * 2' }), property('t', 'Retour', 'formula', { formula: 'prop("Projet").first().prop("F")' })];
+  const project = [property('l', 'Tâches', 'relation')], pages: Record<string, { title: string; values: Record<string, unknown> }> = { 'a.md': { title: 'Plan', values: { h: 2, p: 'x.md' } }, 'b.md': { title: 'Mur', values: { h: 5, p: 'x.md' } } };
+  const main = { id: 'x.md', title: 'Maison', values: { l: ['a.md', 'b.md', 'gone.md'] } };
+  const ask = (formula: string) => {
+    const self = property('f', 'F', 'formula', { formula });
+    const context: FormulaContext = { properties: [...project, self], now: '', titleOf: id => pages[id]?.title ?? (id === 'x.md' ? 'Maison' : '?'), related: id => id === 'x.md' ? { row: main, properties: [...project, self] } : pages[id] && { row: pages[id], properties: tasks } };
+    return formulaValue(self, main, context);
+  };
+  assert.equal(ask('prop("Tâches").map(current.prop("Heures")).sum()'), 7);
+  assert.equal(ask('prop("Tâches").map(current.prop("Double")).sum()'), 14);
+  assert.equal(ask('prop("Tâches").filter(current.prop("Heures") > 3).join(", ")'), 'Mur');
+  assert.equal(ask('prop("Tâches").first().prop("Projet").first().prop("Nom")'), 'Maison');
+  assert.equal(ask('contains(prop("Tâches"), "Mur")'), true);
+  assert.throws(() => ask('prop("Tâches").first().prop("Retour")'), /dépend d’elle-même/);
+  assert.throws(() => ask('prop("Tâches").first().prop("Absente")'), /introuvable/);
+});
+
+test('a formula too heavy says so instead of freezing the page', () => {
+  const grow = (start: string, step: (name: string) => string) => `lets(${Array.from({ length: 60 }, (_, i) => `v${i}, ${i ? step(`v${i - 1}`) : start}`).join(', ')}, length(format(v59)))`;
+  const began = Date.now();
+  for (const heavy of [grow('"xx"', name => `${name} + ${name}`), grow('[1]', name => `[${name}, ${name}]`), grow('[1, 2]', name => `concat(${name}, ${name})`), 'repeat("a", 1000000000)', 'lets(a, repeat("a ", 9000).split(), a.map(a.map(a.length())))', 'lets(a, repeat("a", 90000), a.replaceAll("a", a))', `${'['.repeat(90)}1${']'.repeat(90)}.map(${'current.map('.repeat(30)}current${')'.repeat(30)})`]) {
+    try { run(heavy); } catch (error) { assert.match((error as Error).message, /trop/, heavy.slice(0, 40)); }
+  }
+  assert.ok(Date.now() - began < 5000);
+});
+
+test('the formula field explains every function and completes what is being typed', () => {
+  assert.deepEqual(Object.keys(formulaHelp).sort(), [...formulaFunctions].sort());
+  const complete = (text: string) => { const caret = text.indexOf('|'), whole = text.replace('|', ''), { from, choices } = completeFormula(whole, caret, properties); return choices.map(c => { const done = whole.slice(0, from) + c.insert + whole.slice(caret); return `${done.slice(0, from + c.caret)}|${done.slice(from + c.caret)}`; }); };
+  assert.equal(complete('1 + pri|')[0], '1 + prop("Prix")|');
+  assert.equal(complete('ech|')[0], 'prop("Échéance")|');
+  assert.deepEqual(complete('prop("Qu|'), ['prop("Quantité")|', 'prop("Étiquettes")|']);
+  assert.deepEqual(complete('prop("Étiquettes").rev|'), ['prop("Étiquettes").reverse(|)']);
+  assert.deepEqual(complete('toda|'), ['today()|']);
+  assert.deepEqual(complete('roun|(1)'), ['round(|1)']);
+  assert.deepEqual(complete('"pri|'), []); assert.deepEqual(complete('x.prop("Pr|'), []);
+  assert.equal(renameInFormula('prop("Prix") + prop("L").first().prop("Prix")', 'Prix', 'Coût'), 'prop("Coût") + prop("L").first().prop("Prix")');
 });

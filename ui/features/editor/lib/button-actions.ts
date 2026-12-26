@@ -1,7 +1,7 @@
 import type { Editor } from '@tiptap/core';
 import { Fragment, type Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { FotionMark, type Page } from '../../../../engine';
-import { closePopover, computedCell, databaseOf, el, localToday, mirror, openPopover, rollupValue, schemaOf, select, store, type DatabaseHost } from './database-cells';
+import { closePopover, computedCell, databaseOf, el, linkedPages, localToday, mirror, openPopover, rollupValue, schemaOf, select, store, type DatabaseHost } from './database-cells';
 
 type Property = FotionMark.Property;
 type Rule = FotionMark.FilterRule;
@@ -174,7 +174,7 @@ export async function runButton(host: DatabaseHost, editor: Editor, button: Pros
  * Without `button` (an automation), nothing is asked, inserted or opened.
  */
 export async function runSteps(host: ActionHost, todo: Step[], button?: { editor?: Editor; getPos?: () => number | undefined; anchor: HTMLElement }): Promise<string> {
-  const context = (row: Page | undefined, properties: Property[]) => ({ properties, page: host.pageId(), now: new Date().toLocaleString('sv-SE').replace(' ', 'T').slice(0, 16), titleOf: (id: string) => nameOf(host.pages().find(p => p.id === id)), rollup: (p: Property) => row ? rollupValue(host, row, p) : null });
+  const context = (row: Page | undefined, properties: Property[]) => ({ properties, page: host.pageId(), now: new Date().toLocaleString('sv-SE').replace(' ', 'T').slice(0, 16), ...linkedPages(host), rollup: (p: Property) => row ? rollupValue(host, row, p) : null });
   const targets = ({ attributes }: Step) => {
     if (!attributes.in) { const page = live(host, undefined); return page ? [page] : []; }
     return FotionMark.queryRows(host.pages().filter(p => p.parent === attributes.in && !p.trashed && !p.template), schemaOf(live(host, attributes.in)), { filter: FotionMark.parseCondition(attributes.filter, schemaOf(live(host, attributes.in)), host.pageId()), join: FotionMark.filterJoin(attributes.filter), compute: (row, property) => computedCell(host, row, property) });

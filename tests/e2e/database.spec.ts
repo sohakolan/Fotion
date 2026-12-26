@@ -1000,6 +1000,28 @@ test('a formula is written in its property menu, reports mistakes, and follows a
   expect(saved.find(p => p.parent === shop.id)!.values).toEqual({ prix: 10 });
 });
 
+test('the formula field completes names and functions, and a formula reads linked pages', async ({ page }) => {
+  const tasks = await post(page, { title: 'Travaux', database: { properties: [{ id: 'heures', name: 'Heures', type: 'number' }] } });
+  const ids = []; for (const [title, heures] of [['Peindre', 3], ['Poncer', 4]] as const) ids.push((await post(page, { title, parent: tasks.id, values: { heures } })).id);
+  const sites = await post(page, { title: 'Sites', database: { properties: [{ id: 'liste', name: 'Liste', type: 'relation', target: tasks.id }, { id: 'duree', name: 'Durée', type: 'formula' }] } });
+  await post(page, { title: 'Salon', parent: sites.id, values: { liste: ids } });
+  await createDocument(page, `::database-view{src=${sites.id}}`, 'Rénovation');
+  const view = page.locator('.fm-database-view'), menu = page.locator('.property-menu'), field = menu.getByRole('textbox', { name: 'Formule' });
+  await view.getByRole('button', { name: /Durée$/ }).click();
+  await field.click(); await page.keyboard.type('lis');
+  await expect(menu.getByRole('option').first()).toContainText('Liste');
+  await page.keyboard.press('Tab');
+  await expect(field).toHaveValue('prop("Liste")');
+  await page.keyboard.type('.ma'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown');
+  await expect(menu.getByRole('option', { selected: true })).toContainText('map(liste, calcul)');
+  await page.screenshot({ path: test.info().outputPath('formule.png') });
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('current.prop("Heures")'); await page.keyboard.press('ArrowRight'); await page.keyboard.type('.sum()');
+  await expect(field).toHaveValue('prop("Liste").map(current.prop("Heures")).sum()');
+  await page.keyboard.press('Enter');
+  await expect(view.getByLabel('Durée de Salon')).toHaveText('7');
+});
+
 test('database templates are hidden from views and make new pages with their content and values', async ({ page }) => {
   const database = await post(page, { title: 'Réunions', database: { properties: [{ id: 'tags', name: 'Étiquettes', type: 'multi-select', options: [{ name: 'Hebdo', color: 'blue' }] }] } });
   await post(page, { title: 'Compte rendu', icon: '📝', parent: database.id, template: true, content: '## Ordre du jour\n\n- [ ] Point 1', values: { tags: ['Hebdo'] } });

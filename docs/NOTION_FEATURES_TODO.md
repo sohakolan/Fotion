@@ -263,7 +263,7 @@ Format FotionMark : [écriture YAML de chaque type](FOTIONMARK_TODO.md#types-de-
 - [x] **FN-196** Date de création et de dernière modification automatiques : `created` est écrit une fois à la création, vide pour les fichiers plus anciens ([tests](../tests/unit/vault.test.ts), [scénario navigateur](../tests/e2e/database.spec.ts)).
 - [ ] **FN-197** Créateur et dernier éditeur — nécessite identité/utilisateurs.
 - [ ] **FN-198** [PARTIEL] Identifiant unique avec préfixe.
-- [ ] **FN-199** Bouton de base de données.
+- [x] **FN-199** Bouton de base de données : voir FN-260.
 - [ ] **FN-200** Lieu/adresse/coordonnées pour la vue carte.
 - [x] **FN-201** Valeurs vides, invalides, calculées et en lecture seule distinctes : vide = cellule vide (indication dans les propriétés de page) ; invalide (valeur d’un autre type écrite à la main ou par Obsidian) = conservée, en rouge italique, expliquée au survol, et un clic ouvre l’éditeur de la colonne pour la remplacer ; calculée (dernière modification, identifiant, cumul) = grisée, `aria-readonly`, expliquée au survol ([scénario navigateur](../tests/e2e/database.spec.ts)).
 
@@ -309,13 +309,13 @@ Format FotionMark : FM-066 (relations, rollups) et [formules](FOTIONMARK_TODO.md
 - [ ] **FN-228** Choisir les propriétés montrées dans le sélecteur de relation.
 - [x] **FN-229** Rollups : compte, somme, moyenne, minimum, maximum et dates selon type : un cumul affiche l’original ou un calcul selon le type de la propriété visée — comptes et pourcentages pour tout type, somme, moyenne, min et max pour un nombre, date la plus ancienne, la plus récente et plage en jours pour une date (aussi en pied de tableau) ([test unitaire](../tests/unit/fotionmark.test.ts), [scénarios navigateur](../tests/e2e/database.spec.ts)).
 - [x] **FN-230** Rendre explicites les relations cassées et les cycles de calcul : une page liée disparue s’affiche « Page introuvable » ; un cumul dont la relation, la base liée ou la propriété n’existe plus l’indique dans sa cellule (« ⚠ Relation introuvable »…) ; un cumul d’un autre cumul n’est pas calculé (aucun cycle possible) et le dit ([scénario navigateur](../tests/e2e/database.spec.ts)).
-- [ ] **FN-231** [PARTIEL] Éditeur de formule avec complétion, documentation et erreurs localisées : champ avec erreurs localisées et liste des fonctions ; reste : complétion ([tests](../tests/unit/formula.test.ts), [scénario navigateur](../tests/e2e/database.spec.ts)).
-- [ ] **FN-232** Types nombre, texte, booléen, date, liste, personne et page selon le langage cible.
-- [ ] **FN-233** [PARTIEL] Opérateurs, conditions, fonctions de texte, nombres et dates : opérateurs, conditions, texte, nombres et dates ; reste : le catalogue complet ([tests](../tests/unit/formula.test.ts), [scénario navigateur](../tests/e2e/database.spec.ts)).
-- [ ] **FN-234** Fonctions sur listes et accès aux relations.
-- [ ] **FN-235** Variables, fonctions de composition et formatage autorisés par le langage cible.
+- [x] **FN-231** Éditeur de formule avec complétion, documentation et erreurs localisées : ↓ ↑ choisissent, Tab écrit, Entrée enregistre ([tests](../tests/unit/formula.test.ts), [scénario navigateur](../tests/e2e/database.spec.ts)).
+- [ ] **FN-232** [PARTIEL] Types nombre, texte, booléen, date, liste, personne et page selon le langage cible : tous sauf « personne », différée avec la collaboration ([tests](../tests/unit/formula.test.ts), [scénario navigateur](../tests/e2e/database.spec.ts)).
+- [ ] **FN-233** [PARTIEL] Opérateurs, conditions, fonctions de texte, nombres et dates ([tests](../tests/unit/formula.test.ts), [scénario navigateur](../tests/e2e/database.spec.ts)). Reste : `test` et `match` (expressions régulières), `timestamp`, `fromTimestamp`, `id`.
+- [x] **FN-234** Fonctions sur listes et accès aux relations : `prop("Tâches").map(current.prop("Heures")).sum()` ([tests](../tests/unit/formula.test.ts), [scénario navigateur](../tests/e2e/database.spec.ts)).
+- [ ] **FN-235** [PARTIEL] Variables, fonctions de composition et formatage autorisés par le langage cible : `let`, `lets`, `formatDate`, `formatNumber` faits ; reste : `style`, `unstyle`, `link` ([tests](../tests/unit/formula.test.ts), [scénario navigateur](../tests/e2e/database.spec.ts)).
 - [ ] **FN-236** Recalcul incrémental avec dépendances et détection de cycles.
-- [ ] **FN-237** Compatibilité des résultats avec le langage Notion : corpus d’exemples à établir.
+- [ ] **FN-237** [PARTIEL] Compatibilité des résultats avec le langage Notion : premier corpus d’environ 60 expressions ([tests](../tests/unit/formula.test.ts), [scénario navigateur](../tests/e2e/database.spec.ts)). Différences connues : `replace` et `replaceAll` cherchent le texte tel quel, sans expression régulière ; `formatDate` écrit les noms en français.
 - [x] **FN-238** Sous-éléments avec parent et enfants dans une base : activés dans les options de la vue, imbriqués et repliables en tableau et en liste ([tests](../tests/unit/project.test.ts), [scénarios navigateur](../tests/e2e/database.spec.ts)).
 - [x] **FN-239** Dépendances entre tâches et déplacement cohérent des échéances : flèches sur la chronologie ; une tâche décalée repousse en chaîne celles qu’elle chevauche ([tests](../tests/unit/project.test.ts), [scénarios navigateur](../tests/e2e/database.spec.ts)).
 - [ ] **FN-240** Projets et tâches : statut, responsable, dates et progression.

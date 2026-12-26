@@ -223,16 +223,27 @@ export function rollupValue(host: DatabaseHost, row: Page, property: Property): 
   return found.value ?? null;
 }
 
+/** The pages by id, worked out once for each list of pages. */
+const indexes = new WeakMap<Page[], Map<string, Page>>();
+const pageOf = (pages: Page[], id: string) => { let index = indexes.get(pages); if (!index) indexes.set(pages, index = new Map(pages.map(page => [page.id, page]))); return index.get(id); };
+/** How a formula reads the pages it is linked to: their title, and their properties when they are in a database. */
+export const linkedPages = (host: DatabaseHost) => {
+  const pages = host.pages();
+  return {
+    titleOf: (id: string) => pageOf(pages, id)?.title || 'Sans titre',
+    related: (id: string) => { const page = pageOf(pages, id); return page && !page.trashed ? { row: page, properties: schemaOf(pageOf(pages, page.parent ?? '')), rollup: (source: Property) => rollupValue(host, page, source) } : undefined; },
+  };
+};
 const evaluate = (host: DatabaseHost, row: Page, property: Property) => {
   const pages = host.pages();
   return FotionMark.formulaValue(property, row, {
     properties: schemaOf(databaseOf(row, pages)), now: new Date().toLocaleString('sv-SE').replace(' ', 'T').slice(0, 16),
-    titleOf: id => pages.find(page => page.id === id)?.title || 'Sans titre', rollup: source => rollupValue(host, row, source),
+    ...linkedPages(host), rollup: source => rollupValue(host, row, source),
   });
 };
 /** A formula's result as text for one row, or why it cannot be computed. */
 export function formulaText(host: DatabaseHost, row: Page, property: Property): string {
-  const show = (value: FotionMark.FormulaValue): string => value === null ? '' : Array.isArray(value) ? value.map(show).join(', ') : typeof value === 'object' ? FotionMark.formatDateValue(value.end ? `${value.date}/${value.end}` : value.date)
+  const show = (value: FotionMark.FormulaValue): string => value === null ? '' : Array.isArray(value) ? value.map(show).join(', ') : typeof value === 'object' ? 'page' in value ? value.title : FotionMark.formatDateValue(value.end ? `${value.date}/${value.end}` : value.date)
     : typeof value === 'number' ? FotionMark.formatNumber(value, 'comma') : typeof value === 'boolean' ? (value ? 'Oui' : 'Non') : value;
   try { return show(evaluate(host, row, property)); }
   catch (error) { if (error instanceof FotionMark.FormulaError) return `⚠ ${error.message}`; throw error; }
@@ -658,8 +669,37 @@ export function propertyMenu(anchor: HTMLElement, host: DatabaseHost, databaseId
         if (error) { field.focus(); if (error.at !== undefined) field.setSelectionRange(error.at, error.at); return; }
         host.update(db.id, { database: FotionMark.updateProperty(db.database, propertyId, { formula: field.value.trim() }) }); closePopover();
       };
-      field.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); save(); } });
-      box.append(el('div', 'popover-heading', 'Formule'), field, problem, item('Enregistrer la formule', save), el('p', 'database-menu-note', `Fonctions : ${FotionMark.formulaFunctions.join(', ')}`));
+      // What can be written at the caret: ↓ and ↑ choose, Tab or Enter on a choice writes it; Enter alone saves.
+      const choices = el('div', 'database-formula-choices'); choices.setAttribute('role', 'listbox'); choices.id = `formula-${crypto.randomUUID()}`; field.setAttribute('aria-controls', choices.id);
+      let found = FotionMark.completeFormula('', 0, []), active = -1;
+      const mark = (index: number) => {
+        active = index; [...choices.children].forEach((line, i) => line.setAttribute('aria-selected', String(i === index)));
+        const line = choices.children[index]; line?.scrollIntoView({ block: 'nearest' }); if (line) field.setAttribute('aria-activedescendant', line.id); else field.removeAttribute('aria-activedescendant');
+      };
+      const write = (index: number) => {
+        const choice = found.choices[index]; if (!choice) return;
+        const at = found.from + choice.caret; field.setRangeText(choice.insert, found.from, field.selectionStart); field.focus(); field.setSelectionRange(at, at); suggest();
+      };
+      const suggest = () => {
+        const { database: db } = fresh({ host, database: databaseId, property: propertyId });
+        found = FotionMark.completeFormula(field.value, field.selectionStart, schemaOf(db).filter(p => p.id !== propertyId && p.type !== 'button'));
+        choices.replaceChildren(...found.choices.map((choice, index) => {
+          const line = el('button', 'kit-menu-item database-formula-choice'); line.type = 'button'; line.id = `${choices.id}-${index}`; line.tabIndex = -1; line.setAttribute('role', 'option');
+          line.append(el('span', 'database-formula-name', choice.label), el('span', 'database-formula-help', choice.help)); line.addEventListener('click', () => write(index)); return line;
+        }));
+        mark(-1);
+      };
+      field.addEventListener('input', suggest); field.addEventListener('click', suggest);
+      field.addEventListener('keyup', event => { if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) suggest(); });
+      field.addEventListener('keydown', event => {
+        if (event.key === 'ArrowDown' && found.choices.length) { event.preventDefault(); mark(Math.min(active + 1, found.choices.length - 1)); }
+        else if (event.key === 'ArrowUp' && active >= 0) { event.preventDefault(); mark(active - 1); }
+        // Without a word begun or a choice made, Tab leaves the field as anywhere else.
+        else if (event.key === 'Tab' && !event.shiftKey && found.choices.length && (active >= 0 || found.from < field.selectionStart)) { event.preventDefault(); write(Math.max(0, active)); }
+        else if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); if (active >= 0) write(active); else save(); }
+      });
+      box.append(el('div', 'popover-heading', 'Formule'), field, problem, item('Enregistrer la formule', save), choices);
+      suggest();
     }
     if (property.type === 'button') box.append(item('Modifier les actions…', () => void import('./button-actions').then(module => module.buttonMenu(anchor, host, databaseId, propertyId))));
     if (property.type === 'unique-id') {

@@ -27,5 +27,6 @@ export { parseAssignments, parseCondition, assignedValues, isAssignable } from '
 export { projectLink, turnOnLink, turnOffLink, relinkCopy, nestRows, reschedule, type ProjectLink } from './database/project.ts';
 export { readAutomations, setAutomation, automationsFor, readActions, writeActions, type Automation, type Action } from './database/automation.ts';
 export { formTexts, writeFormText, askedQuestions } from './database/form.ts';
+export { formulaHelp, completeFormula, type FormulaChoice } from './database/formula-help.ts';
 export { standardMarkdown } from './tree/standard.ts';
 export { newSyncedId, syncedKey, syncedBlocks, syncedOriginal, syncedChanges, type SyncedBlock } from './tree/synced.ts';

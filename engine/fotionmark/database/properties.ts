@@ -23,7 +23,7 @@ export function dateEnds(value: string): { start: string; end: string; ranged: b
   return { start, end: end ?? start, ranged: end !== undefined };
 }
 /** A date, or an interval whose ends are both days or both times, in order. */
-function isDateValue(value: string): boolean {
+export function isDateValue(value: string): boolean {
   const parts = value.split('/');
   return parts.length <= 2 && parts.every(part => readValue({ type: 'date' }, part) !== undefined)
     && (parts.length === 1 || (parts[0].length === parts[1].length && parts[0] <= parts[1]));
