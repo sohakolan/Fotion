@@ -252,7 +252,7 @@ Format FotionMark : [écriture YAML de chaque type](FOTIONMARK_TODO.md#types-de-
 - [ ] **FN-185** [PARTIEL] Sélection simple avec options ordonnées et colorées.
 - [ ] **FN-186** [PARTIEL] Sélection multiple avec création et fusion d’options.
 - [ ] **FN-187** [PARTIEL] Statut avec groupes et ordre des états.
-- [ ] **FN-188** [PARTIEL] Date simple, intervalle, heure, fuseau et rappel.
+- [ ] **FN-188** [PARTIEL] Date simple, intervalle, heure, fuseau et rappel : intervalle `début/fin` avec ou sans heure, sur plusieurs jours du calendrier ([tests](../tests/unit/formula.test.ts), [scénario navigateur](../tests/e2e/database.spec.ts)) ; restent fuseau et rappel.
 - [ ] **FN-189** [PARTIEL] Case à cocher.
 - [ ] **FN-190** [PARTIEL] URL, e-mail et téléphone avec action adaptée.
 - [ ] **FN-191** [PARTIEL] Fichiers et médias multiples.
@@ -280,7 +280,7 @@ Format FotionMark : [directive `::database-view`](FOTIONMARK_TODO.md#vues), FM-0
 - [ ] **FN-206** [PARTIEL] Vue Kanban : groupes, sous-groupes, colonnes vides et déplacement des cartes.
 - [ ] **FN-207** [PARTIEL] Vue galerie : aperçu, taille des cartes, cadrage et propriétés.
 - [ ] **FN-208** [PARTIEL] Vue calendrier : mois/semaine selon référence, création et déplacement d’événements.
-- [ ] **FN-209** Vue chronologie : plages, échelles, regroupement et déplacement de dates.
+- [ ] **FN-209** [PARTIEL] Vue chronologie : plages, échelles, regroupement et déplacement de dates : disposition `timeline`, barres du début à la fin, sur un mois ou deux semaines, déplacées et étirées à la souris ou au clavier ([scénario navigateur](../tests/e2e/database.spec.ts)). Reste : regroupement, autres échelles, dépendances.
 - [ ] **FN-210** [PARTIEL] Vue graphique : barres, lignes, anneaux et variantes documentées.
 - [ ] **FN-211** Graphiques : axes, agrégations, couleurs, légendes et export selon référence.
 - [ ] **FN-212** [PARTIEL] Vue formulaire : construction et collecte des réponses.

@@ -17,8 +17,26 @@ export type NumberFormat = typeof numberFormats[number];
 export const dateFormats = ['full', 'dmy', 'ymd', 'relative'] as const;
 export type DateFormat = typeof dateFormats[number];
 
+/** The two ends of a date value: `2026-11-20/2026-11-22` (ISO 8601 interval), or the same day twice without a range. */
+export function dateEnds(value: string): { start: string; end: string; ranged: boolean } {
+  const [start, end] = value.split('/');
+  return { start, end: end ?? start, ranged: end !== undefined };
+}
+/** A date, or an interval whose ends are both days or both times, in order. */
+function isDateValue(value: string): boolean {
+  const parts = value.split('/');
+  return parts.length <= 2 && parts.every(part => readValue({ type: 'date' }, part) !== undefined)
+    && (parts.length === 1 || (parts[0].length === parts[1].length && parts[0] <= parts[1]));
+}
+/** A date value moved by whole days, both ends together; times stay. */
+export function shiftDateValue(value: string, days: number): string {
+  return value.split('/').map(part => { const [y, m, d] = part.slice(0, 10).split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10) + part.slice(10); }).join('/');
+}
+
 /** A date value as its property shows it; `today` (local ISO day) anchors the relative format. The time, if any, follows. */
 export function formatDateValue(value: string, format: DateFormat = 'full', today = new Date().toLocaleDateString('sv-SE')): string {
+  const ends = dateEnds(value);
+  if (ends.ranged) return `${formatDateValue(ends.start, format, today)} → ${formatDateValue(ends.end, format, today)}`;
   const [y, m, d] = value.slice(0, 10).split('-'), time = value.length > 10 ? ` ${value.slice(11, 16)}` : '';
   const full = () => new Date(`${value.slice(0, 10)}T00:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
   const shift = (days: number) => { const [ty, tm, td] = today.split('-').map(Number); return new Date(Date.UTC(ty, tm - 1, td + days)).toISOString().slice(0, 10); };
@@ -97,7 +115,7 @@ export function readCell(property: Property, value: unknown): CellValue | undefi
       const list = Array.isArray(value) ? value : [value];
       return list.every(item => typeof item === 'string') ? list as string[] : undefined;
     }
-    case 'date': return typeof value === 'string' && readValue({ type: 'date' }, value) !== undefined ? value : undefined;
+    case 'date': return typeof value === 'string' && isDateValue(value) ? value : undefined;
     case 'unique-id': return Number.isInteger(value) && (value as number) > 0 ? value as number : undefined;
     // `attachments/…` in the vault or an http(s) address, one or several; anything else is kept and shown as invalid.
     // Page ids (`….md`) of the related rows, one or several.
@@ -201,7 +219,7 @@ export function writeCell(property: Property, input: string | boolean | string[]
   const text = String(input).trim();
   if (!text) return undefined;
   if (property.type === 'number') { const number = Number(text.replace(',', '.')); return Number.isFinite(number) ? number : undefined; }
-  if (property.type === 'date') return readValue({ type: 'date' }, text) !== undefined ? text : undefined;
+  if (property.type === 'date') return isDateValue(text) ? text : undefined;
   return text;
 }
 

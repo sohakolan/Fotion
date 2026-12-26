@@ -24,6 +24,8 @@ Ces choix touchent ce qui est écrit dans les fichiers `.md` du coffre. Une synt
 
 **Recommandation : A.** Norme ISO, une seule valeur par propriété, tri et filtre simples (sur le début). Obsidian l’affiche comme texte ; B serait aussi illisible pour Obsidian et plus lourd.
 
+**Retenu le 26 décembre 2026 : A.**
+
 ## D3 — Position verticale de la couverture (FN-150)
 
 **Besoin.** Repositionner l’image de couverture et garder son cadrage.

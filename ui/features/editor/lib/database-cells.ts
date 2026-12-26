@@ -195,7 +195,7 @@ function rollupValue(host: DatabaseHost, row: Page, property: Property): FotionM
 /** A formula's result as text for one row, or why it cannot be computed. */
 export function formulaText(host: DatabaseHost, row: Page, property: Property): string {
   const pages = host.pages();
-  const show = (value: FotionMark.FormulaValue): string => value === null ? '' : Array.isArray(value) ? value.map(show).join(', ') : typeof value === 'object' ? FotionMark.formatDateValue(value.date)
+  const show = (value: FotionMark.FormulaValue): string => value === null ? '' : Array.isArray(value) ? value.map(show).join(', ') : typeof value === 'object' ? FotionMark.formatDateValue(value.end ? `${value.date}/${value.end}` : value.date)
     : typeof value === 'number' ? FotionMark.formatNumber(value, 'comma') : typeof value === 'boolean' ? (value ? 'Oui' : 'Non') : value;
   try {
     return show(FotionMark.formulaValue(property, row, {
@@ -295,25 +295,50 @@ export function monthDays(month: string) {
 export function datePicker(anchor: HTMLElement, target: Target) {
   openPopover(anchor, 'date-picker', box => {
     const stored = () => { const { row, property } = fresh(target); const value = property && FotionMark.readCell(property, row?.values?.[property.id]); return typeof value === 'string' ? value : ''; };
-    const current = () => stored().slice(0, 10);
+    const ends = () => FotionMark.dateEnds(stored());
+    const current = () => ends().start.slice(0, 10), last = () => ends().end.slice(0, 10);
     // « Inclure l'heure »: the value becomes `2026-11-20T14:30` (local time); picking a day keeps the time.
-    let withTime = stored().length > 10, time = stored().slice(11, 16) || '09:00';
-    const set = (day: string) => { const { database, row, property } = fresh(target); if (database && row && property) store(target.host, database, row, property, FotionMark.writeCell(property, day && withTime ? `${day}T${time}` : day)); };
+    let withTime = ends().start.length > 10, time = ends().start.slice(11, 16) || '09:00', endTime = ends().end.slice(11, 16) || '10:00';
+    // « Date de fin »: the value becomes an interval; the grid then sets its start, then its end.
+    let ranged = ends().ranged, picking: 'start' | 'end' = 'start';
+    const write = (value: string) => { const { database, row, property } = fresh(target); if (database && row && property) store(target.host, database, row, property, FotionMark.writeCell(property, value)); };
+    const set = (day: string, end = last() || day) => {
+      if (!day) { write(''); return; }
+      const from = withTime ? `${day}T${time}` : day, to = withTime ? `${end}T${endTime}` : end;
+      // An end before the start follows it: an interval never runs backwards.
+      write(ranged ? `${from}/${to < from ? from : to}` : from);
+    };
     let month = (current() || localToday()).slice(0, 7);
-    const field = el('input', 'database-menu-input'); field.setAttribute('aria-label', 'Date'); field.placeholder = 'AAAA-MM-JJ'; field.value = current();
-    const clock = el('input', 'database-menu-input date-picker-time'); clock.type = 'time'; clock.setAttribute('aria-label', 'Heure'); clock.value = time; clock.hidden = !withTime;
+    const dayField = (label: string, value: string) => { const input = el('input', 'database-menu-input'); input.setAttribute('aria-label', label); input.placeholder = 'AAAA-MM-JJ'; input.value = value; return input; };
+    const clockField = (label: string, value: string) => { const input = el('input', 'database-menu-input date-picker-time'); input.type = 'time'; input.setAttribute('aria-label', label); input.value = value; input.hidden = !withTime; return input; };
+    const field = dayField('Date', current()), clock = clockField('Heure', time);
     clock.addEventListener('change', () => { if (!clock.value) return; time = clock.value; set(current() || localToday()); });
     const fields = el('div', 'date-picker-fields'); fields.append(field, clock);
-    const toggle = el('button', 'kit-menu-item date-picker-toggle'); toggle.type = 'button'; toggle.setAttribute('role', 'switch');
-    const drawToggle = () => { toggle.setAttribute('aria-checked', String(withTime)); toggle.replaceChildren('Inclure l’heure', el('span', `date-picker-switch${withTime ? ' on' : ''}`)); };
-    toggle.addEventListener('click', () => { withTime = !withTime; clock.hidden = !withTime; drawToggle(); if (current()) set(current()); });
-    drawToggle();
+    const endField = dayField('Date de fin', last()), endClock = clockField('Heure de fin', endTime);
+    endClock.addEventListener('change', () => { if (!endClock.value) return; endTime = endClock.value; set(current() || localToday()); });
+    const endFields = el('div', 'date-picker-fields'); endFields.append(endField, endClock);
+    field.addEventListener('focus', () => { picking = 'start'; }); endField.addEventListener('focus', () => { picking = 'end'; });
+    endField.addEventListener('keydown', event => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      const { property } = fresh(target), day = endField.value.trim();
+      if (!property || day.length !== 10 || FotionMark.writeCell(property, day) === undefined || day < current()) { endField.setAttribute('aria-invalid', 'true'); return; }
+      set(current() || day, day); closePopover();
+    });
+    const switchButton = (text: string, on: () => boolean, flip: () => void) => {
+      const button = el('button', 'kit-menu-item date-picker-toggle'); button.type = 'button'; button.setAttribute('role', 'switch');
+      const paint = () => { button.setAttribute('aria-checked', String(on())); button.replaceChildren(text, el('span', `date-picker-switch${on() ? ' on' : ''}`)); };
+      button.addEventListener('click', () => { flip(); paint(); if (current()) set(current()); refresh(); }); paint(); return button;
+    };
+    const refresh = () => { field.value = current(); endField.value = last(); clock.hidden = endClock.hidden = !withTime; if (ranged) fields.after(endFields); else endFields.remove(); draw(); };
+    const endToggle = switchButton('Date de fin', () => ranged, () => { ranged = !ranged; picking = ranged && current() ? 'end' : 'start'; });
+    const toggle = switchButton('Inclure l’heure', () => withTime, () => { withTime = !withTime; });
     field.addEventListener('keydown', event => {
       if (event.key !== 'Enter') return;
       event.preventDefault();
       const { property } = fresh(target); const day = field.value.trim();
       if (!day) { set(''); closePopover(); return; }
-      if (property && FotionMark.writeCell(property, day) !== undefined) {
+      if (property && !day.includes('/') && FotionMark.writeCell(property, day) !== undefined) {
         // A typed time (`2026-11-20T14:30`) is kept as typed.
         if (day.length > 10) { withTime = true; time = day.slice(11, 16); }
         set(day.slice(0, 10)); closePopover();
@@ -325,19 +350,24 @@ export function datePicker(anchor: HTMLElement, target: Target) {
       const navigation = (label: string, text: string, action: () => void) => { const b = el('button', 'date-picker-nav', text); b.type = 'button'; b.setAttribute('aria-label', label); b.addEventListener('click', action); return b; };
       head.replaceChildren(el('span', 'date-picker-month', monthNames(month)), navigation('Aujourd’hui', 'Aujourd’hui', () => { month = localToday().slice(0, 7); draw(); }), navigation('Mois précédent', '‹', () => step(-1)), navigation('Mois suivant', '›', () => step(1)));
       grid.replaceChildren(...weekdays(['lu', 'ma', 'me', 'je', 've', 'sa', 'di']).map(day => el('span', 'date-picker-weekday', day)));
-      const chosen = current(), today = localToday();
+      const chosen = current(), until = last(), today = localToday();
       for (const day of monthDays(month)) {
         const button = el('button', 'date-picker-day', String(Number(day.slice(8)))); button.type = 'button';
         button.setAttribute('aria-label', formatDay(day));
         button.classList.toggle('outside', day.slice(0, 7) !== month); button.classList.toggle('today', day === today);
-        if (day === chosen) button.setAttribute('aria-pressed', 'true');
-        button.addEventListener('click', () => { set(day); closePopover(); });
+        if (day === chosen || (ranged && day === until)) button.setAttribute('aria-pressed', 'true');
+        button.classList.toggle('between', ranged && !!chosen && day > chosen && day < until);
+        button.addEventListener('click', () => {
+          if (!ranged) { set(day); closePopover(); return; }
+          // The first click sets the start, the second the end; a day before the start becomes the new start.
+          if (picking === 'start' || !current() || day < current()) { set(day); picking = 'end'; refresh(); } else { set(current(), day); closePopover(); }
+        });
         grid.append(button);
       }
     }
     const clear = el('button', 'kit-menu-item', 'Effacer'); clear.type = 'button';
     clear.addEventListener('click', () => { set(''); closePopover(); });
-    box.append(fields, head, grid, el('div', 'popover-divider'), toggle, clear); draw();
+    box.append(fields, ...(ranged ? [endFields] : []), head, grid, el('div', 'popover-divider'), endToggle, toggle, clear); draw();
   });
 }
 

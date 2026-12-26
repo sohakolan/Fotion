@@ -81,7 +81,7 @@ export function databaseFromCsv(text: string, newId: (name: string, taken: strin
   const columns = header.slice(1).map((name, index) => {
     const cells = lines.map(line => (line[index + 1] ?? '').trim()).filter(Boolean);
     const all = (test: (cell: string) => boolean) => cells.length > 0 && cells.every(test);
-    const type = all(cell => /^-?\d+(?:[.,]\d+)?$/.test(cell)) ? 'number' : all(cell => /^(oui|non|true|false|yes|no)$/i.test(cell)) ? 'checkbox' : all(cell => /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2})?$/.test(cell)) ? 'date' : 'text';
+    const type = all(cell => /^-?\d+(?:[.,]\d+)?$/.test(cell)) ? 'number' : all(cell => /^(oui|non|true|false|yes|no)$/i.test(cell)) ? 'checkbox' : all(cell => /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2})?(?:\/\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2})?)?$/.test(cell)) ? 'date' : 'text';
     return { name: name.trim() || `Colonne ${index + 2}`, type };
   });
   const ids: string[] = [];

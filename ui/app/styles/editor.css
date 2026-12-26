@@ -2424,6 +2424,25 @@ textarea.database-wrap { display: block; resize: none; height: auto; min-height:
 /* Each text block reads in the direction of its own text (Arabic, Hebrew right to left), aligned to its start,
    without writing anything into the file (FN-036). */
 .prose :is(p, h1, h2, h3, li, blockquote, summary, td, th) { unicode-bidi: plaintext; text-align: start; }
+.date-picker-day.between { background: var(--hover); }
+/* Timeline: one line per page, a bar over its days */
+.database-timeline { padding: 8px 0; }
+.database-timeline-grid { overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); }
+.database-timeline-row { display: grid; grid-template-columns: repeat(var(--days), minmax(0, 1fr)); min-height: 38px; align-items: center; }
+.database-timeline-row[hidden] { display: grid; visibility: hidden; }
+.database-timeline-row + .database-timeline-row { border-top: 1px solid var(--line); }
+.database-timeline-days { min-height: 28px; background: var(--sidebar); color: var(--muted); font-size: 11px; text-align: center; font-variant-numeric: tabular-nums; }
+.database-timeline-days .today { color: var(--blue); font-weight: 700; }
+.database-timeline-bar { position: relative; display: flex; align-items: center; gap: 6px; min-width: 0; height: 28px; margin: 0 2px; padding: 0 10px 0 8px; border-left: 3px solid var(--blue); border-radius: 3px; background: var(--hover); font-size: 13px; cursor: grab; touch-action: pan-y; user-select: none; }
+.database-timeline-bar .database-card-title { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: inherit; }
+.database-timeline-bar .database-item-values { flex-wrap: nowrap; min-width: 0; overflow: hidden; }
+.database-timeline-bar.from-before { border-left-style: dotted; }
+.database-timeline-bar.goes-on { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.database-timeline-end { position: absolute; inset: 0 0 0 auto; width: 8px; cursor: ew-resize; }
+.database-timeline-empty { padding: 14px; color: var(--muted); font-size: 13px; text-align: center; }
+.database-view-add { align-self: center; width: 26px; height: 26px; border-radius: var(--radius); color: var(--muted); font-size: 16px; }
+.database-view-add:hover { background: var(--hover); color: var(--text); }
+.database-readonly .database-view-add { display: none; }
 /* Several views of a database in one block, one tab each */
 .fm-database-views { margin: 8px 0; }
 .fm-database-views [hidden] { display: none !important; }

@@ -1,4 +1,4 @@
-import { readCell, type Property } from './properties.ts';
+import { readCell, dateEnds, type Property } from './properties.ts';
 import type { QueryRow } from './query.ts';
 
 /**
@@ -6,7 +6,8 @@ import type { QueryRow } from './query.ts';
  * never with `eval`; the expression is stored in the schema, the result is computed each time and never written.
  */
 
-export interface FormulaDate { date: string }
+/** `end` only for an interval; every operation but `dateEnd` works on its start. */
+export interface FormulaDate { date: string; end?: string }
 export type FormulaValue = number | string | boolean | null | FormulaDate | FormulaValue[];
 /** A formula that cannot be read or computed; `at` is the position in the text, when known. */
 export class FormulaError extends Error {
@@ -105,7 +106,7 @@ function parse(text: string): Node {
 const isDate = (value: FormulaValue): value is FormulaDate => typeof value === 'object' && value !== null && !Array.isArray(value);
 const truthy = (value: FormulaValue): boolean => Array.isArray(value) ? value.length > 0 : isDate(value) || !!value;
 /** A result as plain text: dates ISO, lists joined, nothing for an empty value. */
-export const formulaPlain = (value: FormulaValue): string => value === null ? '' : Array.isArray(value) ? value.map(formulaPlain).join(', ') : isDate(value) ? value.date : String(value);
+export const formulaPlain = (value: FormulaValue): string => value === null ? '' : Array.isArray(value) ? value.map(formulaPlain).join(', ') : isDate(value) ? value.end ? `${value.date}/${value.end}` : value.date : String(value);
 
 function number(value: FormulaValue): number {
   if (value === null) return 0;
@@ -187,6 +188,8 @@ const functions: Record<string, Definition> = {
   min: extreme(Math.min), max: extreme(Math.max),
   now: eager(0, 0, (_, now) => ({ date: now })),
   today: eager(0, 0, (_, now) => ({ date: now.slice(0, 10) })),
+  dateStart: eager(1, 1, ([value]) => { const day = date(value); return day && { date: day.date }; }),
+  dateEnd: eager(1, 1, ([value]) => { const day = date(value); return day && { date: day.end ?? day.date }; }),
   dateAdd: eager(3, 3, ([value, amount, unit]) => { const start = date(value), name = unitOf(unit); return start && shift(start, number(amount), name); }),
   dateBetween: eager(3, 3, ([a, b, unit]) => { const to = date(a), from = date(b), name = unitOf(unit); return to && from && between(to, from, name); }),
 };
@@ -249,7 +252,7 @@ export function formulaValue(property: Property, row: QueryRow, context: Formula
     if (source.type === 'edited' || source.type === 'created') { const at = source.type === 'edited' ? row.updated : row.created; return at ? { date: new Date(at).toLocaleString('sv-SE').replace(' ', 'T').slice(0, 16) } : null; }
     const value = readCell(source, row.values?.[source.id]) ?? null;
     if (source.type === 'checkbox') return value === true;
-    if (source.type === 'date') return typeof value === 'string' ? { date: value.slice(0, 16) } : null;
+    if (source.type === 'date') { if (typeof value !== 'string') return null; const { start, end, ranged } = dateEnds(value); return { date: start.slice(0, 16), ...(ranged ? { end: end.slice(0, 16) } : {}) }; }
     if (source.type === 'relation') return Array.isArray(value) ? value.map(id => context.titleOf?.(id) ?? id) : [];
     return value ?? (source.type === 'multi-select' || source.type === 'files' ? [] : null);
   };

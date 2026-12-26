@@ -248,10 +248,10 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
       const pos = editor.state.selection.from;
       void props.onCreateSubpage('', { database: FotionMark.newDatabase(), content: '::database-view' }).then(page => { if (page) { insertBlockHere(pos, { type: 'link-to-page', attrs: { attributes: { page: page.id } } }); props.onOpenPage(page.id); } });
     }
-    const layout = ({ database: 'table', databaseBoard: 'board', databaseList: 'list', databaseGallery: 'gallery', databaseCalendar: 'calendar', databaseChart: 'chart' } as Record<string, string>)[item.id];
+    const layout = ({ database: 'table', databaseBoard: 'board', databaseList: 'list', databaseGallery: 'gallery', databaseCalendar: 'calendar', databaseTimeline: 'timeline', databaseChart: 'chart' } as Record<string, string>)[item.id];
     if (layout) {
       const pos = editor.state.selection.from;
-      void props.onCreateSubpage('', { database: layout === 'board' || layout === 'chart' ? FotionMark.newBoardDatabase() : layout === 'calendar' ? FotionMark.newCalendarDatabase() : FotionMark.newDatabase() }).then(page => { if (page) { insertBlockHere(pos, { type: 'database-view', attrs: { attributes: { src: page.id, ...(layout !== 'table' ? { layout } : {}) }, label: null } }); continueBelowBlock(); } });
+      void props.onCreateSubpage('', { database: layout === 'board' || layout === 'chart' ? FotionMark.newBoardDatabase() : layout === 'calendar' || layout === 'timeline' ? FotionMark.newCalendarDatabase() : FotionMark.newDatabase() }).then(page => { if (page) { insertBlockHere(pos, { type: 'database-view', attrs: { attributes: { src: page.id, ...(layout !== 'table' ? { layout } : {}) }, label: null } }); continueBelowBlock(); } });
     }
     if (item.id === 'link' || item.id === 'databaseLinked') { const block = blockAt(editor.state.doc, editor.state.selection.from); if (block) openPagePicker(item.id === 'link' ? 'link' : 'view', block.pos); }
     if (mediaKinds.includes(item.id as MediaKind)) setMediaDraft({ kind: item.id as MediaKind, pos: editor.state.selection.from });

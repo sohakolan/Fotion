@@ -5,7 +5,7 @@ import type { DatabaseHost } from '../lib/database-cells';
 
 export type { DatabaseHost } from '../lib/database-cells';
 
-const layoutNames: Record<string, string> = { table: 'Tableau', board: 'Kanban', list: 'Liste', gallery: 'Galerie', calendar: 'Calendrier', chart: 'Graphique', feed: 'Flux', form: 'Formulaire' };
+const layoutNames: Record<string, string> = { table: 'Tableau', board: 'Kanban', list: 'Liste', gallery: 'Galerie', calendar: 'Calendrier', timeline: 'Chronologie', chart: 'Graphique', feed: 'Flux', form: 'Formulaire' };
 
 /**
  * Notion's database views. Their rendering (tables, boards, calendars, menus) is a module of its own, loaded the

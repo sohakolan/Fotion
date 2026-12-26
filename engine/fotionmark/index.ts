@@ -11,7 +11,7 @@ export { defineBlock, type BlockDefinition, type Content } from './schema/define
 export { createRegistry, type Registry } from './schema/registry.ts';
 export { hasErrors, type Diagnostic } from './schema/validate.ts';
 export { blocks } from './blocks/index.ts';
-export { dateFormats, formatDateValue, type DateFormat } from './database/properties.ts';
+export { dateFormats, formatDateValue, dateEnds, shiftDateValue, type DateFormat } from './database/properties.ts';
 export { databaseCsv, parseCsv, databaseFromCsv, cellText, cellFromText } from './database/csv.ts';
 export { rowOrder, moveRow, mirrorRelation, fileLink, isImageFile, contactHref, assignUniqueIds, formatUniqueId, uniquePrefix, numberFormats, formatNumber, numberDisplays, numberShare, type NumberDisplay, type NumberFormat } from './database/properties.ts';
 export { propertyTypes, reservedKeys, defaultStatusOptions, readDatabase, readCell, writeCell, newPropertyId, nextOptionColor, updateProperty, addProperty, removeProperty, convertValue, optionNames, conversionPreview, newDatabase, newBoardDatabase, newCalendarDatabase, type PropertyType, type PropertyOption, type Property, type CellValue, type DatabaseReading } from './database/properties.ts';

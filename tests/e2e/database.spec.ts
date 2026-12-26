@@ -892,6 +892,62 @@ test('a database block holds several views as tabs, each with its own settings',
   expect((await stored(page)).filter(p => p.parent === base.id)).toHaveLength(1);
 });
 
+test('a date takes an end date, shown over its days in the calendar and moved as a whole', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-10T10:00:00'));
+  const base = await post(page, { title: 'Séjours', database: { properties: [{ id: 'dates', name: 'Dates', type: 'date', dateFormat: 'dmy' }] } });
+  const trip = await post(page, { title: 'Lyon', parent: base.id, values: { dates: '2026-11-17' } });
+  await createDocument(page, `::database-view{src=${base.id}}\n\n::database-view{src=${base.id} layout=calendar}`, 'Voyages');
+  const table = page.locator('.fm-database-view').first(), calendar = page.locator('.fm-database-view').nth(1), dates = page.locator('.date-picker');
+  const value = async () => (await stored(page)).find(p => p.id === trip.id)!.values!.dates;
+  await table.getByLabel('Dates de Lyon').click();
+  await dates.getByRole('switch', { name: 'Date de fin' }).click();
+  await dates.getByRole('button', { name: '19 novembre 2026' }).click();
+  await expect(table.getByLabel('Dates de Lyon')).toHaveText('17/11/2026 → 19/11/2026');
+  await expect.poll(value).toBe('2026-11-17/2026-11-19');
+  for (const day of ['17', '18', '19']) await expect(calendar.locator(`[data-day="2026-11-${day}"] .database-card`)).toHaveCount(1);
+  await expect(calendar.locator('[data-day="2026-11-20"] .database-card')).toHaveCount(0);
+  // Taken by its middle day and dropped a week later: both ends move.
+  await calendar.locator('[data-day="2026-11-18"] .database-card').dragTo(calendar.locator('[data-day="2026-11-25"]'));
+  await expect.poll(value).toBe('2026-11-24/2026-11-26');
+  await table.getByLabel('Dates de Lyon').click();
+  await dates.getByLabel('Date de fin', { exact: true }).and(page.locator('input')).fill('2026-11-01');
+  await dates.getByLabel('Date de fin', { exact: true }).and(page.locator('input')).press('Enter');
+  await expect(dates.getByLabel('Date de fin', { exact: true }).and(page.locator('input'))).toHaveAttribute('aria-invalid', 'true');
+  await dates.getByRole('switch', { name: 'Date de fin' }).click();
+  await expect.poll(value).toBe('2026-11-24');
+});
+
+test('a timeline draws pages from start to end, moves and stretches them with the mouse and the keyboard', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-10T10:00:00'));
+  const base = await post(page, { title: 'Chantier', database: { properties: [{ id: 'dates', name: 'Dates', type: 'date' }] } });
+  const task = await post(page, { title: 'Peinture', parent: base.id, values: { dates: '2026-11-05T09:00/2026-11-07T17:00' } });
+  await post(page, { title: 'Hors période', parent: base.id, values: { dates: '2027-03-01' } });
+  await createDocument(page, `::database-view{src=${base.id} layout=timeline}`, 'Planning du chantier');
+  const view = page.locator('.fm-database-view'), bar = view.locator(`.database-timeline-bar[data-row="${task.id}"]`);
+  const value = async () => (await stored(page)).find(p => p.id === task.id)!.values!.dates;
+  await expect(view.locator('.database-timeline-bar')).toHaveCount(1);
+  await expect(bar).toHaveCSS('grid-column-start', '5'); await expect(bar).toHaveCSS('grid-column-end', '8');
+  const day = (await view.locator('.database-timeline-grid').evaluate(node => node.clientWidth)) / 30;
+  const drag = async (x: number, y: number, days: number) => { await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + day * days, y, { steps: 5 }); await page.mouse.up(); };
+  let box = (await bar.boundingBox())!;
+  await drag(box.x + 20, box.y + box.height / 2, 3);
+  await expect.poll(value).toBe('2026-11-08T09:00/2026-11-10T17:00');
+  await expect(page.getByRole('complementary', { name: 'Aperçu de la page' })).toHaveCount(0);
+  await expect(bar).toHaveCSS('grid-column-start', '8');
+  box = (await bar.boundingBox())!;
+  await drag(box.x + box.width - 3, box.y + box.height / 2, 2);
+  await expect.poll(value).toBe('2026-11-08T09:00/2026-11-12T17:00');
+  const title = bar.locator('.database-card-title');
+  await title.press('ArrowLeft');
+  await expect.poll(value).toBe('2026-11-07T09:00/2026-11-11T17:00');
+  await expect(title).toBeFocused();
+  await title.press('Shift+ArrowRight');
+  await expect.poll(value).toBe('2026-11-07T09:00/2026-11-12T17:00');
+  await page.screenshot({ path: test.info().outputPath('timeline.png') });
+  await title.click();
+  await expect(page.getByRole('complementary', { name: 'Aperçu de la page' })).toBeVisible();
+});
+
 test('a formula is written in its property menu, reports mistakes, and follows a renamed property', async ({ page }) => {
   const shop = await post(page, { title: 'Boutique', database: { properties: [{ id: 'prix', name: 'Prix', type: 'number' }, { id: 'total', name: 'Total', type: 'formula' }] } });
   await post(page, { title: 'Lampe', parent: shop.id, values: { prix: 10 } });

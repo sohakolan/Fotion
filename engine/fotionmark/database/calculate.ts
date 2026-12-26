@@ -1,4 +1,4 @@
-import type { Property } from './properties.ts';
+import { dateEnds, type Property } from './properties.ts';
 import { rowCell, type QueryRow } from './query.ts';
 
 /**
@@ -34,7 +34,8 @@ export function calculate(rows: readonly QueryRow[], property: Property, kind: C
   const filled = values.filter(v => v !== null && v !== false && !(Array.isArray(v) && !v.length));
   const numbers = values.filter((v): v is number => typeof v === 'number');
   const percent = (part: number) => rows.length ? part / rows.length * 100 : 0;
-  const times = values.filter((v): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v)).map(v => Date.parse(v.length === 10 ? `${v}T00:00:00Z` : `${v}Z`)).filter(Number.isFinite);
+  // Both ends of an interval count: the latest date of « 20 → 22 » is the 22nd.
+  const times = values.filter((v): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v)).flatMap(v => { const { start, end } = dateEnds(v); return [start, end]; }).map(v => Date.parse(v.length === 10 ? `${v}T00:00:00Z` : /Z|[+-]\d{2}:\d{2}$/.test(v) ? v : `${v}Z`)).filter(Number.isFinite);
   switch (kind) {
     case 'count': return rows.length;
     case 'values': return filled.flatMap(v => Array.isArray(v) ? v : [v]).length;

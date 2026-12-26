@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { formulaValue, formulaProblem, renameInFormula, readDatabase, databaseCsv, type Property } from '../../engine/fotionmark/index.ts';
+import { readCell, writeCell, calculate, formatDateValue, shiftDateValue, databaseFromCsv, newPropertyId, formulaValue, formulaProblem, renameInFormula, readDatabase, databaseCsv, type Property } from '../../engine/fotionmark/index.ts';
 
 const property = (id: string, name: string, type: Property['type'], extra: Partial<Property> = {}): Property => ({ id, name, type, options: [], ...extra });
 const properties = [property('prix', 'Prix', 'number'), property('qte', 'Quantité', 'number'), property('fait', 'Fait', 'checkbox'), property('due', 'Échéance', 'date'), property('tags', 'Étiquettes', 'multi-select')];
@@ -53,4 +53,20 @@ test('the schema keeps the expression; the CSV leaves the computed column out', 
   const schema = readDatabase({ properties: [{ id: 'f', name: 'F', type: 'formula', formula: '1 + 1' }] })!.properties;
   assert.equal(schema[0].formula, '1 + 1');
   assert.equal(databaseCsv(schema, [{ title: 'Lampe' }]), 'Nom\r\nLampe\r\n');
+});
+
+test('a date can be an interval: read, shown, moved and calculated by its two ends', () => {
+  const due = property('due', 'Dates', 'date'), stay = '2026-11-20/2026-11-22', timed = '2026-11-20T09:00/2026-11-20T11:00';
+  for (const value of [stay, timed]) { assert.equal(readCell(due, value), value); assert.equal(writeCell(due, value), value); }
+  for (const bad of ['2026-11-22/2026-11-20', '2026-11-20/', '2026-11-20/2026-11-22/2026-11-23', '2026-11-20/2026-11-22T10:00', '2026-11-20/2026-02-31']) assert.equal(readCell(due, bad), undefined, bad);
+  assert.equal(formatDateValue(stay, 'dmy'), '20/11/2026 → 22/11/2026');
+  assert.equal(formatDateValue(timed, 'dmy'), '20/11/2026 09:00 → 20/11/2026 11:00');
+  assert.equal(shiftDateValue('2026-12-30T09:00/2027-01-02T10:00', 2), '2027-01-01T09:00/2027-01-04T10:00');
+  const rows = [{ title: 'a', values: { due: stay } }, { title: 'b', values: { due: '2026-11-21' } }];
+  assert.equal(calculate(rows, due, 'range'), 2);
+  assert.equal(new Date(calculate(rows, due, 'latest')!).toISOString().slice(0, 10), '2026-11-22');
+  const read = (formula: string) => formulaValue(property('f', 'F', 'formula', { formula }), rows[0], { properties: [due], now: '2026-12-26T09:30' });
+  assert.equal(read('dateBetween(dateEnd(prop("Dates")), dateStart(prop("Dates")), "days")'), 2);
+  assert.deepEqual(read('dateAdd(prop("Dates"), 1, "day")'), { date: '2026-11-21' });
+  assert.equal(databaseFromCsv('Nom,Séjour\nA,2026-11-20/2026-11-22', newPropertyId).database.properties[0].type, 'date');
 });

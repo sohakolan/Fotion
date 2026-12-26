@@ -36,6 +36,7 @@ const catalogue: SlashCommand[] = [
   { id: 'databaseFull', label: 'Base de données pleine page', description: 'Sous-page qui est une base de données.', group: 'Bases de données', aliases: 'database full page base de données pleine page bdd db' },
   { id: 'databaseList', label: 'Vue liste', description: 'Base de données en liste de pages.', group: 'Bases de données', aliases: 'database list liste base de données vue' },
   { id: 'databaseCalendar', label: 'Vue calendrier', description: 'Base de données placée sur un calendrier mensuel.', group: 'Bases de données', aliases: 'database calendar calendrier mois agenda base de données vue date' },
+  { id: 'databaseTimeline', label: 'Vue chronologie', description: 'Pages en barres, de leur début à leur fin.', group: 'Bases de données', aliases: 'database timeline gantt chronologie planning base de données vue dates' },
   { id: 'databaseChart', label: 'Vue graphique', description: 'Graphique du nombre de pages par statut ou option.', group: 'Bases de données', aliases: 'database chart graphique graph barres anneau base de données vue statistiques' },
   { id: 'databaseLinked', label: 'Vue liée de base de données', description: 'Affichez ici une base existante, sans copier ses données.', group: 'Bases de données', aliases: 'database linked view vue liée lier source existante base de données' },
   { id: 'databaseGallery', label: 'Vue galerie', description: 'Base de données en grille de cartes.', group: 'Bases de données', aliases: 'database gallery galerie cartes base de données vue grille' },
