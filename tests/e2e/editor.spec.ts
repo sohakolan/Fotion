@@ -1563,7 +1563,8 @@ test('several Markdown files import at once and their relative links lead to eac
     { name: 'Vide.csv', mimeType: 'text/csv', buffer: Buffer.from('Nom\n') },
   ]);
   await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue('Sommaire importé');
-  await expect(page.getByRole('alert')).toContainText('Vide.csv : ce fichier CSV ne contient aucune ligne.');
+  await expect(page.getByRole('dialog').getByRole('listitem')).toHaveText(['Vide.csvCe fichier CSV ne contient aucune ligne.']);
+  await page.keyboard.press('Escape');
   await page.locator('.prose a', { hasText: 'le détail' }).click();
   await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue('Détail importé');
   await expect(page.locator('.save-status')).toHaveText('Enregistré');
@@ -2650,4 +2651,25 @@ test('a synced block edited in a page follows live in the preview beside it, and
   await page.keyboard.press('End'); await page.keyboard.type(' à tous les deux', { delay: 15 });
   await expect(peek).toHaveText('Commun à tous les deux');
   await expect(main).toHaveText('Commun à tous les deux');
+});
+
+test('an import shows its progress, then lists each file it could not read without stopping the others', async ({ page }) => {
+  await createDocument(page, 'Départ', 'Avant import partiel');
+  // Slowed down so that the progress can be read.
+  await page.route('**/api/import', async route => { await new Promise(resolve => setTimeout(resolve, 400)); await route.continue(); });
+  const input = page.locator('input[type=file][accept*=".zip"]'), note = (name: string) => ({ name, mimeType: 'text/markdown', buffer: Buffer.from(`Texte de ${name}`) });
+  await input.setInputFiles([{ name: 'Abîmée.zip', mimeType: 'application/zip', buffer: Buffer.from('pas une archive') }, note('Un importé.md'), { name: 'Vide.csv', mimeType: 'text/csv', buffer: Buffer.from('Nom') }, note('Deux importé.md')]);
+  await expect(page.getByRole('status').filter({ hasText: 'Importation…' })).toContainText('sur 3');
+  const report = page.getByRole('dialog');
+  await expect(report.getByRole('heading')).toHaveText('2 fichiers n’ont pas été importés');
+  await expect(report).toContainText('2 autres fichiers l’ont été.');
+  await expect(report.getByRole('listitem')).toHaveText([/^Abîmée\.zip/, /^Vide\.csvCe fichier CSV ne contient aucune ligne\.$/]);
+  await expect(page.locator('.error-banner')).toHaveCount(0);
+  await expect(page.getByText('Importation…')).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath('import-report.png') });
+  await page.keyboard.press('Escape');
+  await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue('Un importé');
+  const titles = (await (await page.request.get('/api/pages')).json() as { title: string }[]).map(p => p.title);
+  expect(titles).toEqual(expect.arrayContaining(['Un importé', 'Deux importé']));
+  expect(titles).not.toContain('Vide');
 });

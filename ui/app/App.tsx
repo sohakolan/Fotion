@@ -69,7 +69,10 @@ export default function App() {
     for (const old of Object.keys(reading).slice(0, -100)) delete reading[old];
     try { localStorage.setItem('fotion-reading', JSON.stringify(reading)); } catch { /* not kept this time */ }
   };
-  const [modal, setModal] = createSignal<'search' | 'settings' | 'trash' | 'files' | 'help' | 'move' | 'versions' | null>(null);
+  const [modal, setModal] = createSignal<'search' | 'settings' | 'trash' | 'files' | 'help' | 'move' | 'versions' | 'import' | null>(null);
+  /** The import under way, then what it could not read. */
+  const [importing, setImporting] = createSignal<{ done: number; total: number }>();
+  const [importReport, setImportReport] = createSignal<{ read: number; failures: { name: string; reason: string }[] }>({ read: 0, failures: [] });
   const [menu, setMenu] = createSignal<'more' | 'customize' | 'icon' | 'cover' | null>(null);
   const [pageContext, setPageContext] = createSignal<{ id: string; x: number; y: number }>();
   const [movingPage, setMovingPage] = createSignal('');
@@ -586,6 +589,13 @@ export default function App() {
     const input = event.target as HTMLInputElement;
     const chosen = [...(input.files ?? [])]; input.value = '';
     if (!chosen.length) return;
+    if (importing()) { toast('Un import est déjà en cours'); return; }
+    setImporting({ done: 0, total: 0 });
+    try { await importFiles(chosen); } catch (e) { setError((e as Error).message); } finally { setImporting(undefined); }
+  }
+  async function importFiles(chosen: File[]) {
+    const failures: { name: string; reason: string }[] = [];
+    const failed = (name: string, error: unknown) => failures.push({ name, reason: (error as Error).message.replace(`${name.split('/').pop()} : `, '').replace(/^./, first => first.toUpperCase()) });
     // A ZIP (a Notion export, possibly holding further ZIPs) is unpacked; its paths lose the ids Notion appends.
     const clean = (path: string) => path.split('/').map(withoutNotionId).join('/');
     const files: { file: File; path: string }[] = [];
@@ -602,16 +612,19 @@ export default function App() {
     };
     for (const file of chosen) {
       if (!/\.zip$/i.test(file.name)) { files.push({ file, path: file.webkitRelativePath || file.name }); continue; }
-      try { await unpack(file, 0); } catch (e) { setError(`${file.name} : ${(e as Error).message}`); return; }
+      try { await unpack(file, 0); } catch (e) { failed(file.name, e); }
     }
-    if (!files.length) return;
+    const report = (read: number) => { if (failures.length) { setImportReport({ read, failures }); setModal('import'); } };
+    if (!files.length) return report(0);
     // Paths inside the chosen folder (or bare names for loose files): pages, and the attachments they point to.
-    const imported = new Map<string, Page>(), assets = new Map<string, string>(), failures: string[] = [];
+    const imported = new Map<string, Page>(), assets = new Map<string, string>();
     // Notion also writes `X_all.csv` beside `X.csv` (the same rows): one copy is enough.
     for (let i = files.length - 1; i >= 0; i--) if (/_all\.csv$/i.test(files[i].path) && files.some(other => other.path === files[i].path.replace(/_all\.csv$/i, '.csv'))) files.splice(i, 1);
     // CSV first: a Notion database comes as `X.csv` plus a folder `X/` holding one page per row, merged below.
     files.sort((x, y) => Number(!/\.csv$/i.test(x.file.name)) - Number(!/\.csv$/i.test(y.file.name)));
-    for (const { file, path } of files) {
+    let unread = 0;
+    for (const [index, { file, path }] of files.entries()) {
+      setImporting({ done: index, total: files.length });
       try {
         const dir = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
         const database = /\.(md|markdown)$/i.test(file.name) && imported.get(`${dir}.csv`);
@@ -619,7 +632,7 @@ export default function App() {
         if (/\.(md|markdown|csv|txt|html?|docx)$/i.test(file.name)) imported.set(path, await importOne(file));
         // A file from a Fotion export already carries the vault's hash prefix: the vault adds it again from the content.
         else assets.set(path, (await upload(/^[0-9a-f]{12}-/.test(file.name) ? new File([file], file.name.slice(13), { type: file.type }) : file)).path);
-      } catch (e) { failures.push(`${file.name} : ${(e as Error).message}`); }
+      } catch (e) { failed(path, e); unread++; }
     }
     // Folders become pages holding their notes; a note named like its folder (`Notes.md` beside `Notes/`, as Notion
     // exports) is that page. The chosen folder itself is the top page. Loose files stay at the top level.
@@ -634,7 +647,7 @@ export default function App() {
     };
     for (const [path, page] of imported) {
       if (!path.includes('/')) continue;
-      try { const parent = await folderPage(path.slice(0, path.lastIndexOf('/'))); if (parent !== page.id) update({ parent }, page.id); } catch (e) { failures.push(`${path} : ${(e as Error).message}`); }
+      try { const parent = await folderPage(path.slice(0, path.lastIndexOf('/'))); if (parent !== page.id) update({ parent }, page.id); } catch (e) { failed(path, e); }
     }
     // Each relative link, read from its own file's folder, leads to the imported page or attachment it named.
     for (const [from, page] of imported) {
@@ -654,9 +667,9 @@ export default function App() {
     // A folder import opens its top page; loose files open the first one.
     const tops = [...folders.keys()].filter(dir => !dir.includes('/'));
     const first = tops.length === 1 ? { id: folders.get(tops[0])! } : imported.values().next().value;
+    setImporting(undefined);
     if (first) { await navigate(first.id); toast(imported.size > 1 ? `${imported.size} fichiers importés` : 'Fichier importé'); }
-    // After opening the page: a save on the way would otherwise clear the message.
-    if (failures.length) setError(failures.join(' · '));
+    report(files.length - unread);
   }
 
   /** A page goes to the trash with its whole subtree, and comes back with it (Notion). */
@@ -1000,8 +1013,10 @@ export default function App() {
           return `${below ? ` ${below} sous-page${below > 1 ? 's' : ''} ${below > 1 ? 'seront supprimées' : 'sera supprimée'} avec elle.` : ''}${linking ? ` ${linking} page${linking > 1 ? 's gardent' : ' garde'} un lien vers elle, qui affichera « Page introuvable ».` : ''}`;
         })()}</p><div><button class="kit-button kit-button-secondary" onClick={() => setConfirmDelete('')}>Annuler</button><button class="kit-button kit-button-danger" onClick={() => void removeForever(id())}>Oui, supprimer cette page</button></div></div>}</Show>
       </div></Show>
+      <Show when={modal() === 'import'}><div class="modal-content"><h2>{importReport().failures.length > 1 ? `${importReport().failures.length} fichiers n’ont pas été importés` : 'Un fichier n’a pas été importé'}</h2><p>{importReport().read ? `${importReport().read > 1 ? `${importReport().read} autres fichiers l’ont été` : 'Un autre fichier l’a été'}. Corrigez puis importez de nouveau ${importReport().failures.length > 1 ? 'ceux-ci' : 'celui-ci'}.` : 'Rien n’a été ajouté à votre espace.'}</p><ul class="import-failures"><For each={importReport().failures}>{failure => <li><strong>{failure.name}</strong><small>{failure.reason}</small></li>}</For></ul></div></Show>
       <Show when={modal() === 'help'}><div class="modal-content"><span class="modal-symbol">👋</span><h2>Faites place à vos idées.</h2><p>Les gestes essentiels pour vous sentir chez vous.</p><div class="shortcut-groups"><For each={shortcutGroups}>{group => <section><h3>{group.title}</h3><For each={group.items}>{([label, keys]) => <div class="shortcut-row"><span>{label}</span><kbd>{keys}</kbd></div>}</For></section>}</For></div></div></Show>
     </section></div></Show>
+    <Show when={importing()}>{progress => <div class="toast" role="status">Importation… {progress().total ? `${progress().done} sur ${progress().total}` : ''}</div>}</Show>
     <Show when={notice()}><div class="toast" role="status"><Check size={16}/>{notice()}<Show when={noticeAction()}>{action => <button class="toast-action" onClick={() => { const { run } = action(); setNotice(''); setNoticeAction(undefined); run(); }}>{action().label}</button>}</Show></div></Show>
   </div>;
 }

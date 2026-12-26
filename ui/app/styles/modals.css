@@ -643,3 +643,7 @@
 .unused-files ul { max-height: 180px; margin: 0; padding: 0; overflow-y: auto; list-style: none; font-size: 13px; }
 .unused-files li { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; }
 .unused-files small { color: var(--muted); }
+
+.import-failures { max-height: 40vh; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.import-failures li { padding: 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.import-failures small { display: block; color: var(--muted); }
