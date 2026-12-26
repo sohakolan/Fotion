@@ -4,6 +4,7 @@ export { PageIndex, recencyGroup, wikiTarget, type RecencyGroup } from './pages/
 export { byOrder, planPageMove, descendantIds, exportTree, mapPageRefs, type PagePlacement } from './pages/page-move';
 export { blockAt, moveBlockTransaction, isListItem, dropInside, dropContainers, type Block } from './operations/block-move';
 export { BlockSelection, blockRange, extendBlockSelection, duplicateBlocks, moveBlocks, moveSelectionTo } from './operations/block-selection';
+export { diffLines, mergeLines, type DiffPart, type DiffChoice } from './operations/text-diff';
 export { convertToggle, type ToggleTarget } from './operations/toggle-conversion';
 export { slashCommands, searchSlashCommands, slashQuery, turnTargets, withRecentSlashCommands, type SlashCommand, type SlashGroup } from './operations/slash-commands';
 export { documentExtensions } from './document/extensions';

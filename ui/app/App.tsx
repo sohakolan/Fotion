@@ -3,7 +3,7 @@ import { AppWindow, PanelRight, Search, House, ChevronDown, ChevronRight, Chevro
 import type { Editor } from '@tiptap/core';
 import { PageTitle } from '../features/pages';
 import { PageIndex, normalizeSearch, coverImage, pageHref, findInDoc, unusedAttachments, resolveImportLink, readZip, withoutNotionId, FotionMark } from '../../engine';
-import { VersionHistory } from '../features/pages';
+import { ConflictResolver, VersionHistory } from '../features/pages';
 import { DocumentEditor, loadAutomations, PageProperties, upload, htmlToMarkdown, textToMarkdown, docxToMarkdown } from '../features/editor';
 import type { Page, PageEdit } from '../../engine';
 import { byOrder, planPageMove, descendantIds, exportTree, mapPageRefs, writeZip, countWords, countCharacters, type PagePlacement } from '../../engine';
@@ -69,7 +69,7 @@ export default function App() {
     for (const old of Object.keys(reading).slice(0, -100)) delete reading[old];
     try { localStorage.setItem('fotion-reading', JSON.stringify(reading)); } catch { /* not kept this time */ }
   };
-  const [modal, setModal] = createSignal<'search' | 'settings' | 'trash' | 'files' | 'help' | 'move' | 'versions' | 'import' | null>(null);
+  const [modal, setModal] = createSignal<'search' | 'settings' | 'trash' | 'files' | 'help' | 'move' | 'versions' | 'import' | 'conflict' | null>(null);
   /** The import under way, then what it could not read. */
   const [importing, setImporting] = createSignal<{ done: number; total: number }>();
   const [importReport, setImportReport] = createSignal<{ read: number; failures: { name: string; reason: string }[] }>({ read: 0, failures: [] });
@@ -269,7 +269,7 @@ export default function App() {
           const changed = e instanceof Error && 'status' in e && e.status === 409;
           setConflict(changed ? id : '');
           remember(); setStatus('error');
-          setError(changed ? `« ${snapshot.title || 'Sans titre'} » a changé sur le disque. Enregistrez le brouillon dans une nouvelle page ou exportez-le.` : (e as Error).message); return false;
+          setError(changed ? `« ${snapshot.title || 'Sans titre'} » a changé sur le disque. Comparez les deux versions, ou enregistrez le brouillon dans une nouvelle page.` : (e as Error).message); return false;
         }
       }
       setStatus('saved'); setError(''); return true;
@@ -298,6 +298,15 @@ export default function App() {
       toast('Brouillon enregistré dans une nouvelle page.');
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
+  }
+  /** The version chosen from the draft and the file; the file's own goes to the history, as with any save. */
+  function resolveConflict(compared: Page, merged: Page) {
+    setModal(null);
+    if (pages().find(p => p.id === merged.id) !== compared) { toast('La page a encore changé ici : comparez de nouveau.'); return; }
+    setPages(list => list.map(p => p.id === merged.id ? merged : p));
+    dirty.add(merged.id); setConflict(''); setError(''); remember();
+    if (activeId() === merged.id || peekId() === merged.id) setEditorEpoch(n => n + 1);
+    void flush().then(saved => { if (saved) toast('Versions réunies et enregistrées'); });
   }
   async function navigate(id: string, record = true, fromTrash = false) {
     const target = pages().find(page => page.id === id);
@@ -890,7 +899,7 @@ export default function App() {
           <button class="icon-button" aria-label="Options de la page" disabled={!active()} onClick={() => setMenu(menu() === 'more' ? null : 'more')}><MoreHorizontal size={22}/></button>
         </div>
       </header>
-      <Show when={error()}><div class="error-banner" role="alert"><span>{error()}</span><Show when={conflict()}><button disabled={busy()} onClick={keepBoth}>Conserver les deux versions</button></Show><button onClick={() => exportPage(pages().find(page => page.id === conflict()))}>Exporter ma copie</button><button onClick={() => void flush()}>Réessayer</button></div></Show>
+      <Show when={error()}><div class="error-banner" role="alert"><span>{error()}</span><Show when={conflict()}><button onClick={() => setModal('conflict')}>Comparer</button><button disabled={busy()} onClick={keepBoth}>Conserver les deux versions</button></Show><button onClick={() => exportPage(pages().find(page => page.id === conflict()))}>Exporter ma copie</button><button onClick={() => void flush()}>Réessayer</button></div></Show>
       <div class="main-scroll" ref={mainScroll} onScroll={event => { if (menu() === 'icon' || menu() === 'cover') setMenu(null); keepReading(activeId(), event.currentTarget.scrollTop); }}>
         <Show when={!home()} fallback={<Home pages={visible()} recent={recent()} onOpen={id => void navigate(id)} onCreate={() => void create()} onSearch={openSearch} onImport={() => importInput.click()}/>}>
         <Show when={!loading()} fallback={<div class="loading">Ouverture de votre espace…</div>}>
@@ -981,7 +990,7 @@ export default function App() {
       <button onClick={() => { const id = context().id; setPageContext(undefined); void create(null, true, id); }}><Copy size={16}/>Dupliquer</button>
       <div class="popover-divider"/><button class="danger" onClick={() => void trash(context().id)}><Trash2 size={16}/>Déplacer vers la corbeille</button>
     </div></>}</Show>
-    <Show when={modal()}><div class="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget && !restoringHistory()) setModal(null); }}><section class="modal" classList={{ 'search-dialog': modal() === 'search', 'history-dialog': modal() === 'versions', 'trash-dialog': modal() === 'trash' }} role="dialog" aria-modal="true" aria-label={modal() === 'search' ? 'Rechercher une page' : modal() === 'trash' ? 'Corbeille' : 'Espace Fotion'} onKeyDown={e => { if (e.key === 'Tab') { const elements = [...e.currentTarget.querySelectorAll<HTMLElement>('button:not([disabled]), input, select, [tabindex="0"]')]; const first = elements[0], last = elements[elements.length - 1]; if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); } } }}>
+    <Show when={modal()}><div class="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget && !restoringHistory()) setModal(null); }}><section class="modal" classList={{ 'search-dialog': modal() === 'search', 'history-dialog': modal() === 'versions' || modal() === 'conflict', 'trash-dialog': modal() === 'trash' }} role="dialog" aria-modal="true" aria-label={modal() === 'search' ? 'Rechercher une page' : modal() === 'trash' ? 'Corbeille' : 'Espace Fotion'} onKeyDown={e => { if (e.key === 'Tab') { const elements = [...e.currentTarget.querySelectorAll<HTMLElement>('button:not([disabled]), input, select, [tabindex="0"]')]; const first = elements[0], last = elements[elements.length - 1]; if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); } } }}>
       <Show when={modal() === 'search'} fallback={<button class="modal-close icon-button" aria-label="Fermer la fenêtre" disabled={restoringHistory()} onClick={() => setModal(null)}><X size={20}/></button>}>
         <SearchDialog pages={indexed()} index={pageIndex} workspace="Espace de Sohane" parentTitle={parentPath} recent={recent()} onOpen={(id, query) => void openFromSearch(id, query)} onOpenInNewTab={openInNewTab} onClose={() => setModal(null)}/>
       </Show>
@@ -995,6 +1004,7 @@ export default function App() {
             <ul><For each={files()}>{file => <li><a href={`/${file.path}`} target="_blank" rel="noopener">{file.path.slice('attachments/'.length).replace(/^[a-f0-9]{12}-/, '')}</a> <small>{formatSize(file.size)}</small></li>}</For></ul>
           </Show>
         </div>}</Show></div></Show>
+      <Show when={modal() === 'conflict' && pages().find(p => p.id === conflict())} keyed>{draft => <ConflictResolver draft={draft} load={async () => (await api<Page[]>('/api/pages')).find(p => p.id === draft.id)} onResolve={merged => resolveConflict(draft, merged)}/>}</Show>
       <Show when={modal() === 'versions'}><VersionHistory pageId={activeId()} restoring={restoringHistory()} onRestore={restoreVersion}/></Show>
       <Show when={modal() === 'trash'}><div class="trash-panel">
         <label class="kit-menu-search"><Search size={14}/><input aria-label="Rechercher dans la corbeille" placeholder="Rechercher des pages dans la corbeille" value={trashQuery()} onInput={e => setTrashQuery(e.currentTarget.value)}/></label>

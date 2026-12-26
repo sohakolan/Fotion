@@ -53,3 +53,33 @@ test('editing another page keeps the in-flight draft until the server confirms t
   expect(await drafts()).toEqual([]);
   expect(await (await page.request.get('/api/pages/' + first.id + '/source')).text()).toContain('Récupéré');
 });
+
+test('a draft and a file changed meanwhile are compared, merged difference by difference, and the file is kept in the history', async ({ page }) => {
+  const draft = await (await page.request.post('/api/pages', { data: { title: 'Réunion', content: 'Intro\n\nPoint un\n\nMilieu\n\nPoint deux\n\nFin', icon: '📓', parent: null, favorite: false, cover: '', trashed: false, values: { lieu: 'Paris' } } })).json();
+  const path = `/api/pages/${draft.id}`;
+  await page.request.put(path, { data: { ...draft, title: 'Réunion du fichier', content: 'Intro\n\nPoint un du fichier\n\nMilieu\n\nPoint deux du fichier\n\nFin', values: { lieu: 'Lyon' } } });
+  await page.addInitScript(data => {
+    if (sessionStorage.getItem('started')) return;
+    sessionStorage.setItem('started', '1');
+    localStorage.setItem('fotion-recovery-v1', JSON.stringify([data]));
+  }, { ...draft, content: 'Intro\n\nPoint un d’ici\n\nMilieu\n\nPoint deux d’ici\n\nFin' });
+  await page.goto('/#' + draft.id);
+  await page.getByRole('button', { name: 'Comparer' }).click();
+  const dialog = page.getByRole('dialog'), part = (n: number) => dialog.getByRole('group', { name: `Différence ${n} :` });
+  await expect(dialog.getByRole('group')).toHaveCount(4);
+  await expect(part(3)).toContainText('Point un d’ici'); await expect(part(3)).toContainText('Point un du fichier');
+  await expect(part(2)).toContainText('propriétés');
+  await part(2).getByRole('button', { name: 'Celle du fichier' }).click();
+  await part(3).getByRole('button', { name: 'Les deux' }).click();
+  await part(4).getByRole('button', { name: 'Celle du fichier' }).click();
+  await page.screenshot({ path: test.info().outputPath('conflict.png') });
+  await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.locator('.prose')).toContainText('Point un du fichier');
+  const saved = (await (await page.request.get('/api/pages')).json() as { id: string; title: string; content: string; values: unknown }[]).find(p => p.id === draft.id)!;
+  expect([saved.title, saved.content, saved.values]).toEqual(['Réunion', 'Intro\n\nPoint un d’ici\nPoint un du fichier\n\nMilieu\n\nPoint deux du fichier\n\nFin', { lieu: 'Lyon' }]);
+  const history = await (await page.request.get(`${path}/history`)).json() as { version: string }[];
+  const kept = await Promise.all(history.map(async ({ version }) => (await (await page.request.get(`${path}/history/${version}`)).json()).page.title));
+  expect(kept).toContain('Réunion du fichier');
+});
