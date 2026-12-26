@@ -662,3 +662,8 @@
 .conflict footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .conflict footer .primary-button { flex-shrink: 0; }
 @media (max-width: 640px) { .conflict { padding: 20px 16px; } .conflict-sides { grid-template-columns: 1fr; } }
+
+.version-changes>* { display: block; min-height: 1.65em; text-decoration: none; }
+.version-changes ins { background: var(--tag-green-bg); color: var(--tag-green-text); }
+.version-changes del { background: var(--tag-red-bg); color: var(--tag-red-text); }
+.version-skipped { color: var(--muted); }

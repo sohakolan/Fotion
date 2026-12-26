@@ -2673,3 +2673,22 @@ test('an import shows its progress, then lists each file it could not read witho
   expect(titles).toEqual(expect.arrayContaining(['Un importé', 'Deux importé']));
   expect(titles).not.toContain('Vide');
 });
+
+test('the history shows what changed between a version and the page as it is now', async ({ page }) => {
+  const same = Array.from({ length: 8 }, (_, i) => `Ligne ${i}`).join('\n\n');
+  const created = await createDocument(page, `Ancien début\n\n${same}\n\nFin`, 'Page comparée');
+  const current = (await (await page.request.get('/api/pages')).json() as { id: string }[]).find(p => p.id === created.id)!;
+  await page.request.put(`/api/pages/${created.id}`, { data: { ...current, content: `Nouveau début\n\n${same}\n\nFin\n\nAjout` } });
+  await page.reload();
+  await page.getByRole('button', { name: 'Historique de la page' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Changements' }).click();
+  const changes = dialog.getByLabel('Changements depuis cette version');
+  await expect(changes.locator('del')).toHaveText(['− Ancien début']);
+  await expect(changes.locator('ins')).toHaveText(['+ Nouveau début', /^\+\s*$/, '+ Ajout']);
+  await expect(changes).toContainText('lignes identiques');
+  await expect(changes).not.toContainText('Ligne 4');
+  await expect(dialog.getByRole('button', { name: 'Changements' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.getByRole('button', { name: 'Aperçu' })).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await page.screenshot({ path: test.info().outputPath('changes.png') });
+});

@@ -397,7 +397,7 @@ Format FotionMark : [interopérabilité](FOTIONMARK_TODO.md#11-interopérabilit�
 - [x] **FN-295** Restaurer à l’emplacement d’origine ou choisir un nouvel emplacement : « Restaurer » remet la page sous son parent (à la racine s’il n’existe plus) ; « Restaurer ailleurs… » la restaure puis ouvre « Déplacer vers » pour choisir sa place ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [ ] **FN-296** Définir la rétention et demander confirmation avant effacement définitif.
 - [ ] **FN-297** [PARTIEL] Conserver les versions précédentes des fichiers.
-- [ ] **FN-298** [PARTIEL] Parcourir et comparer les versions dans l’interface.
+- [x] **FN-298** Parcourir et comparer les versions dans l’interface : « Changements » montre les lignes retirées et ajoutées entre la version choisie et la page actuelle ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [x] **FN-299** Restaurer une version sans détruire la version courante : la version remplacée est sauvegardée dans l’historique avant la restauration et peut être restaurée à son tour ([scénario navigateur](../tests/e2e/editor.spec.ts) qui la relit dans l’historique).
 - [ ] **FN-300** [PARTIEL] Distinguer historique d’édition, sauvegarde de fichier et historique de synchronisation.
 

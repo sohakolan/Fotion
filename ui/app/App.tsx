@@ -1005,7 +1005,7 @@ export default function App() {
           </Show>
         </div>}</Show></div></Show>
       <Show when={modal() === 'conflict' && pages().find(p => p.id === conflict())} keyed>{draft => <ConflictResolver draft={draft} load={async () => (await api<Page[]>('/api/pages')).find(p => p.id === draft.id)} onResolve={merged => resolveConflict(draft, merged)}/>}</Show>
-      <Show when={modal() === 'versions'}><VersionHistory pageId={activeId()} restoring={restoringHistory()} onRestore={restoreVersion}/></Show>
+      <Show when={modal() === 'versions'}><VersionHistory pageId={activeId()} current={active()?.content ?? ''} restoring={restoringHistory()} onRestore={restoreVersion}/></Show>
       <Show when={modal() === 'trash'}><div class="trash-panel">
         <label class="kit-menu-search"><Search size={14}/><input aria-label="Rechercher dans la corbeille" placeholder="Rechercher des pages dans la corbeille" value={trashQuery()} onInput={e => setTrashQuery(e.currentTarget.value)}/></label>
         <div class="trash-list" role="list"><For each={trashed()}>{page => <div class="trash-row" role="listitem">
