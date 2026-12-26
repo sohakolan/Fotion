@@ -258,7 +258,7 @@ Format FotionMark : [écriture YAML de chaque type](FOTIONMARK_TODO.md#types-de-
 - [ ] **FN-191** [PARTIEL] Fichiers et médias multiples.
 - [ ] **FN-192** Personne et groupe — nécessite le périmètre collaboration.
 - [ ] **FN-193** [PARTIEL] Relation vers une ou plusieurs pages.
-- [ ] **FN-194** [PARTIEL] Agrégation de propriétés liées (rollup).
+- [x] **FN-194** Agrégation de propriétés liées (rollup), formules comprises : l’erreur d’une formule liée s’affiche au lieu de fausser le total, un cycle est signalé ; un cumul ne lit pas un autre cumul, comme dans Notion ([scénarios navigateur](../tests/e2e/database.spec.ts)).
 - [ ] **FN-195** [PARTIEL] Formule typée : expression dans le schéma, résultat jamais écrit ; filtres, tris, recherche, totaux et export CSV lisent le résultat ([tests](../tests/unit/formula.test.ts), [scénario navigateur](../tests/e2e/database.spec.ts)).
 - [x] **FN-196** Date de création et de dernière modification automatiques : `created` est écrit une fois à la création, vide pour les fichiers plus anciens ([tests](../tests/unit/vault.test.ts), [scénario navigateur](../tests/e2e/database.spec.ts)).
 - [ ] **FN-197** Créateur et dernier éditeur — nécessite identité/utilisateurs.

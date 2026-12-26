@@ -1904,3 +1904,20 @@ test('an automation is tried on a page and says what it would do, without doing 
   await expect(menu.getByRole('status')).toContainText('La condition n’est pas remplie');
   expect((await stored(page)).filter(p => p.parent === base.id).map(p => [p.title, p.values ?? {}]).sort()).toEqual(before);
 });
+
+test('a rollup totals a formula of the linked pages, passes on its error and stops at a cycle', async ({ page }) => {
+  const lines = await post(page, { title: 'Lignes', database: { properties: [] } }), bills = await post(page, { title: 'Factures', database: { properties: [] } });
+  const set = (base: Stored, properties: unknown[]) => page.request.put(`/api/pages/${encodeURIComponent(base.id)}`, { data: { ...base, database: { properties } } });
+  await set(lines, [{ id: 'prix', name: 'Prix', type: 'number' }, { id: 'ttc', name: 'TTC', type: 'formula', formula: 'prop("Prix") * 2' }, { id: 'inverse', name: 'Inverse', type: 'formula', formula: '1 / prop("Prix")' },
+    { id: 'facture', name: 'Facture', type: 'relation', target: bills.id }, { id: 'boucle', name: 'Boucle', type: 'formula', formula: 'prop("Facture").first().prop("Tour")' }]);
+  const rollup = (id: string, name: string, property: string) => ({ id, name, type: 'rollup', rollup: { relation: 'lignes', property, calc: 'sum' } });
+  await set(bills, [{ id: 'lignes', name: 'Détail', type: 'relation', target: lines.id }, rollup('total', 'Total', 'ttc'), rollup('faux', 'Faux', 'inverse'), rollup('tour', 'Tour', 'boucle')]);
+  const bill = await post(page, { title: 'Mars', parent: bills.id }), ids = [];
+  for (const prix of [10, 0]) ids.push((await post(page, { title: `Ligne ${prix}`, parent: lines.id, values: { prix, facture: [bill.id] } })).id);
+  await page.request.put(`/api/pages/${encodeURIComponent(bill.id)}`, { data: { ...bill, values: { lignes: ids } } });
+  await createDocument(page, `::database-view{src=${bills.id}}`, 'Compta');
+  const view = page.locator('.fm-database-view');
+  await expect(view.getByLabel('Total de Mars')).toHaveText('20');
+  await expect(view.getByLabel('Faux de Mars')).toContainText('⚠ Résultat impossible');
+  await expect(view.getByLabel('Tour de Mars')).toContainText('dépend de lui-même');
+});

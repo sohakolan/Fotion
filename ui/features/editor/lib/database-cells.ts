@@ -201,8 +201,22 @@ export function rollupText(host: DatabaseHost, row: Page, property: Property): s
   return calcText(calc as FotionMark.Calculation, value, target);
 }
 
+type Resolved = string | { value: number | string[] | undefined; target: Property; calc: string };
+/** Rollups being worked out, a formula they read may ask for another: one asked for again is a cycle, one done is kept until the first ends. */
+const running = new Set<string>(), resolved = new Map<string, Resolved>();
+function resolveRollup(host: DatabaseHost, row: Page, property: Property): Resolved {
+  const key = `${row.id} ${property.id}`, known = resolved.get(key);
+  if (known !== undefined) return known;
+  if (running.has(key)) return `⚠ « ${property.name} » dépend de lui-même`;
+  if (running.size > 40) return '⚠ Trop de calculs en chaîne';
+  running.add(key);
+  try { const found = readRollup(host, row, property); resolved.set(key, found); return found; }
+  // A formula that fails in a linked page is said here: left out, it would make a wrong total.
+  catch (error) { if (error instanceof FotionMark.FormulaError) return `⚠ ${error.message}`; throw error; }
+  finally { running.delete(key); if (!running.size) resolved.clear(); }
+}
 /** A rollup's result and what it reads, or the message to show when its setup is missing or broken. */
-function resolveRollup(host: DatabaseHost, row: Page, property: Property) {
+function readRollup(host: DatabaseHost, row: Page, property: Property): Resolved {
   const pages = host.pages(), database = databaseOf(row, pages), setup = property.rollup;
   const relation = schemaOf(database).find(p => p.id === setup?.relation && p.type === 'relation');
   const other = pages.find(p => p.id === relation?.target);
@@ -212,8 +226,7 @@ function resolveRollup(host: DatabaseHost, row: Page, property: Property) {
   if (!other) return '⚠ Base liée introuvable';
   if (!target) return '⚠ Propriété introuvable';
   if (target.type === 'rollup') return '⚠ Cumul d’un cumul non pris en charge';
-  if (target.type === 'formula') return '⚠ Cumul d’une formule non pris en charge';
-  return { value: FotionMark.rollupValue(property, relation, target, row, pages.filter(p => p.parent === other.id && !p.trashed && !p.template)), target, calc: setup.calc };
+  return { value: FotionMark.rollupValue(property, relation, target, row, pages.filter(p => p.parent === other.id && !p.trashed && !p.template), target.type === 'formula' ? (page, formula) => cellOf(evaluate(host, page as Page, formula)) : undefined), target, calc: setup.calc };
 }
 /** A rollup as a formula reads it: a number, a date or a list; a broken setup stops the formula with its message. */
 export function rollupValue(host: DatabaseHost, row: Page, property: Property): FotionMark.FormulaValue {
@@ -248,11 +261,11 @@ export function formulaText(host: DatabaseHost, row: Page, property: Property): 
   try { return show(evaluate(host, row, property)); }
   catch (error) { if (error instanceof FotionMark.FormulaError) return `⚠ ${error.message}`; throw error; }
 }
+const cellOf = (value: FotionMark.FormulaValue): FotionMark.CellValue => typeof value === 'number' ? value : typeof value === 'boolean' ? (value ? 'Oui' : 'Non') : FotionMark.formulaPlain(value) || null;
 /** A formula or rollup as filters, sorts and totals read it: a number, an ISO date or a text; empty when it fails. */
 export function computedCell(host: DatabaseHost, row: Page, property: Property): FotionMark.CellValue {
   try {
-    const value = property.type === 'rollup' ? rollupValue(host, row, property) : evaluate(host, row, property);
-    return typeof value === 'number' ? value : typeof value === 'boolean' ? (value ? 'Oui' : 'Non') : FotionMark.formulaPlain(value) || null;
+    return cellOf(property.type === 'rollup' ? rollupValue(host, row, property) : evaluate(host, row, property));
   } catch (error) { if (error instanceof FotionMark.FormulaError) return null; throw error; }
 }
 
@@ -650,7 +663,7 @@ export function propertyMenu(anchor: HTMLElement, host: DatabaseHost, databaseId
       for (const relation of schemaOf(database).filter(p => p.type === 'relation')) choice(relation.name, relation.id === setup.relation, `Relation ${relation.name}`, () => save({ relation: relation.id, property: 'title', calc: 'original' }));
       const other = host.pages().find(p => p.id === schemaOf(database).find(r => r.id === setup.relation)?.target);
       if (other) {
-        const targets = [{ id: 'title', name: 'Nom', type: 'text' as const, options: [] }, ...schemaOf(other).filter(p => p.type !== 'rollup' && p.type !== 'formula' && p.type !== 'button')];
+        const targets = [{ id: 'title', name: 'Nom', type: 'text' as const, options: [] }, ...schemaOf(other).filter(p => p.type !== 'rollup' && p.type !== 'button')];
         box.append(el('div', 'popover-heading', 'Propriété'));
         for (const target of targets) choice(target.name, target.id === setup.property, `Propriété ${target.name}`, () => save({ property: target.id, calc: 'original' }));
         const target = targets.find(p => p.id === setup.property);

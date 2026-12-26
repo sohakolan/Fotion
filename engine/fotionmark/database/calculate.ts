@@ -61,10 +61,10 @@ export function calculate(rows: readonly QueryRow[], property: Property, kind: C
  * A rollup's result for one row: through `relation`, the related pages' `target` values, either as they are
  * (`original`, a list of texts) or reduced by a calculation. Computed each time, never written in the file.
  */
-export function rollupValue(rollup: Property, relation: Property, target: Property, row: QueryRow, related: readonly (QueryRow & { id: string })[]): number | string[] | undefined {
+export function rollupValue(rollup: Property, relation: Property, target: Property, row: QueryRow, related: readonly (QueryRow & { id: string })[], read: (row: QueryRow, property: Property) => CellValue = rowCell): number | string[] | undefined {
   const ids = rowCell(row, relation);
   const pages = (Array.isArray(ids) ? ids : []).flatMap(id => related.filter(page => page.id === id));
   const calc = rollup.rollup?.calc;
-  if (calc === 'original' || !calc) return pages.flatMap(page => { const value = rowCell(page, target); return value === null || value === false ? [] : Array.isArray(value) ? value.map(String) : [String(value)]; });
-  return (calculations as readonly string[]).includes(calc) ? calculate(pages, target, calc as Calculation) : undefined;
+  if (calc === 'original' || !calc) return pages.flatMap(page => { const value = read(page, target); return value === null || value === false ? [] : Array.isArray(value) ? value.map(String) : [String(value)]; });
+  return (calculations as readonly string[]).includes(calc) ? calculate(pages, target, calc as Calculation, read) : undefined;
 }
