@@ -12,19 +12,19 @@ Chaque case décrit un résultat à implémenter ou à vérifier, pas une promes
 
 Références : [S01](NOTION_REFERENCE.md#s01), [S02](NOTION_REFERENCE.md#s02), [S15](NOTION_REFERENCE.md#s15).
 
-- [ ] **FN-001** [PARTIEL] Créer une page vide à la racine avec un identifiant stable et un titre éditable.
-- [ ] **FN-002** [PARTIEL] Créer une sous-page depuis la barre latérale, le document et la commande /page.
-- [ ] **FN-003** [PARTIEL] Renommer une page sans casser ses références entrantes.
-- [ ] **FN-004** [PARTIEL] Afficher un titre « Sans titre » sans imposer ce texte dans le fichier.
-- [ ] **FN-005** [PARTIEL] Imbriquer, déplier et replier des pages à plusieurs niveaux.
-- [ ] **FN-006** [PARTIEL] Réordonner les pages et déplacer une page vers un autre parent.
+- [x] **FN-001** Créer une page vide à la racine avec un identifiant stable et un titre éditable : la page est écrite vide, garde son identifiant une fois nommée, et le titre a le focus ; Entrée passe aussitôt au texte, aussi dans l’aperçu latéral ([scénario navigateur](../tests/e2e/editor.spec.ts)).
+- [x] **FN-002** Créer une sous-page depuis la barre latérale, le document et la commande /page ([scénario navigateur](../tests/e2e/editor.spec.ts)).
+- [x] **FN-003** Renommer une page sans casser ses références entrantes : mentions et blocs « lien vers une page » prennent le nouveau nom ; un lien Markdown ordinaire garde le texte écrit ([scénario navigateur](../tests/e2e/editor.spec.ts)).
+- [x] **FN-004** Afficher un titre « Sans titre » sans imposer ce texte dans le fichier : aussi dans le fil d’Ariane, qui affichait « Mon espace » ([scénario navigateur](../tests/e2e/editor.spec.ts)).
+- [x] **FN-005** Imbriquer, déplier et replier des pages à plusieurs niveaux ([scénario navigateur](../tests/e2e/editor.spec.ts)).
+- [x] **FN-006** Réordonner les pages et déplacer une page vers un autre parent : par glisser-déposer et par « Déplacer vers » ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [x] **FN-007** Refuser une relation parent-enfant cyclique, y compris à travers plusieurs niveaux.
-- [ ] **FN-008** [PARTIEL] Déplacer une page à la racine depuis une sous-page.
+- [x] **FN-008** Déplacer une page à la racine depuis une sous-page : menu de la page → « Déplacer vers » → « Privé » ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [x] **FN-009** Dupliquer une page ; compléter la duplication récursive de ses descendants et médias : la copie emporte ses sous-pages à tous les niveaux (lignes de base comprises), chacune sous la copie de son parent ; les pages de la corbeille ne sont pas copiées ; les médias restent partagés (mêmes fichiers `attachments/`) ([scénario navigateur](../tests/e2e/editor.spec.ts)). Dans les copies, les liens vers les pages copiées (mentions, blocs de lien, vues de base, ordre des lignes, relations) mènent aux copies ; les liens vers des pages hors du sous-arbre restent tels quels.
-- [ ] **FN-010** [PARTIEL] Mettre une page en favori et la retirer des favoris.
+- [x] **FN-010** Mettre une page en favori et la retirer des favoris : depuis la barre du haut, le menu de la page et la barre latérale ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [x] **FN-011** Réordonner les favoris indépendamment de l’arborescence : glisser un favori au-dessus ou au-dessous d’un autre ; l’ordre est propre au navigateur (comme les favoris par utilisateur de Notion), n’écrit rien dans les fichiers et ne déplace pas la page dans l’arborescence ; un nouveau favori arrive en fin de liste ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [x] **FN-012** Ouvrir une page à partir d’une URL stable, y compris après rechargement direct.
-- [ ] **FN-013** [PARTIEL] Copier le lien d’une page ; conserver le contexte de navigation.
+- [x] **FN-013** Copier le lien d’une page ; conserver le contexte de navigation : la page ouverte ne change pas, le lien ouvre la page dans une autre fenêtre ([scénario navigateur](../tests/e2e/editor.spec.ts)).
 - [ ] **FN-014** Ouvrir plusieurs pages en onglets et ouvrir un lien dans un nouvel onglet.
 - [x] **FN-015** Ouvrir une page en panneau latéral, aperçu centré ou pleine page : une ligne de base s’ouvre en aperçu ; sa barre propose la pleine page et la bascule aperçu latéral ↔ centré (fond assombri qui ferme au clic), choix gardé par navigateur ([scénario navigateur](../tests/e2e/database.spec.ts)).
 - [x] **FN-016** Naviguer dans les ancêtres via le fil d’Ariane : chaque ancêtre s’ouvre d’un clic ; au-delà de trois, le fil se replie comme dans Notion — premier ancêtre, « … » (menu des ancêtres masqués, fermé par Échap), dernier ancêtre ([scénario navigateur](../tests/e2e/editor.spec.ts)).

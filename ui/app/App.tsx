@@ -107,6 +107,9 @@ export default function App() {
   let noticeTimer: ReturnType<typeof setTimeout>;
   let running: Promise<boolean> | undefined;
   let titleInput!: HTMLTextAreaElement;
+  let peekEditor: Editor | undefined;
+  // Tiptap moves the focus one frame later: what is typed meanwhile would land in the title.
+  const startText = (target: Editor | undefined) => { target?.commands.focus('start'); target?.view.focus(); };
   let importInput!: HTMLInputElement;
   const active = createMemo(() => pages().find(p => p.id === activeId()));
   const wide = () => active()?.fullWidth ?? false;
@@ -844,10 +847,10 @@ export default function App() {
         onDrop={e => { e.preventDefault(); e.stopPropagation(); if (props.favorite) { dropFavorite(); return; } const drop = pageDrop(); if (dragPage() && drop?.id === props.page.id) void movePage(dragPage(), drop.id, drop.placement); }}
         onDragEnd={() => { setDragPage(''); setPageDrop(undefined); setFavoriteDrag(undefined); holdToUnfold(undefined); }}
         onContextMenu={e => { e.preventDefault(); openPageContext(props.page.id, e.currentTarget); }}>
-        <Show when={!props.favorite}><button class="tree-toggle" aria-expanded={expanded().has(props.page.id)} aria-label={`${expanded().has(props.page.id) ? 'Replier' : 'Déplier'} ${props.page.title}`} onClick={() => toggleExpanded(props.page.id)}><ChevronRight size={12} classList={{ rotated: expanded().has(props.page.id) }}/></button></Show>
+        <Show when={!props.favorite}><button class="tree-toggle" aria-expanded={expanded().has(props.page.id)} aria-label={`${expanded().has(props.page.id) ? 'Replier' : 'Déplier'} ${props.page.title || 'Sans titre'}`} onClick={() => toggleExpanded(props.page.id)}><ChevronRight size={12} classList={{ rotated: expanded().has(props.page.id) }}/></button></Show>
         <button class="page-link" onClick={() => void navigate(props.page.id)}><span class="page-emoji">{props.page.icon || <FileText size={16}/>}</span><span class="truncate">{props.page.title || 'Sans titre'}</span></button>
         <button class="row-more icon-button" aria-label={`Options de ${props.page.title || 'Sans titre'}`} onClick={e => openPageContext(props.page.id, e.currentTarget)}><MoreHorizontal size={16}/></button>
-        <button class="row-add icon-button" aria-label={`Ajouter une sous-page à ${props.page.title}`} onClick={() => void create(props.page.id)}><Plus size={14}/></button>
+        <button class="row-add icon-button" aria-label={`Ajouter une sous-page à ${props.page.title || 'Sans titre'}`} onClick={() => void create(props.page.id)}><Plus size={14}/></button>
       </div>
       <Show when={!props.favorite && expanded().has(props.page.id) && !ancestors().includes(props.page.id)}>
         <For each={children(props.page.id)}>{child => <PageRow page={child} depth={depth() + 1} ancestors={[...ancestors(), props.page.id]}/>}</For>
@@ -903,7 +906,7 @@ export default function App() {
                 <For each={all.slice(1, -1)}>{p => <button role="menuitem" onClick={() => { setCrumbMenu(undefined); void navigate(p.id); }}>{p.icon || <FileText size={16}/>}<span>{p.title || 'Sans titre'}</span></button>}</For>
               </div></>}</Show>
               {crumb(all[all.length - 1])}</Show></>;
-        })()}<span class="breadcrumb-current">{active()?.icon || <FileText size={16}/>}<span class="truncate">{active()?.title || 'Mon espace'}</span></span></Show></div>
+        })()}<span class="breadcrumb-current">{active()?.icon || <FileText size={16}/>}<span class="truncate">{active() ? active()!.title || 'Sans titre' : 'Mon espace'}</span></span></Show></div>
         <span class="private-indicator"><LockKeyhole size={12}/>Privé</span>
         <Show when={locked()}><button class="locked-indicator" title="Déverrouiller la page" onClick={() => update({ locked: false })}><LockKeyhole size={13}/>Verrouillée</button></Show>
         <div class="topbar-actions"><button class="save-status" classList={{ 'save-error': status() === 'error' }} onClick={() => void flush()} title="Enregistrer · ⌘ S"><Show when={status() === 'saved'} fallback={<span class="status-dot"/>}><CheckCheck size={13}/></Show><span>{status() === 'saved' ? 'Enregistré' : status() === 'saving' ? 'Enregistrement…' : status() === 'error' ? 'Non enregistré' : 'Modifications…'}</span></button>
@@ -926,7 +929,7 @@ export default function App() {
             <article class="document" classList={{ 'with-cover': !!active()?.cover, 'full-width': wide(), 'small-text': small(), 'serif-font': font() === 'serif', 'mono-font': font() === 'mono' }}>
               <Show when={active()?.icon}><div class="page-icon-wrap"><button class="page-icon" aria-label="Changer l’icône de la page" disabled={readOnly()} onClick={e => openAppearance('icon', e.currentTarget)}>{active()?.icon}</button></div></Show>
               <Show when={!readOnly()}><div class="page-customize"><button onClick={e => openAppearance('icon', e.currentTarget)}><Smile size={14}/>{active()?.icon ? 'Changer l’icône' : 'Ajouter une icône'}</button><button onClick={e => openAppearance('cover', e.currentTarget)}><ImagePlus size={14}/>{active()?.cover ? 'Changer la couverture' : 'Ajouter une couverture'}</button></div></Show>
-              <PageTitle inputRef={element => { titleInput = element; }} readOnly={readOnly()} value={active()?.title || ''} font={font()} onChange={title => update({ title })} onEnter={() => editor()?.commands.focus('start')}/>
+              <PageTitle inputRef={element => { titleInput = element; }} readOnly={readOnly()} value={active()?.title || ''} font={font()} onChange={title => update({ title })} onEnter={() => startText(editor())}/>
               <Show when={active()}>{page => <PageProperties page={page()} pages={visible()} onUpdate={(id, patch, quiet) => update(patch, id, quiet)} onCreateRow={(database, values, extra) => createSubpage('', { parent: database, ...(values ? { values } : {}), ...extra })} onOpen={id => void navigate(id)} readOnly={readOnly()}/>}</Show>
               <Show when={incoming().length && backlinksMode() !== 'off'}><div class="backlinks"><Show when={backlinksMode() === 'popover'}><button class="backlinks-toggle" aria-expanded={backlinksOpen()} onClick={() => setBacklinksOpen(!backlinksOpen())}><ArrowDownLeft size={14}/>{incoming().length} lien{incoming().length > 1 ? 's' : ''} entrant{incoming().length > 1 ? 's' : ''}</button></Show><Show when={backlinksMode() === 'expanded' || backlinksOpen()}><div class="backlinks-list" classList={{ "kit-menu": backlinksMode() === 'popover', "backlinks-popover": backlinksMode() === 'popover' }} role="list" aria-label="Lié à cette page"><div class="backlinks-label">Lié à cette page</div><For each={incoming()}>{page => <button role="listitem" onClick={() => void navigate(page.id)}><ArrowDownLeft size={14} class="backlink-arrow"/><span>{page.icon || '📄'}</span><span class="backlink-title">{page.title || 'Sans titre'}</span><Show when={parentPath(page)}><span class="backlink-parent">{parentPath(page)}</span></Show></button>}</For></div></Show></div></Show>
               <Show when={editorKey().id ? editorKey() : undefined} keyed>{key => <DocumentEditor content={pages().find(p => p.id === key.id)?.content || ''} onChange={content => update({ content }, key.id)} onReady={setEditor} onCreatePage={() => void create(key.id)} onCreateSubpage={createSubpage} onUpdatePage={(id, patch, quiet) => update(patch, id, quiet)} onMoveBlock={moveBlockTo} onError={setError} pageId={key.id} pages={visible()} onOpenPage={id => void navigate(id)} onPeekPage={setPeekId} editable={!readOnly()}/>}</Show>
@@ -947,9 +950,9 @@ export default function App() {
           <button class="icon-button" aria-label={centerPeek() ? 'Aperçu latéral' : 'Aperçu centré'} title={centerPeek() ? 'Aperçu latéral' : 'Aperçu centré'} aria-pressed={centerPeek()} onClick={toggleCenterPeek}>{centerPeek() ? <PanelRight size={16}/> : <AppWindow size={16}/>}</button>
         </div>
         <article class="document peek-document">
-          <PageTitle inputRef={() => undefined} readOnly={!!peek()?.locked} value={peek()?.title || ''} font={peek()?.font || 'default'} onChange={title => update({ title }, id)} onEnter={() => undefined}/>
+          <PageTitle inputRef={() => undefined} readOnly={!!peek()?.locked} value={peek()?.title || ''} font={peek()?.font || 'default'} onChange={title => update({ title }, id)} onEnter={() => startText(peekEditor)}/>
           <PageProperties page={peek()!} pages={visible()} onUpdate={(id, patch, quiet) => update(patch, id, quiet)} onCreateRow={(database, values, extra) => createSubpage('', { parent: database, ...(values ? { values } : {}), ...extra })} onOpen={setPeekId} readOnly={!!peek()?.locked}/>
-          <DocumentEditor content={peek()?.content || ''} onChange={content => update({ content }, id)} onReady={() => undefined} onCreatePage={() => void create(id)} onCreateSubpage={(title, extra) => createSubpage(title, { parent: id, ...extra })} onUpdatePage={(id, patch, quiet) => update(patch, id, quiet)} onMoveBlock={moveBlockTo} onError={setError} pageId={id} pages={visible()} onOpenPage={id => { setPeekId(''); void navigate(id); }} onPeekPage={setPeekId} editable={!peek()?.locked}/>
+          <DocumentEditor content={peek()?.content || ''} onChange={content => update({ content }, id)} onReady={editor => { peekEditor = editor; }} onCreatePage={() => void create(id)} onCreateSubpage={(title, extra) => createSubpage(title, { parent: id, ...extra })} onUpdatePage={(id, patch, quiet) => update(patch, id, quiet)} onMoveBlock={moveBlockTo} onError={setError} pageId={id} pages={visible()} onOpenPage={id => { setPeekId(''); void navigate(id); }} onPeekPage={setPeekId} editable={!peek()?.locked}/>
         </article>
       </aside>}</Show>
       <button class="help-button" aria-label="Afficher l’aide" onClick={() => setModal('help')}>?</button>

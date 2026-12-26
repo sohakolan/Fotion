@@ -2736,3 +2736,127 @@ test('a page exports as one HTML file that needs nothing else, and prints the sa
   await expect(page.locator('body')).toHaveAttribute('data-printed', 'Page & « export »');
   await expect(page.locator('body > iframe')).toHaveCount(0);
 });
+
+type StoredPage = { id: string; title: string; parent: string | null; favorite: boolean; content: string; order?: number };
+const allPages = async (page: Page) => await (await page.request.get('/api/pages')).json() as StoredPage[];
+const makePage = async (page: Page, data: Record<string, unknown>) => (await (await page.request.post('/api/pages', { data: { icon: '', parent: null, favorite: false, cover: '', content: '', trashed: false, ...data } })).json()) as StoredPage;
+
+test('a new page is empty, shown as « Sans titre » without writing it, keeps its id once named (FN-001, FN-004)', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByLabel('Titre de la page', { exact: true })).not.toHaveValue('');
+  const before = new Set((await allPages(page)).map(p => p.id));
+  await page.getByRole('button', { name: 'Nouvelle page', exact: true }).click();
+  const title = page.getByLabel('Titre de la page', { exact: true });
+  await expect(title).toHaveValue(''); await expect(title).toBeFocused();
+  await expect(page.locator('.breadcrumb-current')).toHaveText(/Sans titre/);
+  const made = (await allPages(page)).filter(p => !before.has(p.id));
+  expect(made.map(p => [p.title, p.parent, p.content])).toEqual([['', null, '']]);
+  const source = async () => (await page.request.get(`/api/pages/${encodeURIComponent(made[0].id)}/source`)).text();
+  expect(await source()).not.toContain('Sans titre');
+  await page.keyboard.type('Nommée enfin'); await page.keyboard.press('Enter'); await page.keyboard.type('Premier texte');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  await page.reload();
+  await expect(title).toHaveValue('Nommée enfin'); await expect(page.locator('.prose')).toHaveText('Premier texte');
+  expect((await allPages(page)).find(p => p.id === made[0].id)!.title).toBe('Nommée enfin');
+  // Emptied again, it is « Sans titre » on screen and still nothing in the file.
+  await title.fill('');
+  await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  await expect(page.locator('.breadcrumb-current')).toHaveText(/Sans titre/);
+  expect(await source()).not.toContain('Sans titre');
+});
+
+test('a sub-page is made from the sidebar, the document and /page (FN-002)', async ({ page }) => {
+  const parent = await makePage(page, { title: 'Mère FN2', order: -9 });
+  await page.goto('/#' + parent.id);
+  const title = page.getByLabel('Titre de la page', { exact: true }), children = async () => (await allPages(page)).filter(p => p.parent === parent.id).map(p => p.title).sort();
+  await expect(title).toHaveValue('Mère FN2');
+  const row = page.getByRole('region', { name: 'Privé' }).locator('.page-row', { hasText: 'Mère FN2' });
+  await row.hover(); await row.getByRole('button', { name: 'Ajouter une sous-page à Mère FN2' }).click();
+  await expect(title).toHaveValue(''); await title.fill('Par la barre'); await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  await page.goto('/#' + parent.id); await expect(title).toHaveValue('Mère FN2');
+  await page.getByRole('button', { name: 'Ajouter une sous-page', exact: true }).click();
+  await expect(title).toHaveValue(''); await title.fill('Par le document'); await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  await page.goto('/#' + parent.id); await expect(title).toHaveValue('Mère FN2');
+  await page.locator('.prose').click(); await page.keyboard.type('/page');
+  await page.getByRole('option', { name: /^Page\b/ }).first().click();
+  await expect.poll(async () => (await children()).length).toBe(3);
+  expect(await children()).toEqual(['', 'Par la barre', 'Par le document']);
+});
+
+test('renaming a page keeps the links to it and their label (FN-003)', async ({ page }) => {
+  const target = await makePage(page, { title: 'Ancien nom FN3' });
+  const from = await makePage(page, { title: 'Qui pointe FN3', content: `Voir [Ancien nom FN3](./${encodeURIComponent(target.id)} "fotion:page") et [mon texte](./${encodeURIComponent(target.id)}).\n\n::link-to-page{page=${target.id}}` });
+  await page.goto('/#' + target.id);
+  const title = page.getByLabel('Titre de la page', { exact: true });
+  await expect(title).toHaveValue('Ancien nom FN3');
+  await title.fill('Nouveau nom FN3'); await expect(page.locator('.save-status')).toHaveText('Enregistré');
+  await page.goto('/#' + from.id);
+  await expect(title).toHaveValue('Qui pointe FN3');
+  await expect(page.locator('.prose')).toContainText('mon texte');
+  await expect(page.locator('.prose')).not.toContainText('Ancien nom');
+  await expect(page.locator('.prose').getByText('Nouveau nom FN3')).toHaveCount(2);
+  await page.locator('.prose').getByText('Nouveau nom FN3').first().click();
+  await expect(title).toHaveValue('Nouveau nom FN3');
+});
+
+test('pages nest at several levels, fold, reorder, change parent and go back to the top (FN-005, FN-006, FN-008)', async ({ page }) => {
+  const one = await makePage(page, { title: 'Niveau 1', order: -30 }), two = await makePage(page, { title: 'Niveau 2', parent: one.id }), three = await makePage(page, { title: 'Niveau 3', parent: two.id });
+  const other = await makePage(page, { title: 'Voisine A', order: -29 }), last = await makePage(page, { title: 'Voisine B', order: -28 });
+  await page.goto('/#' + one.id);
+  const tree = page.getByRole('region', { name: 'Privé' }), row = (name: string) => tree.locator('.page-row', { hasText: name }), at = async (id: string) => (await allPages(page)).find(p => p.id === id)!;
+  await expect(row('Niveau 1')).toBeVisible();
+  const fold = async (name: string, action: string) => { await row(name).hover(); await row(name).getByRole('button', { name: `${action} ${name}` }).click(); };
+  for (const name of ['Niveau 1', 'Niveau 2']) await fold(name, 'Déplier');
+  await expect(row('Niveau 3')).toBeVisible();
+  const left = async (name: string) => (await row(name).locator('.page-emoji').boundingBox())!.x;
+  expect(await left('Niveau 1')).toBeLessThan(await left('Niveau 2')); expect(await left('Niveau 2')).toBeLessThan(await left('Niveau 3'));
+  await fold('Niveau 1', 'Replier');
+  await expect(row('Niveau 3')).toHaveCount(0);
+  await fold('Niveau 1', 'Déplier');
+  await expect(row('Niveau 3')).toBeVisible();
+  // Reordered: the last neighbour goes above the first.
+  await row('Voisine B').dragTo(row('Voisine A'), { targetPosition: { x: 60, y: 2 } });
+  await expect.poll(async () => (await at(last.id)).order! < (await at(other.id)).order!).toBe(true);
+  const names = (await tree.locator('.page-row').allTextContents()).map(text => text.trim());
+  expect(names.indexOf('Voisine B')).toBeLessThan(names.indexOf('Voisine A'));
+  // Another parent, by dropping it in the middle of a row.
+  await row('Voisine A').dragTo(row('Niveau 2'));
+  await expect.poll(async () => (await at(other.id)).parent).toBe(two.id);
+  // Back to the top from the page's menu.
+  await row('Niveau 3').click({ button: 'right' });
+  await page.locator('.page-context-menu').getByRole('button', { name: 'Déplacer vers', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /À la racine de l’espace/ }).click();
+  await expect.poll(async () => (await at(three.id)).parent).toBe(null);
+  expect((await at(two.id)).parent).toBe(one.id);
+});
+
+test('a page becomes a favourite and stops being one; its copied link opens it (FN-010, FN-013)', async ({ page, context, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Reads the clipboard');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const made = await makePage(page, { title: 'Aimée FN10', order: -40 });
+  await page.goto('/#' + made.id);
+  const favorites = page.getByRole('region', { name: 'Favoris' }).locator('.page-row', { hasText: 'Aimée FN10' }), stored = async () => (await allPages(page)).find(p => p.id === made.id)!.favorite;
+  await page.getByRole('button', { name: 'Ajouter aux favoris' }).click();
+  await expect(favorites).toBeVisible(); await expect.poll(stored).toBe(true);
+  await favorites.click({ button: 'right' });
+  await page.locator('.page-context-menu').getByRole('button', { name: 'Retirer des favoris' }).click();
+  await expect(favorites).toHaveCount(0); await expect.poll(stored).toBe(false);
+  await page.getByRole('region', { name: 'Privé' }).locator('.page-row', { hasText: 'Aimée FN10' }).click({ button: 'right' });
+  await page.locator('.page-context-menu').getByRole('button', { name: 'Copier le lien' }).click();
+  await expect(page.getByRole('status')).toContainText('Lien copié');
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  const second = await context.newPage(); await second.goto(link);
+  await expect(second.getByLabel('Titre de la page', { exact: true })).toHaveValue('Aimée FN10');
+  await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue('Aimée FN10');
+});
+
+test('Enter in the title of a page opened beside goes to its text', async ({ page }) => {
+  const base = await makePage(page, { title: 'Base aperçu titre', database: { properties: [] } }), line = await makePage(page, { title: 'Ligne', parent: base.id }), host = await makePage(page, { title: 'Hôte aperçu', content: `::database-view{src=${base.id}}` });
+  await page.goto('/#' + host.id);
+  await page.locator('.database-table tbody tr').first().hover();
+  await page.locator('.database-table tbody tr').first().getByRole('button', { name: /^Ouvrir/ }).click();
+  const peek = page.getByLabel('Aperçu de la page');
+  await peek.getByLabel('Titre de la page', { exact: true }).click();
+  await page.keyboard.press('End'); await page.keyboard.type(' une'); await page.keyboard.press('Enter'); await page.keyboard.type('Son texte');
+  await expect.poll(async () => { const saved = (await allPages(page)).find(p => p.id === line.id)!; return [saved.title, saved.content.trim()]; }).toEqual(['Ligne une', 'Son texte']);
+});
