@@ -1,4 +1,4 @@
-import { FotionMark } from '../../../../engine';
+import { FotionMark, type Page } from '../../../../engine';
 import { closePopover, computedCell, el, openPopover, schemaOf, select, type DatabaseHost } from './database-cells';
 import { actionList, runSteps, valueLine, type ActionHost } from './button-actions';
 
@@ -31,6 +31,17 @@ export async function runAutomations(host: DatabaseHost, databaseId: string, cha
     if (result.startsWith('⚠')) problems.push(`${item.name || 'Automatisation'} : ${result.slice(2)}`);
   }
   return problems.join(' ');
+}
+
+/** What an automation would do for a page, nothing being changed. */
+async function tryAutomation(host: DatabaseHost, databaseId: string, item: Automation, row: Page): Promise<string[]> {
+  const database = host.pages().find(page => page.id === databaseId), rules = FotionMark.parseCondition(item.filter, schemaOf(database), row.id), actions = FotionMark.readActions(item.do);
+  if (!rules) return ['⚠ La condition n’est pas lisible.'];
+  if (!actions) return ['⚠ Les actions ne sont pas lisibles.'];
+  if (!actions.length) return ['Aucune action.'];
+  if (!FotionMark.queryRows([row], schemaOf(database), { filter: rules, join: FotionMark.filterJoin(item.filter), compute: (page, property) => computedCell(host, page, property) }).length) return ['La condition n’est pas remplie : rien ne serait fait.'];
+  const preview: string[] = [], problem = await runSteps({ ...host, pageId: () => row.id, database: databaseId }, actions.map(action => ({ ...action, nodes: [] })), undefined, preview);
+  return problem ? [problem] : preview;
 }
 
 /** The automations of a database: on or off, changed, copied, removed; then their last runs. */
@@ -81,6 +92,14 @@ export function automationsMenu(anchor: HTMLElement, page: DatabaseHost, databas
 
     box.append(el('div', 'popover-heading', 'Alors, dans l’ordre'));
     actionList(box, anchor, host, () => read(id)?.do ?? '', text => { const now = read(id); if (now) save(id, { ...now, do: text }); }, () => edit(id));
+
+    const rows = page.pages().filter(row => row.parent === databaseId && !row.trashed && !row.template);
+    if (!rows.length) return;
+    const result = el('div', 'automation-test'); result.setAttribute('role', 'status');
+    box.append(el('div', 'popover-heading', 'Tester sans rien modifier'), select('Page de test', [['', 'Choisir une page…'], ...rows.map(row => [row.id, row.title || 'Sans titre'] as const)], '', rowId => {
+      const now = read(id), row = page.pages().find(p => p.id === rowId); if (!now || !row) return;
+      void tryAutomation(page, databaseId, now, row).then(lines => result.replaceChildren(el('div', 'automation-run', `Avec « ${row.title || 'Sans titre'} » :`), ...lines.map(text => el('div', 'automation-run', text))));
+    }), result);
   });
   list();
 }

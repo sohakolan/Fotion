@@ -171,9 +171,10 @@ export async function runButton(host: DatabaseHost, editor: Editor, button: Pros
 
 /**
  * Runs the actions in order and says what was done. Everything that can be checked is checked before the first one.
- * Without `button` (an automation), nothing is asked, inserted or opened.
+ * Without `button` (an automation), nothing is asked, inserted or opened. With `preview`, nothing is done at all: what
+ * would be is written there, each action read on the pages as they are now.
  */
-export async function runSteps(host: ActionHost, todo: Step[], button?: { editor?: Editor; getPos?: () => number | undefined; anchor: HTMLElement }): Promise<string> {
+export async function runSteps(host: ActionHost, todo: Step[], button?: { editor?: Editor; getPos?: () => number | undefined; anchor: HTMLElement }, preview?: string[]): Promise<string> {
   const context = (row: Page | undefined, properties: Property[]) => ({ properties, page: host.pageId(), now: new Date().toLocaleString('sv-SE').replace(' ', 'T').slice(0, 16), ...linkedPages(host), rollup: (p: Property) => row ? rollupValue(host, row, p) : null });
   const targets = ({ attributes }: Step) => {
     if (!attributes.in) { const page = live(host, undefined); return page ? [page] : []; }
@@ -195,6 +196,23 @@ export async function runSteps(host: ActionHost, todo: Step[], button?: { editor
     return (name === 'add-page' ? [undefined] : targets(step)).flatMap(row => assign(step, row).problems)[0];
   };
   for (const [index, step] of todo.entries()) { const why = problem(step); if (why) return `⚠ Étape ${index + 1} : ${why}. Rien n’a été fait.`; }
+  if (preview) {
+    for (const step of todo) {
+      const database = schemaPage(host, step.name, step.attributes), text = (row: { title: string; values?: Record<string, unknown> }, id: string) => { const property = schemaOf(database).find(p => p.id === id); return property ? FotionMark.cellText(property, row, linkedPages(host).titleOf) || 'vide' : ''; };
+      const named = (id: string) => schemaOf(database).find(p => p.id === id)?.name ?? id;
+      if (step.name === 'add-page') {
+        const { title, values } = assign(step, undefined), given = Object.keys(values).map(id => `${named(id)} : ${text({ title: '', values }, id)}`);
+        preview.push(`Créer « ${title ?? (step.attributes.title || 'Sans titre')} » dans « ${nameOf(database)} »${given.length ? ` (${given.join(', ')})` : ''}`); continue;
+      }
+      const lines = targets(step).flatMap(row => {
+        const { title, values } = assign(step, row), changes = Object.keys(values).map(id => [named(id), text(row, id), text({ title: row.title, values }, id)]).filter(([, from, to]) => from !== to).map(([name, from, to]) => `${name} : ${from} → ${to}`);
+        if (title !== undefined && title !== row.title) changes.unshift(`Nom : ${title}`);
+        return changes.length ? [`Modifier « ${nameOf(row)} » : ${changes.join(', ')}`] : [];
+      });
+      preview.push(...(lines.length ? lines.slice(0, 10) : [`${describeAction(host, step.name, step.attributes)} : rien à changer`]), ...(lines.length > 10 ? [`… et ${lines.length - 10} autres pages`] : []));
+    }
+    return '';
+  }
 
   const done = { created: 0, edited: 0 };
   const summary = () => [done.created && plural(done.created, 'page créée', 'pages créées'), done.edited && plural(done.edited, 'page modifiée', 'pages modifiées')].filter(Boolean).join(', ');

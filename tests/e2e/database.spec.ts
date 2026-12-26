@@ -1886,3 +1886,21 @@ test('a board has sub-groups, and rows are grouped by a period or a checkbox', a
   await view.getByRole('button', { name: 'Nouvelle page dans 2026' }).click();
   await expect.poll(async () => (await stored(page)).filter(p => p.parent === base.id && p.values?.jour === '2026-11-10').length).toBe(1);
 });
+
+test('an automation is tried on a page and says what it would do, without doing it', async ({ page }) => {
+  const base = await post(page, { title: 'Colis', database: { properties: [{ id: 'etat', name: 'État', type: 'select', options: [{ name: 'Prêt', color: 'blue' }, { name: 'Parti', color: 'green' }] }, { id: 'vu', name: 'Vu', type: 'checkbox' }], automations: [
+    { id: 'a', name: 'Départ', on: 'edited', filter: 'vu = true', do: `::edit-page{set="etat = Parti"}\n::add-page{to=PARENT title=Suivi set="etat = Prêt"}` }] } });
+  await page.request.put(`/api/pages/${encodeURIComponent(base.id)}`, { data: { ...base, database: JSON.parse(JSON.stringify(base.database).replace('PARENT', base.id)) } });
+  await post(page, { title: 'Livres', parent: base.id, values: { vu: true, etat: 'Prêt' } }); await post(page, { title: 'Verres', parent: base.id });
+  await createDocument(page, `::database-view{src=${base.id}}`, 'Expédition');
+  const before = (await stored(page)).filter(p => p.parent === base.id).map(p => [p.title, p.values ?? {}]).sort();
+  await page.locator('.fm-database-view').getByRole('button', { name: 'Options de la vue' }).click();
+  await page.locator('.view-menu').getByRole('button', { name: 'Automatisations (1)…' }).click();
+  await page.locator('.automations-menu').getByRole('button', { name: 'Départ', exact: true }).click();
+  const menu = page.locator('.automation-menu'), test = async (name: string) => { await menu.getByRole('button', { name: 'Page de test' }).click(); await menu.getByRole('option', { name }).click(); };
+  await test('Livres');
+  await expect(menu.getByRole('status')).toHaveText('Avec « Livres » :Modifier « Livres » : État : Prêt → PartiCréer « Suivi » dans « Colis » (État : Prêt)');
+  await test('Verres');
+  await expect(menu.getByRole('status')).toContainText('La condition n’est pas remplie');
+  expect((await stored(page)).filter(p => p.parent === base.id).map(p => [p.title, p.values ?? {}]).sort()).toEqual(before);
+});
