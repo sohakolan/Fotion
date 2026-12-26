@@ -10,6 +10,7 @@ export { documentExtensions } from './document/extensions';
 export { NotionShortcuts, selectCurrentBlock, moveCurrentBlock, caretPosition, syncCaret, continuedNumberingStart } from './document/shortcuts';
 export { Columns, Column } from './document/columns';
 export { Indent } from './document/indent';
+export { Synced, syncedNodes, wrapSynced } from './document/synced';
 export { DateMention } from './document/date-mention';
 export { LinkToPage } from './document/link-to-page';
 export { DatabaseView, DatabaseViews } from './document/database';

@@ -66,6 +66,8 @@ Ces choix touchent ce qui est écrit dans les fichiers `.md` du coffre. Une synt
 
 Proposition déjà écrite dans [FOTIONMARK_TODO.md](FOTIONMARK_TODO.md) : origine `:::synced{id=…}`, copies `::synced{src=page.md#id}`. **Recommandation : valider telle quelle.**
 
+**Retenu le 26 décembre 2026, avec un changement** : une copie est aussi un conteneur, `:::synced{src=page.md#id}`, qui porte son texte. Une ligne sans texte aurait laissé la copie vide dans Obsidian et perdue avec son origine (FM-086). Contrepartie : le texte est répété dans chaque fichier, et l’origine fait foi si un fichier est modifié hors de Fotion.
+
 ## D7 — Directives en ligne (FM-010)
 
 Forme `:nom[libellé]{attributs}` (remark-directive) pour les mentions et couleurs, à arbitrer face au `:` ordinaire (heures, `:smile:`). **Recommandation : reporter** — les formes actuelles (liens et `<span>`) fonctionnent et restent lisibles dans Obsidian.

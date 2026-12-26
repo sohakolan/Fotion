@@ -38,7 +38,7 @@ export function standardMarkdown(body: string, titleOf: (pageId: string) => stri
       case 'database-view': return link(`Base « ${titleOf(a.src ?? '') || node.label || 'sans titre'} »`, `./${a.src ?? ''}`);
       case 'breadcrumb': return '';
       case 'button': return node.label ? `**${node.label}**` : '';
-      case 'database-views': case 'columns': case 'column': case 'indent': return node.type === 'block' ? write(node.children) : '';
+      case 'database-views': case 'columns': case 'column': case 'indent': case 'synced': return node.type === 'block' ? write(node.children) : '';
       default: return null;
     }
   }).map((text, index) => text ?? stringifyRaw(nodes[index])).filter(text => text.trim()).join('\n\n');

@@ -102,6 +102,16 @@ Retrait
 - [ ] nouvelle tâche
 :::
 
+:::synced{id=s-abcdefghij}
+Partagé
+:::
+
+:::synced{src=autre.md#s-0123456789}
+## Titre
+
+Texte
+:::
+
 $$
 E = mc^2
 $$

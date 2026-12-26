@@ -17,6 +17,7 @@ import { Callout } from './callout';
 import { NotionShortcuts } from './shortcuts';
 import { Columns, Column } from './columns';
 import { Indent } from './indent';
+import { Synced } from './synced';
 import { DateMention } from './date-mention';
 import { LinkToPage } from './link-to-page';
 import { DatabaseView, DatabaseViews } from './database';
@@ -68,5 +69,5 @@ const QuickStarterKit = StarterKit.extend({
 const ownMarked = () => { const instance = new Marked({ gfm: true }); instance.use({ tokenizer: longDelimiterRuns as never }); return instance; };
 
 export function documentExtensions(getPage: (id: string) => Pick<Page, 'title' | 'icon' | 'trashed'> | undefined = () => undefined) {
-  return [QuickStarterKit.configure({ link: { openOnClick: false }, dropcursor: false, codeBlock: false }), UndoUnits, Markdown.configure({ marked: ownMarked() as never }), QuickTaskList, TaskItem.configure({ nested: true }), TableKit.configure({ table: false }), tableExtension(), imageExtension(), TableOfContents, Callout, Toggle, ToggleSummary, TextColor, CodeBlock, PageMention.configure({ getPage }), NotionShortcuts, Columns, Column, Indent, DateMention, LinkToPage, DatabaseView, DatabaseViews, ...mediaNodes, Breadcrumb, ButtonBlock, BlockMath, InlineMath, DirectiveBlock, RawHtml, RawInline, FootnoteDefinition, MarkdownText];
+  return [QuickStarterKit.configure({ link: { openOnClick: false }, dropcursor: false, codeBlock: false }), UndoUnits, Markdown.configure({ marked: ownMarked() as never }), QuickTaskList, TaskItem.configure({ nested: true }), TableKit.configure({ table: false }), tableExtension(), imageExtension(), TableOfContents, Callout, Toggle, ToggleSummary, TextColor, CodeBlock, PageMention.configure({ getPage }), NotionShortcuts, Columns, Column, Indent, Synced, DateMention, LinkToPage, DatabaseView, DatabaseViews, ...mediaNodes, Breadcrumb, ButtonBlock, BlockMath, InlineMath, DirectiveBlock, RawHtml, RawInline, FootnoteDefinition, MarkdownText];
 }

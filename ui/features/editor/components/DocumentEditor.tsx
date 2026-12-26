@@ -1,5 +1,6 @@
 import { closeHistory } from '@tiptap/pm/history';
 import { convertToggle, slashCommands, searchSlashCommands, slashQuery, withRecentSlashCommands, type ToggleTarget, type SlashCommand } from '../../../../engine';
+import { syncedNodes, wrapSynced } from '../../../../engine';
 import { recentSlashIds, pushRecentSlashCommand } from '../lib/slash-recents';
 import { createSignal, createMemo, createEffect, onMount, onCleanup, Show, For, type JSX } from 'solid-js';
 import { Editor, type ChainedCommands } from '@tiptap/core';
@@ -18,7 +19,7 @@ import { FindInPage, findKey, type FindState } from '../extensions/find-in-page'
 import MediaDialog, { upload, mediaKindOf, type MediaKind, type MediaResult } from './MediaDialog';
 import { Menu, MenuItem, MenuDivider, MenuSearch, EmojiPicker, Switch, modKey } from '../../../kit';
 import { blockAt, moveBlockTransaction, isListItem, caretPosition, BlockSelection, blockRange, removeColumn, removeBlock, columnAt, looksLikeMarkdown, readSources, writeWithSources, wikiTarget, type SourceMap, type Block } from '../../../../engine';
-import { ChevronUp, Bold, Italic, Underline, Strikethrough, Code, Link, ChevronDown, ChevronRight, Trash2, Copy, Type, Search, Check, Plus, ImagePlus, X, Repeat2, PaintRoller, AtSign, Smile, CalendarDays, AlarmClock, CornerUpRight, ArrowUpRight, Video, Music, FileType, Paperclip, Bookmark, Globe, ChevronsRight, MousePointerClick, Sigma, Radical, Heading1, Heading2, Heading3, List, ListOrdered, SquareCheckBig, ListCollapse, FileText, MessageSquareText, Quote, Table, Minus, Image as ImageIcon, CodeXml, TableOfContents, Columns2, Columns3, Columns4 , Database as DatabaseIcon, SquareKanban, LayoutGrid, Calendar, ChartColumn } from 'lucide-solid';
+import { RefreshCw, ChevronUp, Bold, Italic, Underline, Strikethrough, Code, Link, ChevronDown, ChevronRight, Trash2, Copy, Type, Search, Check, Plus, ImagePlus, X, Repeat2, PaintRoller, AtSign, Smile, CalendarDays, AlarmClock, CornerUpRight, ArrowUpRight, Video, Music, FileType, Paperclip, Bookmark, Globe, ChevronsRight, MousePointerClick, Sigma, Radical, Heading1, Heading2, Heading3, List, ListOrdered, SquareCheckBig, ListCollapse, FileText, MessageSquareText, Quote, Table, Minus, Image as ImageIcon, CodeXml, TableOfContents, Columns2, Columns3, Columns4 , Database as DatabaseIcon, SquareKanban, LayoutGrid, Calendar, ChartColumn } from 'lucide-solid';
 
 
 const blockActions: Record<string, { icon: () => JSX.Element; action: (chain: ChainedCommands) => ChainedCommands }> = {
@@ -42,6 +43,7 @@ const blockActions: Record<string, { icon: () => JSX.Element; action: (chain: Ch
   link: { icon: () => <ArrowUpRight size={18}/>, action: c => c },
   math: { icon: () => <Sigma size={18}/>, action: c => c.insertContent({ type: 'blockMath', attrs: { latex: '' } }) },
   button: { icon: () => <MousePointerClick size={18}/>, action: c => c.insertContent({ type: 'button', attrs: { label: 'Nouvelle tâche', attributes: {} }, content: [{ type: 'taskList', content: [{ type: 'taskItem', attrs: { checked: false }, content: [{ type: 'paragraph' }] }] }] }) },
+  synced: { icon: () => <RefreshCw size={18}/>, action: c => c.command(({ tr }) => wrapSynced(tr)) },
   breadcrumb: { icon: () => <ChevronsRight size={18}/>, action: c => c.insertContent({ type: 'breadcrumb', attrs: { attributes: {} } }) },
   callout: { icon: () => <MessageSquareText size={18}/>, action: c => c.wrapIn('callout') },
   quote: { icon: () => <Quote size={18}/>, action: c => c.toggleBlockquote() },
@@ -325,9 +327,27 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
     // Locking must not emit an update, otherwise the page would be marked as modified.
     if (ready() && editor.isEditable !== editable) editor.setEditable(editable, false);
   });
+  /** Synced blocks edited elsewhere (another page, its preview, the file itself) show the original's text here. */
+  function refreshSynced() {
+    const page = props.pages.find(page => page.id === props.pageId), tr = editor.state.tr;
+    if (!page) return;
+    for (const { key, node, pos } of syncedNodes(editor.state.doc, page.id)) {
+      // Without its original, a copy follows what this page holds, which edits of the other copies keep up to date.
+      const latest = FotionMark.syncedOriginal(props.pages, key) ?? FotionMark.syncedBlocks(page.id, page.content).find(block => block.key === key);
+      const shown = latest && FotionMark.syncedBlocks(page.id, editor.markdown?.serialize({ type: 'doc', content: [node.toJSON()] }) ?? '')[0];
+      if (!shown || shown.body === latest.body) continue;
+      const json = editor.markdown?.parse(FotionMark.serializeContainer('synced', shown.attributes, latest.body)).content?.[0];
+      const read = json?.type === 'synced' ? editor.schema.nodeFromJSON(json) : undefined;
+      if (read && !read.content.eq(node.content)) tr.replaceWith(tr.mapping.map(pos) + 1, tr.mapping.map(pos + node.nodeSize, -1) - 1, read.content);
+    }
+    // Shown, not written: the page is saved with it at its next edit.
+    if (tr.docChanged) editor.view.dispatch(tr.setMeta('preventUpdate', true).setMeta('addToHistory', false));
+  }
   createEffect(() => {
     props.pages;
-    if (ready()) editor.view.dispatch(editor.state.tr.setMeta('pageMentionsChanged', true).setMeta('addToHistory', false));
+    if (!ready()) return;
+    editor.view.dispatch(editor.state.tr.setMeta('pageMentionsChanged', true).setMeta('addToHistory', false));
+    refreshSynced();
   });
   createEffect(() => {
     const range = mention(), index = mentionChoice(), count = mentionOptions().length;
@@ -413,6 +433,7 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
     // The handle of a row of columns stands for the whole row: converting it acted on the caret's block, or made the
     // whole row a page, whichever block was pointed at.
     if (editor.state.doc.nodeAt(pos)?.type.name === 'columns') return false;
+    if (label === 'Bloc synchronisé') return true;
     // A page replaces one top-level block (a list item would leave its list): one at a time.
     if (label === 'Page') return !blockMenu()?.blocks && editor.state.doc.resolve(pos).depth === 0;
     const target = conversionTarget(label);
@@ -451,6 +472,12 @@ export default function DocumentEditor(props: { content: string; onChange: (cont
   function transformBlock(label: string, action: (chain: ChainedCommands) => ChainedCommands) {
     const pos = blockMenu()?.pos; if (pos === undefined) return;
     if (label === 'Page') { void turnIntoPage(pos); return; }
+    if (label === 'Bloc synchronisé') {
+      const last = blockMenu()!.blocks?.at(-1) ?? pos, tr = editor.state.tr;
+      if (wrapSynced(tr, pos === last ? pos : blockMenu()!.blocks![0], last + editor.state.doc.nodeAt(last)!.nodeSize)) editor.view.dispatch(tr);
+      else props.onError('Un bloc synchronisé ne peut pas en contenir un autre.');
+      closeBlockMenu(); editor.commands.focus(); return;
+    }
     const target = conversionTarget(label);
     if (target) {
       const tr = convertToggle(editor.state, pos, target);

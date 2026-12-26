@@ -24,3 +24,4 @@ export const validate = (nodes: FotionNode[], registry = blocks): Diagnostic[] =
 /** Validates one block (not its descendants) against the built-in registry. */
 export const validateNode = (node: Exclude<FotionNode, { type: 'markdown' }>, parent?: BlockNode, registry = blocks): Diagnostic[] => validateNodeWith(node, registry, parent);
 export { standardMarkdown } from './tree/standard.ts';
+export { newSyncedId, syncedKey, syncedBlocks, syncedOriginal, syncedChanges, type SyncedBlock } from './tree/synced.ts';

@@ -144,7 +144,7 @@ API : `readDatabase`, `readCell`, `writeCell`, `convertValue`, `addProperty`, `u
 
 ## Feuille de route
 
-Prochains blocs, dans l’ordre : dispositions de vues (kanban, galerie, liste, calendrier, chronologie), filtres et tris, intégrations (`::embed`, iframe isolée sans requête avant activation), HTML isolé, blocs synchronisés, boutons, dates et mentions en ligne. Les formats déjà présents avant FotionMark — listes dépliantes `<details>`, encadrés `> [!NOTE]`, couleurs `<span data-fotion-color>`, tableaux `data-fotion-table` — restent lus ; leur migration vers des directives sera proposée avec une lecture de l’ancien format.
+Prochains blocs, dans l’ordre : dispositions de vues (kanban, galerie, liste, calendrier, chronologie), filtres et tris, intégrations (`::embed`, iframe isolée sans requête avant activation), HTML isolé, boutons, dates et mentions en ligne. Les formats déjà présents avant FotionMark — listes dépliantes `<details>`, encadrés `> [!NOTE]`, couleurs `<span data-fotion-color>`, tableaux `data-fotion-table` — restent lus ; leur migration vers des directives sera proposée avec une lecture de l’ancien format.
 
 ## Conventions
 
@@ -164,6 +164,7 @@ Ces règles s’appliquent à chaque nouvelle fonctionnalité Notion portée en 
 - Blocs : `kebab-case`, en anglais, uniques, **jamais renommés** une fois publiés (`columns`, `database-view`).
 - Attributs : `camelCase` en anglais (`groupBy`, `showTitle`). Les libellés visibles restent dans l’interface, en français.
 - `id` est réservé à tous les blocs : identifiant stable `[a-z0-9-]` pour les liens vers un bloc et les blocs synchronisés.
+- `:::synced{id=…}` est un contenu partagé et `:::synced{src=page.md#id}` une de ses copies ; chacun porte le texte entier. Une modification faite dans Fotion est écrite dans toutes les pages concernées. Si une copie est modifiée hors de Fotion, le texte de l’origine est affiché à l’ouverture et remplace celui de la copie à l’enregistrement suivant. Un identifiant généré (`s-` et dix caractères) suit le bloc déplacé dans une autre page.
 - Fichiers : un fichier par famille de blocs, en `kebab-case`. Pas de dossier `utils` ou `helpers`.
 
 ### Attributs

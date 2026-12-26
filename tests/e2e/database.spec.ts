@@ -847,7 +847,7 @@ test('a rollup sums a property of the related pages, set up in its property menu
 });
 
 test('a creation date column shows when each page was made and filters on it', async ({ page }) => {
-  const notes = await post(page, { title: 'Carnet', database: { properties: [{ id: 'ne', name: 'Créée', type: 'created' }] } });
+  const notes = await post(page, { title: 'Journal daté', database: { properties: [{ id: 'ne', name: 'Créée', type: 'created' }] } });
   await post(page, { title: 'Première', parent: notes.id });
   await createDocument(page, `::database-view{src=${notes.id} filter="ne = today"}`, 'Journal');
   const cell = page.locator('.fm-database-view').getByLabel('Créée de Première');

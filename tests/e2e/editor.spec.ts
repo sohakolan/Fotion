@@ -2581,3 +2581,73 @@ test('each block of a column has its own handle: reached through the gap, it con
   await expect(page.locator('.save-status')).toHaveText('Enregistré');
   await expect.poll(content).toBe('::::columns\n:::column\nGauche\n:::\n:::column\n## Droite\n:::\n::::\n\nFin\n\nSecond');
 });
+
+test('a synced block is edited from two pages, then detached', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const copyTitle = `Page copie ${test.info().repeatEachIndex}`, hostTitle = `Page origine ${test.info().repeatEachIndex}`;
+  const all = async () => (await (await page.request.get('/api/pages')).json()) as { id: string; title: string; content: string }[];
+  const target = await (await page.request.post('/api/pages', { data: { title: copyTitle, icon: '', parent: null, favorite: true, cover: '', content: 'Début', trashed: false } })).json();
+  const host = await (await page.request.post('/api/pages', { data: { title: hostTitle, icon: '', parent: null, favorite: true, cover: '', content: 'Avant', trashed: false } })).json();
+  await page.addInitScript(id => { if (!sessionStorage.getItem('opened')) { localStorage.setItem('fotion-active', id); sessionStorage.setItem('opened', '1'); } }, host.id);
+  await page.goto('/');
+  const title = page.getByLabel('Titre de la page', { exact: true }), prose = page.locator('.prose').first(), block = prose.locator('.fm-synced');
+  const content = async (id: string) => (await all()).find(p => p.id === id)!.content;
+  await expect(title).toHaveValue(hostTitle);
+  await prose.locator('p').first().click(); await page.waitForTimeout(50);
+  await page.keyboard.press('End'); await page.keyboard.press('Enter');
+  await page.keyboard.type('/synchronis');
+  await expect(page.locator('.slash-menu .chosen')).toContainText('Bloc synchronisé');
+  await page.keyboard.press('Enter'); await page.keyboard.type('Partagé');
+  await expect(block.locator('.synced-content')).toHaveText('Partagé');
+  await block.hover();
+  await page.screenshot({ path: test.info().outputPath('synced.png') });
+  await block.getByRole('button', { name: 'Copier pour synchroniser' }).click();
+  await expect(block.getByRole('button', { name: 'Copié : collez-le ailleurs' })).toBeVisible();
+
+  // Favourites stay in sight, however many pages the other scenarios made.
+  const open = (name: string) => page.locator('.sidebar').getByText(name, { exact: true }).first().click();
+  await open(copyTitle); await expect(title).toHaveValue(copyTitle);
+  await prose.locator('p').first().click(); await page.waitForTimeout(50);
+  await page.keyboard.press('End'); await page.keyboard.press('Enter'); await page.keyboard.press('ControlOrMeta+v');
+  await expect(block.locator('.synced-content')).toHaveText('Partagé');
+  await block.hover();
+  await expect(block.getByRole('link', { name: `Copie de « ${hostTitle} »` })).toBeVisible();
+  await block.locator('.synced-content p').click(); await page.waitForTimeout(50);
+  await page.keyboard.press('End'); await page.keyboard.type(' partout');
+  await expect.poll(() => content(host.id)).toMatch(/^Avant\n\n:::synced\{id=s-[a-z0-9]{10}\}\nPartagé partout\n:::/);
+  expect(await content(target.id)).toContain(`:::synced{src=${host.id}#s-`);
+
+  // The original's page shows the edit, and an edit there reaches the copy.
+  await block.hover(); await block.getByRole('link', { name: `Copie de « ${hostTitle} »` }).click();
+  await expect(title).toHaveValue(hostTitle);
+  await expect(block.locator('.synced-content')).toHaveText('Partagé partout');
+  await block.locator('.synced-content p').click(); await page.waitForTimeout(50);
+  await page.keyboard.press('End'); await page.keyboard.type(' !');
+  await expect.poll(() => content(target.id)).toContain('Partagé partout !');
+
+  // Detached, the text stays and no longer follows.
+  await open(copyTitle); await expect(title).toHaveValue(copyTitle);
+  await block.hover(); await block.getByRole('button', { name: 'Désynchroniser' }).click();
+  await expect(block).toHaveCount(0);
+  await expect(prose).toContainText('Partagé partout !');
+  await expect.poll(() => content(target.id)).not.toContain('synced');
+  expect(await content(host.id)).toContain('Partagé partout !');
+});
+
+test('a synced block edited in a page follows live in the preview beside it, and from the file', async ({ page }) => {
+  const post = async (data: object) => (await page.request.post('/api/pages', { data: { icon: '', parent: null, favorite: false, cover: '', content: '', trashed: false, ...data } })).json();
+  const base = await post({ title: 'Base sync', database: { properties: [{ id: 'note', name: 'Note', type: 'text' }] } });
+  const host = await post({ title: 'Hôte sync', content: `:::synced{id=s-abcdefghij}\nCommun\n:::\n\n::database-view{src=${base.id}}` });
+  await post({ title: 'Ligne sync', parent: base.id, content: `:::synced{src=${host.id}#s-abcdefghij}\nAncien\n:::` });
+  await page.addInitScript(id => localStorage.setItem('fotion-active', id), host.id);
+  await page.goto('/');
+  const main = page.locator('.fm-synced .synced-content').first(), peek = page.locator('.peek .synced-content');
+  await page.locator('.fm-database-view tbody tr').first().hover();
+  await page.locator('.fm-database-view').getByRole('button', { name: /^Ouvrir/ }).first().click();
+  // The original decides when a copy's file says something else.
+  await expect(peek).toHaveText('Commun');
+  await peek.locator('p').click(); await page.waitForTimeout(50);
+  await page.keyboard.press('End'); await page.keyboard.type(' à tous les deux', { delay: 15 });
+  await expect(peek).toHaveText('Commun à tous les deux');
+  await expect(main).toHaveText('Commun à tous les deux');
+});

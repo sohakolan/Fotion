@@ -1872,6 +1872,52 @@ h3) {
   padding: 0 2px;
 }
 
+/* Synced block: an outline and its bar, shown while pointing at it or writing in it. */
+.prose .fm-synced {
+  position: relative;
+  border-radius: var(--radius);
+}
+
+.prose .fm-synced:hover,
+.prose .fm-synced:focus-within,
+.prose .fm-synced:has(.synced-bar:hover) {
+  box-shadow: 0 0 0 1px var(--line-strong);
+}
+
+.synced-bar {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px 2px 8px;
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: var(--button-shadow);
+  font-size: var(--text-sm);
+  color: var(--muted);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.fm-synced:hover > .synced-bar,
+.synced-bar:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.synced-bar button {
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+}
+
+.synced-bar button:hover {
+  background: var(--hover);
+}
+
 /* Button block: Notion's grey button with a settings gear. */
 .prose .fm-button {
   margin: 4px 0;

@@ -13,7 +13,7 @@ function current(state: EditorState) {
   for (let depth = $from.depth; depth > 0; depth--) if (ownTab.has($from.node(depth).type.name)) return null;
   for (let depth = $from.depth; depth > 0; depth--) {
     const parent = $from.node(depth - 1).type.name;
-    if (depth === 1 || parent === 'indent' || parent === 'toggle' || parent === 'column' || parent === 'callout') return { depth, pos: $from.before(depth), node: $from.node(depth) };
+    if (depth === 1 || parent === 'indent' || parent === 'synced' || parent === 'toggle' || parent === 'column' || parent === 'callout') return { depth, pos: $from.before(depth), node: $from.node(depth) };
   }
   return null;
 }

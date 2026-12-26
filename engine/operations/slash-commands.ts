@@ -42,6 +42,7 @@ const catalogue: SlashCommand[] = [
   { id: 'databaseGallery', label: 'Vue galerie', description: 'Base de données en grille de cartes.', group: 'Bases de données', aliases: 'database gallery galerie cartes base de données vue grille' },
   { id: 'math', label: 'Équation', description: 'Affichez une formule mathématique en LaTeX.', group: 'Avancés', aliases: 'math latex equation équation formule tex' },
   { id: 'button', label: 'Bouton', description: 'Insérez des blocs prédéfinis en un clic.', group: 'Avancés', aliases: 'button bouton template modèle' },
+  { id: 'synced', label: 'Bloc synchronisé', description: 'Un contenu modifiable depuis plusieurs endroits.', group: 'Avancés', aliases: 'synced block bloc synchronisé partagé copie' },
   { id: 'breadcrumb', label: 'Fil d’Ariane', description: 'Affichez le chemin de cette page.', group: 'Avancés', aliases: 'bread breadcrumb fil ariane chemin' },
   { id: 'toc', label: 'Table des matières', description: 'Naviguez entre les titres de cette page.', group: 'Avancés', aliases: 'toc table of contents sommaire matières' },
   ...[2, 3, 4].map(count => ({ id: `columns${count}`, label: `${count} colonnes`, description: `Répartissez le contenu sur ${count} colonnes.`, group: 'Avancés' as const, aliases: `columns colonnes ${count} cols layout` })),

@@ -52,7 +52,7 @@ export function moveBlockTransaction(state: EditorState, source: Block, target: 
 }
 
 /** Blocks that hold other blocks a dragged block can be dropped into (Notion's nesting drop). */
-export const dropContainers = ['callout', 'blockquote', 'toggle', 'column'];
+export const dropContainers = ['callout', 'blockquote', 'toggle', 'column', 'synced'];
 
 /**
  * Drops a top-level block at the end of a container block (callout, quote, toggle), as one undo step.

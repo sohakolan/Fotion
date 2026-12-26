@@ -219,8 +219,11 @@ export default function App() {
       else settingsPast.push({ id, keys: keys.join(), before: pick(page, keys), at: now });
       settingsFuture = [];
     }
-    setPages(list => list.map(p => p.id === id ? { ...p, ...patch } : p));
-    dirty.add(id); setStatus('pending'); remember();
+    // The other pages showing a synced block edited here change with it, in the same step.
+    const synced = page && patch.content !== undefined ? FotionMark.syncedChanges(pages(), id, page.content, patch.content) : new Map<string, string>();
+    setPages(list => list.map(p => p.id === id ? { ...p, ...patch } : synced.has(p.id) ? { ...p, content: synced.get(p.id)! } : p));
+    dirty.add(id); for (const other of synced.keys()) dirty.add(other);
+    setStatus('pending'); remember();
     clearTimeout(timer); timer = setTimeout(() => void flush(), 550);
   }
   async function flush() {
