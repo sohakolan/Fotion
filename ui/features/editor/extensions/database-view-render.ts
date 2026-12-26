@@ -49,7 +49,7 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
       const setAttributes = (patch: Record<string, string | undefined>) => {
         const pos = getPos(); if (typeof pos !== 'number' || !editor.isEditable) return;
         const next = { ...attributes(), ...patch };
-        for (const [key, value] of Object.entries(next)) if (!value || (key === 'layout' && value === 'table') || (key === 'cardSize' && value === 'medium') || (key === 'limit' && value === '50') || (key === 'scale' && value === 'month') || (key === 'chartType' && value === 'bar')) delete next[key];
+        for (const [key, value] of Object.entries(next)) if (!value || (key === 'layout' && value === 'table') || (key === 'cardSize' && value === 'medium') || (key === 'limit' && value === '50') || ((key === 'scale' || key === 'groupDate') && value === 'month') || (key === 'chartType' && value === 'bar')) delete next[key];
         editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...current.attrs, attributes: next }));
       };
 
@@ -282,19 +282,27 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
               box.append(button);
             }
           }
-          const optional = ['table', 'list', 'gallery', 'timeline'].includes(settings().layout as string), groupedBy = optional ? sectionsBy(database) : groupBy(database);
-          if (!optional && settings().layout !== 'board' && settings().layout !== 'chart' || optional && !schemaOf(database).some(groupable)) return;
+          const layout = settings().layout as string, optional = ['table', 'list', 'gallery', 'timeline'].includes(layout), groupedBy = optional ? sectionsBy(database) : groupBy(database);
+          if (!optional && layout !== 'board' && layout !== 'chart' || optional && !schemaOf(database).some(FotionMark.canGroup)) return;
+          const by = (key: 'groupBy' | 'subGroupBy', properties: Property[], chosen: Property | undefined, none: string, name = '') => {
+            const line = (content: (string | Node)[], on: boolean, value: string | undefined) => {
+              const button = el('button', 'kit-menu-item'); button.type = 'button'; button.append(...content); if (on) button.append(el('span', 'database-menu-check', '✓'));
+              button.addEventListener('click', () => { closePopover(); setAttributes({ [key]: value }); }); box.append(button); return button;
+            };
+            if (none) line([none], !chosen, undefined);
+            for (const property of properties) { const button = line([el('span', 'database-type-icon', typeIcons[property.type]), property.name], chosen?.id === property.id, property.id); if (name) button.setAttribute('aria-label', `${name} ${property.name}`); }
+          };
           box.append(el('div', 'popover-heading', 'Grouper par'));
-          if (optional) {
-            const none = el('button', 'kit-menu-item', 'Aucun groupe'); none.type = 'button'; if (!groupedBy) none.append(el('span', 'database-menu-check', '✓'));
-            none.addEventListener('click', () => { closePopover(); setAttributes({ groupBy: undefined }); }); box.append(none);
-          }
-          for (const property of schemaOf(database).filter(groupable)) {
-            const button = el('button', 'kit-menu-item'); button.type = 'button';
-            button.append(el('span', 'database-type-icon', typeIcons[property.type]), property.name);
-            if (groupedBy?.id === property.id) button.append(el('span', 'database-menu-check', '✓'));
-            button.addEventListener('click', () => { closePopover(); setAttributes({ groupBy: property.id }); });
-            box.append(button);
+          by('groupBy', schemaOf(database).filter(optional ? FotionMark.canGroup : groupable), groupedBy, optional ? 'Aucun groupe' : '', optional ? 'Grouper par' : '');
+          const subs = schemaOf(database).filter(p => FotionMark.canGroup(p) && p.id !== groupedBy?.id);
+          if (layout === 'board' && subs.length) { box.append(el('div', 'popover-heading', 'Sous-groupes')); by('subGroupBy', subs, sectionsBy(database), 'Aucun sous-groupe', 'Sous-grouper par'); }
+          const dated = layout === 'chart' ? undefined : sectionsBy(database);
+          if (dated && ['date', 'created', 'edited', 'formula', 'rollup'].includes(dated.type)) {
+            box.append(el('div', 'popover-heading', 'Regrouper les dates par'));
+            for (const [value, text] of [['day', 'Jour'], ['week', 'Semaine'], ['month', 'Mois'], ['year', 'Année']] as const) {
+              const button = el('button', 'kit-menu-item', text); button.type = 'button'; button.setAttribute('aria-label', `Dates par ${text.toLocaleLowerCase()}`); if (settings().groupDate === value) button.append(el('span', 'database-menu-check', '✓'));
+              button.addEventListener('click', () => { closePopover(); setAttributes({ groupDate: value }); }); box.append(button);
+            }
           }
           if (!groupedBy) return;
           const hide = el('button', 'kit-menu-item'); hide.type = 'button'; hide.setAttribute('role', 'menuitemcheckbox');
@@ -554,19 +562,34 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
         return [];
       }).filter(([, value]) => value !== undefined));
       const groupBy = (database: Page) => { const properties = schemaOf(database).filter(groupable); return properties.find(p => p.id === settings().groupBy) ?? properties[0]; };
-      /** Where grouping is a choice: only by the property asked for. */
-      const sectionsBy = (database: Page) => schemaOf(database).filter(groupable).find(p => p.id === settings().groupBy);
-      const groupOf = (group: Property, row: Page) => { const value = FotionMark.readCell(group, row.values?.[group.id]); return typeof value === 'string' && group.options.some(o => o.name === value) ? value : ''; };
+      /** Where grouping is a choice: only by the property asked for. A board's sections are its sub-groups. */
+      const sectionsBy = (database: Page) => {
+        const layout = settings().layout as string, id = layout === 'board' ? settings().subGroupBy : ['table', 'list', 'gallery', 'timeline'].includes(layout) ? settings().groupBy : undefined;
+        return schemaOf(database).find(p => p.id === id && FotionMark.canGroup(p) && !(layout === 'board' && groupBy(database)?.id === p.id));
+      };
+      const groupDate = () => settings().groupDate as FotionMark.GroupDate;
+      const groupOf = (group: Property, row: Page) => FotionMark.groupKey(group, FotionMark.isComputed(group) ? compute(row, group) : FotionMark.rowCell(row, group), groupDate());
+      const groupName = (group: Property, name: string) => {
+        if (!name || !/^\d{4}(-\d{2}){0,2}$/.test(name) || !['date', 'created', 'edited', 'formula', 'rollup'].includes(group.type)) return FotionMark.groupLabel(group, name);
+        return name.length === 4 ? name : name.length === 7 ? monthNames(name) : groupDate() === 'week' ? `Semaine du ${formatDay(name)}` : formatDay(name);
+      };
+      /** What a page created in the group holds. */
+      const groupValues = ({ group, name }: Section) => { const value = FotionMark.groupValue(group, name, groupDate(), localToday()); return value === undefined ? {} : { [group.id]: value }; };
+      /** Gives a row the value of the group it is dropped in, when it has one to take. */
+      const joinGroup = (database: Page, id: string, { group, name }: Pick<Section, 'group' | 'name'>) => {
+        const row = host.pages().find(p => p.id === id);
+        if (row?.parent === database.id && FotionMark.canJoin(group) && groupOf(group, row) !== name) store(host, database, row, group, group.type === 'checkbox' ? name === 'true' : group.type === 'number' ? name ? Number(name) : null : FotionMark.writeCell(group, name));
+      };
       /** Draws the rows, each group under its header; without groups, the rows alone. */
       const inGroups = <T extends Page | { row: Page }>(items: T[], header: (section: Section) => void, draw: (item: T) => void) => {
         if (!sections) { items.forEach(draw); return; }
         for (const section of sections) { header(section); const own = new Set(section.rows.map(row => row.id)); items.filter(item => own.has('row' in item ? item.row.id : item.id)).forEach(draw); }
       };
       /** A group's name (click: open or close), its count and « + »; a row dropped on it joins the group. */
-      function groupHeader(database: Page, { group, name, rows, open }: Section, values: Record<string, unknown> = {}) {
-        const label = name || `Sans ${group.name.toLocaleLowerCase()}`, head = el('div', 'database-group'), toggle = el('button', 'database-group-toggle'); head.dataset.group = name;
+      function groupHeader(database: Page, section: Section, values: Record<string, unknown> = {}) {
+        const { group, name, rows, open } = section, label = groupName(group, name), head = el('div', 'database-group'), toggle = el('button', 'database-group-toggle'); head.dataset.group = name;
         toggle.type = 'button'; toggle.setAttribute('aria-expanded', String(open)); toggle.setAttribute('aria-label', `Groupe ${label}`);
-        toggle.append(el('span', 'database-group-caret', open ? '▾' : '▸'), name ? pill(group, name) : el('span', 'database-tag', label), el('span', 'database-count', String(rows.length)));
+        toggle.append(el('span', 'database-group-caret', open ? '▾' : '▸'), name && groupable(group) ? pill(group, name) : el('span', 'database-tag', label), el('span', 'database-count', String(rows.length)));
         toggle.addEventListener('click', () => {
           const key = `${group.id} ${name}`; if (open) closedGroups.add(key); else closedGroups.delete(key);
           render(); [...dom.querySelectorAll<HTMLElement>('.database-group')].find(other => other.dataset.group === name)?.querySelector<HTMLElement>('button')?.focus();
@@ -574,13 +597,13 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
         head.append(toggle);
         if (!editor.isEditable) return head;
         const add = el('button', 'database-group-add', '+'); add.type = 'button'; add.setAttribute('aria-label', `Nouvelle page dans ${label}`);
-        add.addEventListener('click', () => void newRow(database, { ...values, ...(name ? { [group.id]: name } : {}) })); head.append(add);
-        head.addEventListener('dragover', event => { if (event.dataTransfer?.types.includes('application/x-fotion-row')) { event.preventDefault(); head.classList.add('drop-target'); } });
+        add.addEventListener('click', () => void newRow(database, { ...values, ...groupValues(section) })); head.append(add);
+        head.addEventListener('dragover', event => { if (FotionMark.canJoin(group) && event.dataTransfer?.types.includes('application/x-fotion-row')) { event.preventDefault(); head.classList.add('drop-target'); } });
         head.addEventListener('dragleave', () => head.classList.remove('drop-target'));
         head.addEventListener('drop', event => {
-          head.classList.remove('drop-target'); const moved = host.pages().find(p => p.id === event.dataTransfer?.getData('application/x-fotion-row'));
-          if (!moved || moved.parent !== database.id) return;
-          event.preventDefault(); event.stopPropagation(); if (groupOf(group, moved) !== name) store(host, database, moved, group, FotionMark.writeCell(group, name));
+          head.classList.remove('drop-target'); const id = event.dataTransfer?.getData('application/x-fotion-row');
+          if (!id) return;
+          event.preventDefault(); event.stopPropagation(); joinGroup(database, id, section);
         });
         return head;
       }
@@ -610,8 +633,7 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
           if (!id || id === row.id || sorts().length) return;
           event.preventDefault(); event.stopPropagation();
           // Dropped in another group, a row takes its value.
-          const group = sections?.[0]?.group, moved = host.pages().find(p => p.id === id);
-          if (group && moved?.parent === database.id && groupOf(group, moved) !== groupOf(group, row)) store(host, database, moved, group, FotionMark.writeCell(group, groupOf(group, row)));
+          const group = sections?.[0]?.group; if (group) joinGroup(database, id, { group, name: groupOf(group, row) });
           place(database, id, row.id);
         });
       };
@@ -894,7 +916,12 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
       }
 
       /** Notion's board: one column per option (« Sans … » first), cards dragged between columns change the value. */
-      function board(database: Page, properties: Property[], rows: Page[]) {
+      function board(database: Page, properties: Property[], rows: Page[], lane?: Section): HTMLElement {
+        if (!lane && sections) {
+          const lanes = el('div', 'database-lanes');
+          for (const section of sections) { lanes.append(groupHeader(database, section)); if (section.open) lanes.append(board(database, properties, section.rows, section)); }
+          return lanes;
+        }
         const group = groupBy(database);
         const wrap = el('div', 'database-board');
         if (!group) { wrap.append(el('div', 'database-missing', 'Ajoutez une propriété Sélection ou Statut pour regrouper les cartes.')); return wrap; }
@@ -949,6 +976,7 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
               if (!moved || moved.id === row.id) return;
               event.preventDefault(); event.stopPropagation(); column.classList.remove('drop-target');
               if (valueOf(moved) !== name) store(host, database, moved, group, FotionMark.writeCell(group, name));
+              if (lane) joinGroup(database, moved.id, lane);
               if (!sorts().length) place(database, moved.id, row.id);
             });
             column.append(card);
@@ -959,9 +987,10 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
             event.preventDefault(); column.classList.remove('drop-target');
             const row = host.pages().find(page => page.id === event.dataTransfer?.getData('application/x-fotion-row'));
             if (row && valueOf(row) !== name) store(host, database, row, group, FotionMark.writeCell(group, name));
+            if (row && lane) joinGroup(database, row.id, lane);
           });
           const add = el('button', 'database-column-add', '+ Nouvelle page'); add.type = 'button';
-          add.addEventListener('click', () => void newRow(database, name ? { [group.id]: name } : undefined));
+          add.addEventListener('click', () => void newRow(database, name || lane ? { ...(lane ? groupValues(lane) : {}), ...(name ? { [group.id]: name } : {}) } : undefined));
           column.append(add); wrap.append(column);
         }
         // Notion's « Groupes masqués »: each one with its count, a click shows it again.
@@ -1441,9 +1470,10 @@ export function createDatabaseView(host: DatabaseHost, { node, editor, getPos, v
         const body = () => {
           const found = FotionMark.queryRows(rows, schemaOf(database), { filter: filters(), join: join(), sort: sorts(), search, compute, order: FotionMark.rowOrder(database.database) });
           const parent = layout[0] === 'table' || layout[0] === 'list' ? FotionMark.projectLink(database.database, database.id, 'subItems') : undefined;
-          const by = ['table', 'list', 'gallery', 'timeline'].includes(layout[0]) ? sectionsBy(database) : undefined;
-          sections = by && ['', ...by.options.map(option => option.name)].flatMap(name => {
-            const own = found.filter(row => groupOf(by, row) === name);
+          const by = sectionsBy(database), members = new Map<string, Page[]>();
+          if (by) for (const row of found) { const key = groupOf(by, row), own = members.get(key); if (own) own.push(row); else members.set(key, [row]); }
+          sections = by && FotionMark.groupKeys(by, members.keys()).flatMap(name => {
+            const own = members.get(name) ?? [];
             return own.length || name && settings().hideEmpty !== true ? [{ group: by, name, rows: own, open: !closedGroups.has(`${by.id} ${name}`) }] : [];
           });
           // In groups, a sub-item stands under its parent when both are in the same one.

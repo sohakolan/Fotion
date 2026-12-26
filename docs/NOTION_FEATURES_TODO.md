@@ -277,7 +277,7 @@ Format FotionMark : [directive `::database-view`](FOTIONMARK_TODO.md#vues), FM-0
 - [ ] **FN-203** [PARTIEL] Vue tableau : colonnes redimensionnables, cellules éditables, pied de calcul.
 - [ ] **FN-204** [PARTIEL] Vue tableau : visibilité des propriétés et retour à la ligne.
 - [ ] **FN-205** [PARTIEL] Vue liste : propriétés affichées, icônes et densité : propriétés affichées choisies dans « Options de la vue » ; « Afficher l’icône de la page » (aussi Kanban, galerie, calendrier, flux) écrit `icons=false` quand décoché ([scénario navigateur](../tests/e2e/database.spec.ts)). Reste la densité.
-- [ ] **FN-206** [PARTIEL] Vue Kanban : groupes, sous-groupes, colonnes vides et déplacement des cartes.
+- [x] **FN-206** Vue Kanban : groupes, sous-groupes, colonnes vides et déplacement des cartes : les colonnes viennent d’une Sélection ou d’un Statut, les sous-groupes de toute propriété à une seule valeur ([tests](../tests/unit/group.test.ts), [scénarios navigateur](../tests/e2e/database.spec.ts)).
 - [ ] **FN-207** [PARTIEL] Vue galerie : aperçu, taille des cartes, cadrage et propriétés.
 - [ ] **FN-208** [PARTIEL] Vue calendrier : mois/semaine selon référence, création et déplacement d’événements.
 - [x] **FN-209** Vue chronologie : plages, échelles, regroupement et déplacement de dates : disposition `timeline`, barres du début à la fin, sur deux semaines, un mois, un trimestre ou une année, groupées si on le demande, déplacées et étirées à la souris ou au clavier ([scénario navigateur](../tests/e2e/database.spec.ts)).
@@ -290,7 +290,7 @@ Format FotionMark : [directive `::database-view`](FOTIONMARK_TODO.md#vues), FM-0
 - [ ] **FN-216** [PARTIEL] Filtres simples par propriété et opérateur.
 - [x] **FN-217** Groupes de filtres imbriqués ET/OU : groupes entre parenthèses, modifiables sur un niveau, lus et appliqués jusqu’à dix ([tests](../tests/unit/formula.test.ts), [scénario navigateur](../tests/e2e/database.spec.ts)).
 - [ ] **FN-218** [PARTIEL] Tri multiple avec priorité et direction.
-- [ ] **FN-219** [PARTIEL] Groupement et sous-groupement avec ordre manuel ou calculé : tableau, liste, galerie et chronologie groupés par une Sélection ou un Statut, comme le Kanban ([scénario navigateur](../tests/e2e/database.spec.ts)). Reste : sous-groupes, autres types de propriétés, ordre calculé.
+- [ ] **FN-219** [PARTIEL] Groupement et sous-groupement avec ordre manuel ou calculé : tableau, liste, galerie et chronologie groupés par option, case, date (jour, semaine, mois, année), nombre, texte, formule ou agrégation ; sous-groupes dans le Kanban ([tests](../tests/unit/group.test.ts), [scénarios navigateur](../tests/e2e/database.spec.ts)). Reste : grouper par sélection multiple ou relation, sous-groupes hors du Kanban, ordre calculé.
 - [x] **FN-220** Masquer les groupes vides et déplier/replier les groupes : l’état replié n’est pas enregistré ; dans le Kanban, un groupe se masque ([scénario navigateur](../tests/e2e/database.spec.ts)).
 - [x] **FN-221** Rechercher uniquement dans la vue courante : « Rechercher » filtre la vue où il est ouvert, pas une autre vue de la même base sur la page, et n’est pas enregistré ([scénario navigateur](../tests/e2e/database.spec.ts)).
 - [x] **FN-222** Conserver les paramètres propres à chaque vue : chaque vue garde ses attributs dans sa propre directive ([scénario navigateur](../tests/e2e/database.spec.ts)).

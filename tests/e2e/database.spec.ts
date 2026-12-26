@@ -1855,3 +1855,34 @@ test('a table and a timeline are grouped, a group closes, and a timeline spans a
   await option('Aucun groupe');
   await expect(view.locator('.database-group')).toHaveCount(0); await expect(bars).toHaveCount(2);
 });
+
+test('a board has sub-groups, and rows are grouped by a period or a checkbox', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-10T10:00:00'));
+  const base = await post(page, { title: 'Ateliers', database: { properties: [
+    { id: 'etat', name: 'État', type: 'status', options: [{ name: 'Ouvert', color: 'blue' }, { name: 'Complet', color: 'green' }] }, { id: 'jour', name: 'Jour', type: 'date' }, { id: 'payant', name: 'Payant', type: 'checkbox' }] } });
+  const clay = await post(page, { title: 'Argile', parent: base.id, values: { etat: 'Ouvert', jour: '2026-11-03', payant: true } });
+  await post(page, { title: 'Bois', parent: base.id, values: { etat: 'Complet', jour: '2026-12-24' } });
+  await createDocument(page, `::database-view{src=${base.id} layout=board sort=title:asc}`, 'Programme');
+  const view = page.locator('.fm-database-view'), menu = page.locator('.view-menu'), values = async (id: string) => (await stored(page)).find(p => p.id === id)!.values!;
+  const choose = async (name: string) => { await view.getByRole('button', { name: 'Options de la vue' }).click(); await menu.getByRole('button', { name, exact: true }).click(); };
+  await choose('Sous-grouper par Payant');
+  await expect(view.locator('.database-group')).toHaveText([/Non coché1/, /^.Coché1/]);
+  const lane = view.locator('.database-board');
+  await expect(lane.nth(0).locator('.database-card')).toHaveText([/Bois/]); await expect(lane.nth(1).locator('.database-card')).toHaveText([/Argile/]);
+  await page.screenshot({ path: test.info().outputPath('sous-groupes.png') });
+  // Dropped in a column of the other lane, a card takes both values.
+  const data = await page.evaluateHandle(id => { const transfer = new DataTransfer(); transfer.setData('application/x-fotion-row', id); return transfer; }, clay.id);
+  await lane.nth(0).locator('.database-column[data-group="Complet"]').dispatchEvent('drop', { dataTransfer: data });
+  await expect.poll(async () => { const { etat, payant } = await values(clay.id); return [etat, payant ?? false]; }).toEqual(['Complet', false]);
+  await lane.nth(1).locator('.database-column[data-group="Ouvert"]').getByRole('button', { name: '+ Nouvelle page' }).click();
+  await expect.poll(async () => (await stored(page)).filter(p => p.parent === base.id).map(p => p.values).find(v => v?.payant === true)).toEqual({ payant: true, etat: 'Ouvert' });
+
+  await view.getByRole('button', { name: 'Options de la vue' }).click(); await menu.getByRole('button', { name: 'Tableau' }).click(); await page.keyboard.press('Escape');
+  await expect(view.locator('.database-group')).toHaveCount(0);
+  await choose('Grouper par Jour');
+  await expect(view.locator('.database-group')).toHaveText([/Sans jour1/, /novembre 20261/, /décembre 20261/]);
+  await choose('Dates par année');
+  await expect(view.locator('.database-group')).toHaveText([/Sans jour1/, /20262/]);
+  await view.getByRole('button', { name: 'Nouvelle page dans 2026' }).click();
+  await expect.poll(async () => (await stored(page)).filter(p => p.parent === base.id && p.values?.jour === '2026-11-10').length).toBe(1);
+});
