@@ -34,7 +34,7 @@ export class AssetStore {
     if (!bytes.length) throw new VaultError(400, 'Fichier vide.');
     if (bytes.length > maxAssetBytes) throw new VaultError(413, 'Fichier trop volumineux (50 Mo maximum).');
     const clean = name.normalize('NFC').split(/[/\\]/).pop()!.replace(/[/\\:*?"<>|\x00-\x1f]/g, '-').replace(/^\.+/, '').slice(-120) || 'fichier';
-    const file = `${createHash('sha256').update(bytes).digest('hex').slice(0, 12)}-${clean}`;
+    const file = `${createHash('sha256').update(bytes).digest('hex').slice(0, 12)}-${clean.replace(/[\s#%]+/g, '-')}`; // a path of the vault holds no space, and # or % would break its address
     const path = join(this.folder(), file);
     if (!existsSync(path)) writeFileSync(path, bytes, { flag: 'wx' });
     return { path: `attachments/${file}`, name: clean, size: bytes.length, type: inline[extension(clean)] || 'application/octet-stream' };

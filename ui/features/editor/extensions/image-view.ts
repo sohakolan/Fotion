@@ -1,4 +1,5 @@
 import { imageExtension } from '../../../../engine';
+import { mediaError } from './media';
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
@@ -47,6 +48,11 @@ export const ImageView = imageExtension().extend({
       // Selection ring as a real overlay: replaced images swallow borders and inset shadows.
       const overlay = document.createElement('div'); overlay.className = 'image-outline'; overlay.hidden = true;
       frame.append(overlay, image);
+      // A missing or refused image says so instead of leaving a blank.
+      let failed: HTMLElement | undefined;
+      const settle = (box?: HTMLElement) => { failed?.remove(); failed = box; image.hidden = !!box; if (box) frame.append(box); };
+      image.addEventListener('load', () => settle());
+      image.addEventListener('error', () => { const src = (current.attrs.src as string) || ''; settle(mediaError(src, () => { settle(); image.src = ''; image.src = src; })); });
       dom.append(frame);
       // Reference control row shown on hover, above the frame.
       const controls = document.createElement('div'); controls.className = 'image-controls'; controls.contentEditable = 'false';
@@ -192,7 +198,8 @@ export const ImageView = imageExtension().extend({
         replace.addEventListener('click', () => { const pos = requestReplace(); shut(); if (pos !== undefined) window.dispatchEvent(new CustomEvent('fotion-replace-image', { detail: pos })); });
         close.addEventListener('click', shut);
         viewer.addEventListener('click', event => { if (event.target === viewer) shut(); });
-        bar.append(replace, download, close);
+        if (editor.isEditable) bar.append(replace);
+        bar.append(download, close);
         viewer.append(shown, bar);
         document.body.append(viewer);
         document.addEventListener('keydown', onKey);

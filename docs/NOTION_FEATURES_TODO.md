@@ -151,19 +151,19 @@ Références : [S01](NOTION_REFERENCE.md#s01), [S04](NOTION_REFERENCE.md#s04), [
 
 Références : [S06](NOTION_REFERENCE.md#s06).
 
-- [ ] **FN-113** [PARTIEL] Insérer une image par URL.
+- [x] **FN-113** Insérer une image par URL ([scénarios navigateur](../tests/e2e/editor.spec.ts)).
 - [x] **FN-114** Importer une image locale et copier le fichier dans le coffre.
 - [x] **FN-115** Coller une capture d’écran et déposer plusieurs images.
 - [ ] **FN-116** [PARTIEL] Redimensionner et aligner une image.
 - [x] **FN-117** Ajouter une légende et un texte alternatif : la légende sous l’image, le texte alternatif par « ALT » (le `![…]` du Markdown) ([scénario navigateur](../tests/e2e/editor.spec.ts)).
-- [ ] **FN-118** [PARTIEL] Remplacer, télécharger et ouvrir une image en grand.
+- [x] **FN-118** Remplacer, télécharger et ouvrir une image en grand : « Remplacer » n’est pas proposé sur une page verrouillée ([scénarios navigateur](../tests/e2e/editor.spec.ts)).
 - [ ] **FN-119** Recadrer/repositionner lorsque la référence l’autorise.
 - [ ] **FN-120** Afficher une galerie de sélection d’images et les sources de couverture disponibles.
-- [ ] **FN-121** [PARTIEL] Importer des fichiers avec taille, type, nom et téléchargement.
-- [ ] **FN-122** [PARTIEL] Lire audio et vidéo avec contrôles accessibles.
-- [ ] **FN-123** [PARTIEL] Afficher un PDF intégré et permettre son téléchargement.
+- [x] **FN-121** Importer des fichiers avec taille, type, nom et téléchargement : le nom enregistré dans `attachments/` remplace espaces, `#` et `%` par un tiret, le bloc de fichier garde le nom d’origine ([scénarios navigateur](../tests/e2e/editor.spec.ts)).
+- [x] **FN-122** Lire audio et vidéo avec contrôles accessibles : l’avance et le retour rapides demandent des parties du fichier (`Range`) ([scénarios navigateur](../tests/e2e/editor.spec.ts)).
+- [x] **FN-123** Afficher un PDF intégré et permettre son téléchargement : un PDF du coffre s’affiche et se télécharge sous son cadre ([scénarios navigateur](../tests/e2e/editor.spec.ts)).
 - [ ] **FN-124** Intégrer les fournisseurs externes observés dans la référence, avec liste de compatibilité datée.
-- [ ] **FN-125** Afficher les états de chargement, erreur, accès refusé et URL expirée.
+- [ ] **FN-125** [PARTIEL] Afficher les états de chargement, erreur, accès refusé et URL expirée : un fichier absent ou une adresse qui ne répond pas affiche lequel et « Réessayer » (images, vidéos, sons, PDF et fichiers du coffre ; [scénario navigateur](../tests/e2e/editor.spec.ts)). Restent l’état de chargement, les PDF et pages web distants, dont le navigateur ne signale pas l’échec.
 - [ ] **FN-126** Autoriser l’ouverture d’un lien sans exécuter de contenu actif non fiable.
 - [ ] **FN-127** Conserver les médias après déplacement, duplication, import et export.
 - [x] **FN-128** Respecter la confidentialité : aucune requête externe avant qu’un média distant soit utilisé.

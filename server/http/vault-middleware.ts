@@ -58,7 +58,7 @@ export function vaultMiddleware(vault: Vault) {
       if (req.method === 'GET' && source) { res.setHeader('Content-Type', 'text/markdown; charset=utf-8'); res.end(vault.source(decodeURIComponent(source[1]))); return; }
       if (req.method === 'GET' && url.pathname === '/api/link-preview') { res.end(JSON.stringify(await linkPreview(url.searchParams.get('url') || ''))); return; }
       const asset = url.pathname.match(/^\/api\/attachments\/([^/]+)$/);
-      if (req.method === 'GET' && asset) {
+      if ((req.method === 'GET' || req.method === 'HEAD') && asset) {
         const file = assets.read(decodeURIComponent(asset[1]));
         res.setHeader('Content-Type', file.type);
         res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -66,6 +66,16 @@ export function vaultMiddleware(vault: Vault) {
         res.setHeader('Content-Security-Policy', `default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'${file.type === 'application/pdf' ? '' : '; sandbox'}`);
         if (file.download) res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(decodeURIComponent(asset[1]).replace(/^[a-f0-9]{12}-/, ''))}`);
         res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
+        // A part of the file: how players seek in a video, and the only way Safari plays one.
+        res.setHeader('Accept-Ranges', 'bytes');
+        const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? ''), size = file.bytes.length;
+        if (range && (range[1] || range[2])) {
+          const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+          const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+          if (start > end) { res.statusCode = 416; res.setHeader('Content-Range', `bytes */${size}`); res.end(); return; }
+          res.statusCode = 206; res.setHeader('Content-Range', `bytes ${start}-${end}/${size}`);
+          res.end(file.bytes.subarray(start, end + 1)); return;
+        }
         res.end(file.bytes); return;
       }
       if (req.method === 'GET' && url.pathname === '/api/attachments') { res.end(JSON.stringify(assets.list())); return; }

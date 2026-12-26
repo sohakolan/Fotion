@@ -3236,3 +3236,53 @@ test('a locked page offers no tool that changes it, by selection or in a table',
   await expect(page.getByRole('toolbar', { name: 'Mise en forme' })).toHaveCount(0);
   await press(page, 'ControlOrMeta+b', 'x', 'Backspace'); await page.waitForTimeout(700); expect(await contentOf(page)).toBe(made.content);
 });
+
+const attach = async (page: Page, name: string, data: Buffer) => ((await (await page.request.post('/api/attachments', { headers: { 'X-File-Name': encodeURIComponent(name), 'Content-Type': 'application/octet-stream' }, data })).json()) as { path: string }).path;
+/** One second of silence. */
+const silence = () => { const rate = 8000, wav = Buffer.alloc(44 + rate); wav.write('RIFF', 0); wav.writeUInt32LE(36 + rate, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(rate, 24); wav.writeUInt32LE(rate, 28); wav.writeUInt16LE(1, 32); wav.writeUInt16LE(8, 34); wav.write('data', 36); wav.writeUInt32LE(rate, 40); wav.fill(128, 44); return wav; };
+
+test('a file of the vault is served whole or in part, as players ask for it', async ({ page }) => {
+  const path = `/${await attach(page, 'dix.txt', Buffer.from('0123456789'))}`, ask = async (range?: string) => { const answer = await page.request.get(path, { headers: range ? { Range: range } : {} }); return [answer.status(), (await answer.body()).toString(), answer.headers()['content-range'] ?? '']; };
+  expect(await ask()).toEqual([200, '0123456789', '']); expect(await ask('bytes=2-4')).toEqual([206, '234', 'bytes 2-4/10']);
+  expect(await ask('bytes=7-')).toEqual([206, '789', 'bytes 7-9/10']); expect(await ask('bytes=-3')).toEqual([206, '789', 'bytes 7-9/10']); expect(await ask('bytes=5-99')).toEqual([206, '56789', 'bytes 5-9/10']);
+  expect((await ask('bytes=20-'))[0]).toBe(416);
+});
+
+test('audio plays and seeks, a PDF and a file download, a missing media says which one (FN-121 to FN-123)', async ({ page }) => {
+  const audio = await attach(page, 'bip.wav', silence()), pdf = await attach(page, 'notice é 100% #1.pdf', Buffer.from('%PDF-1.4\n%%EOF')), file = await attach(page, 'rapport.csv', Buffer.from('a;b'));
+  await page.route('https://exemple.fr/**', route => route.fulfill({ status: 403, body: '' }));
+  await createDocument(page, `Début\n\n::audio{src=${audio}}\n\n::pdf{src=${pdf}}\n\n::file{src=${file} name=rapport.csv size=3}\n\n::audio{src=attachments/0123456789ab-perdu.wav}\n\n::pdf{src=attachments/0123456789ab-perdu.pdf}\n\n::file{src=attachments/0123456789ab-perdu.txt name=perdu.txt size=3}\n\n![Perdue](attachments/0123456789ab-perdue.png)\n\n![Refusée](https://exemple.fr/refus.png)`);
+  const player = page.locator('.prose audio');
+  await expect(player).toHaveCount(1); await expect(player).toHaveAttribute('aria-label', 'Audio : bip.wav');
+  expect(await player.evaluate(async (node: HTMLAudioElement) => { if (node.readyState < 1) await new Promise(done => node.addEventListener('loadedmetadata', done, { once: true })); node.currentTime = 0.5; await new Promise(done => node.addEventListener('seeked', done, { once: true })); return [Math.round(node.duration * 10) / 10, node.currentTime]; })).toEqual([1, 0.5]);
+  for (const [name, saved] of [['Télécharger notice-é-100-1.pdf', 'notice-é-100-1.pdf'], [/rapport\.csv/, 'rapport.csv']] as const) { const [download] = await Promise.all([page.waitForEvent('download'), page.locator('.prose').getByRole('link', { name }).click()]); expect(download.suggestedFilename().normalize('NFC')).toBe(saved); }
+  const missing = page.locator('.prose .media-error-box');
+  await missing.last().scrollIntoViewIfNeeded();
+  await expect(missing.locator('span')).toHaveText(['Fichier introuvable dans le coffre : perdu.wav', 'Fichier introuvable dans le coffre : perdu.pdf', 'Fichier introuvable dans le coffre : perdu.txt', 'Fichier introuvable dans le coffre : perdue.png', 'Média indisponible sur exemple.fr : adresse expirée, accès refusé ou pas de connexion.']);
+  await expect(page.locator('.prose img[alt="Perdue"]')).toBeHidden();
+  await page.screenshot({ path: test.info().outputPath('media-errors.png'), fullPage: true });
+  await page.unroute('https://exemple.fr/**');
+  await page.route('https://exemple.fr/**', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30"/>' }));
+  await missing.last().getByRole('button', { name: 'Réessayer' }).click(); await expect(missing).toHaveCount(4); await expect(page.locator('.prose img[alt="Refusée"]')).toBeVisible();
+});
+
+test('an image is inserted by its address, and a locked page does not offer to replace it (FN-113, FN-118)', async ({ page }) => {
+  await page.route('https://exemple.fr/**', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"><rect width="300" height="200" fill="#0b6e4f"/></svg>' }));
+  await createDocument(page, ''); await page.locator('.prose').click(); await page.keyboard.type('/image'); await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Ajouter une image' }); await dialog.getByRole('tab', { name: 'Intégrer un lien' }).click();
+  await dialog.getByLabel('Lien').fill('ciel.png'); await page.keyboard.press('Enter'); await expect(dialog.locator('.media-error')).toBeVisible();
+  await dialog.getByLabel('Lien').fill('https://exemple.fr/ciel.svg'); await page.keyboard.press('Enter'); await expect(dialog).toHaveCount(0);
+  await expect.poll(() => contentOf(page)).toBe('![](https://exemple.fr/ciel.svg)');
+  const made = await makePage(page, { title: 'Image verrouillée', content: 'Avant\n\n![x](https://exemple.fr/ciel.svg)', locked: true });
+  await page.goto('/#' + made.id); await page.reload(); await expect(page.getByLabel('Titre de la page', { exact: true })).toHaveValue('Image verrouillée');
+  await page.locator('.prose img').dblclick(); await expect(page.locator('.image-viewer').getByRole('link', { name: 'Télécharger' })).toBeVisible();
+  await expect(page.locator('.image-viewer').getByRole('button', { name: 'Remplacer' })).toHaveCount(0);
+});
+
+test('a file whose name has spaces is imported as a block that shows it', async ({ page }) => {
+  await createDocument(page, ''); await page.locator('.prose').click(); await page.keyboard.type('/pdf'); await page.keyboard.press('Enter');
+  await page.getByRole('dialog', { name: 'Ajouter un PDF' }).getByLabel('Choisir un fichier').setInputFiles({ name: 'Mon rapport 100% #1.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF') });
+  await expect(page.locator('.prose .fm-pdf .media-download')).toHaveText('Télécharger Mon-rapport-100-1.pdf');
+  await expect.poll(() => contentOf(page)).toMatch(/^::pdf\{src=attachments\/[a-f0-9]{12}-Mon-rapport-100-1\.pdf\}$/);
+  await page.reload(); await expect(page.locator('.prose .fm-pdf iframe')).toHaveCount(1);
+});
